@@ -125,7 +125,7 @@
     <string name="billboard_sub">سرعت را حس کن</string>
     <string name="exit_confirm">از بازی خارج می‌شوی؟</string>
     <string name="credits">ساخته‌شده با Kotlin و OpenGL ES 3.0 — کاملاً آفلاین</string>
-    <string name="version">نسخهٔ ۲٫۰٫۰</string>
+    <string name="version">نسخهٔ ۲٫۱٫۰</string>
     <string name="total_coins">موجودی</string>
     <string name="best_score_short">رکورد</string>
     <string name="checkpoint_sign">ایست بازرسی</string>

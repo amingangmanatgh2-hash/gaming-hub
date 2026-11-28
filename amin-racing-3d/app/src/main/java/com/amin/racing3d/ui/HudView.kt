@@ -1460,8 +1460,17 @@ class HudView(context: Context, private val world: World, private val input: Inp
         // ---- minimap (heading-up)
         val top = paddingTop + margin
         val ms = (if (portrait) 104f else 118f) * d
-        val mx = paddingLeft + margin
-        val my = if (portrait) top + 132f * d else top + 56f * d + (if (showFps) 30f * d else 0f)
+        // landscape: the speed dial sits in the left column, so the map goes beside it (not on top of it)
+        val mx = when {
+            portrait || world.onFoot -> paddingLeft + margin
+            gaugeX < w / 2f -> gaugeX + gaugeR + 14f * d
+            else -> gaugeX - gaugeR - 14f * d - ms
+        }
+        val my = when {
+            portrait -> top + 132f * d
+            world.onFoot -> top + 56f * d + (if (showFps) 30f * d else 0f)
+            else -> max(top + 56f * d + (if (showFps) 30f * d else 0f), gaugeY - gaugeR - 6f * d)
+        }
         val mcx = mx + ms / 2; val mcy = my + ms / 2
         canvas.save()
         mapClip.rewind()
@@ -1488,7 +1497,13 @@ class HudView(context: Context, private val world: World, private val input: Inp
 
         // ---- taxi card
         val cw = 214f * d
-        val cx0 = if (portrait) paddingLeft + margin else w - paddingRight - margin - cw
+        // keep the card clear of the right-hand button column (door / horn) so Accept is never covered
+        var cardRight = w - paddingRight - margin
+        if (!portrait) for (bid in intArrayOf(B_DOOR, B_HORN, B_NITRO)) {
+            val br = buttons[bid].r
+            if (buttons[bid].visible && br.left > w / 2f && br.top < top + 62f * d + 130f * d) cardRight = min(cardRight, br.left - 10f * d)
+        }
+        val cx0 = if (portrait) paddingLeft + margin else cardRight - cw
         val cy0 = if (portrait) my + ms + 24f * d else top + 62f * d
         val tx = if (fa) cx0 + cw - 14f * d else cx0 + 14f * d
         val al = if (fa) Paint.Align.RIGHT else Paint.Align.LEFT

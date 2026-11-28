@@ -122,7 +122,7 @@
     <string name="billboard_sub">FEEL THE SPEED</string>
     <string name="exit_confirm">Quit the game?</string>
     <string name="credits">Built with Kotlin &amp; OpenGL ES 3.0 — fully offline</string>
-    <string name="version">Version 2.0.0</string>
+    <string name="version">Version 2.1.0</string>
     <string name="total_coins">Balance</string>
     <string name="best_score_short">Best</string>
     <string name="checkpoint_sign">CHECKPOINT</string>

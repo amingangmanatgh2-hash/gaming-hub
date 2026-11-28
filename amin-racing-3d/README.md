@@ -6,7 +6,7 @@
 **بازی مسابقه‌ای سه‌بعدی بزرگراه بی‌پایان، به زبان فارسی**
 
 [![Build APK](https://github.com/amingangmanatgh2-hash/gaming-hub/actions/workflows/amin-racing-3d.yml/badge.svg?branch=arena%2Fc01e8093-gaming-hub)](https://github.com/amingangmanatgh2-hash/gaming-hub/actions/workflows/amin-racing-3d.yml)
-[![Release](https://img.shields.io/badge/release-amin--racing--v2.0.0-ff3fa4)](https://github.com/amingangmanatgh2-hash/gaming-hub/releases/tag/amin-racing-v2.0.0)
+[![Release](https://img.shields.io/badge/release-amin--racing--v2.1.0-ff3fa4)](https://github.com/amingangmanatgh2-hash/gaming-hub/releases/tag/amin-racing-v2.1.0)
 ![minSdk 26](https://img.shields.io/badge/minSdk-26-3ddc84)
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.0-7f52ff)
 ![OpenGL ES 3.0](https://img.shields.io/badge/OpenGL_ES-3.0-5586a4)
@@ -37,6 +37,36 @@ The yellow digit in some race shots is the start countdown, which runs slowly at
 | <img src="docs/screenshots/03-upgrade-shop.jpg" width="240"> | <img src="docs/screenshots/10-game-over.jpg" width="240"> | <img src="docs/screenshots/14-settings-english.jpg" width="240"> |
 
 <img src="docs/screenshots/12-landscape-city-night.jpg" width="740" alt="Landscape – city at night">
+
+## What's new in 2.1 — World & Gameplay Overhaul
+
+| Open city: taxi request | Taxi ride with route arrow | Phone: city GPS map |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/54-city-taxi-offer.jpg" width="240"> | <img src="docs/screenshots/56-city-taxi-ride.jpg" width="240"> | <img src="docs/screenshots/58-city-phone-map.jpg" width="240"> |
+| **On foot downtown** | **City at night, rain** | **Drift chain HUD** |
+| <img src="docs/screenshots/57-city-on-foot.jpg" width="240"> | <img src="docs/screenshots/60-city-night-rain.jpg" width="240"> | <img src="docs/screenshots/51-drift-hud-chain.jpg" width="240"> |
+
+- **Open-world city "Golrokh".** Free Roam now takes place in a real city instead of an endless road: a
+  10×10 grid of blocks (about 840 m across) with downtown towers, shops, homes, an industrial zone,
+  suburbs and parks, a river with bridges, a tunnel, a ring road, gas stations, a car dealer, a garage
+  and car parks. Junctions have working traffic lights, AI cars follow them and pedestrians walk the
+  sidewalks. You can stop, step out and walk anywhere.
+- **New mode: Taxi.** A taxi career in the city. Ride requests pop up with the passenger's name, type,
+  pick-up and drop-off and an estimated fare; accept or decline them. A GPS route on the minimap and an
+  arrow guide you to the kerb. Passengers have personalities (office worker, student, tourist, senior,
+  in a hurry, thrill seeker, chatty, VIP) with their own lines, and they rate you on crashes, lateness
+  and drifting. You get the fare plus a tip, and after 25 and 60 rides you unlock better-paying jobs.
+  Your rides, earnings and stars are saved after every fare.
+- **City HUD and phone:** heading-up minimap with the district name, job card, payout and district
+  toasts, passenger subtitles. The phone's Maps app becomes a pannable, zoomable city map with a
+  points-of-interest legend, and the Taxi app shows the current job and your driver record.
+- **Drift rework:** new scoring (angle × speed × combo, chains banked or lost), live chain HUD and drift
+  stats on the results screen.
+- **Graphics:** new Low preset, render-scale option, safer EGL config chooser, textured asphalt and
+  sidewalks, new loft-based car bodies.
+- **Controls:** handbrake button, steering wheel option, adjustable input curves, and a HUD layout
+  editor.
+- **Economy:** rebalanced car and upgrade prices, plus level requirements for the top cars.
 
 ## What's new in 2.0
 
