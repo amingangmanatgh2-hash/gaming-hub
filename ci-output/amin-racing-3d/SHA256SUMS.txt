@@ -1,2 +1,2 @@
-4bcfd8248921b01856dd9942fb1f0596acc41efb3cb9c1ba0b8adbdbe35c1453  AminRacing3D-2.0.0-debug.apk
-69fbc146ded1ed362e5c6837d7c53043465ba7d3bb2edfe74adb6dc31d13b138  AminRacing3D-2.0.0-release.apk
+cd99d05edd7893228175397b7c045f9fab2b71b3431507dc7fd516fee31c50b4  AminRacing3D-2.0.0-debug.apk
+8b23f01e39bc232041b21037aeb8b54d61b2d1f68b61bf23541a2d51f3899ada  AminRacing3D-2.0.0-release.apk
