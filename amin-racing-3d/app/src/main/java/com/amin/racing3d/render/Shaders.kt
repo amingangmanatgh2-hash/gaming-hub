@@ -61,7 +61,7 @@ void main() {
     vSpec = aMat.y;
     if (uTexMode == 1) {
         vUv = vec2(aUv.x, -w.z / uTexScale.x);
-    } else if (uTexMode == 2 || uTexMode == 6) {
+    } else if (uTexMode == 2 || uTexMode == 6 || uTexMode == 7) {
         vUv = w.xz / uTexScale.x;
     } else if (uTexMode == 3) {
         float sx = length(iM0.xyz);
@@ -155,7 +155,7 @@ void main() {
         float a = texture(uTex, vUv).a;
         fragColor = vec4(0.0, 0.0, 0.0, a * vAlpha);
         return;
-    } else if (uTexMode == 1 || uTexMode == 5 || uTexMode == 6) {
+    } else if (uTexMode == 1 || uTexMode == 5 || uTexMode == 6 || uTexMode == 7) {
         albedo *= texture(uTex, vUv).rgb;
     } else if (uTexMode == 2) {
         vec3 t1 = texture(uTex, vUv).rgb;
@@ -190,10 +190,10 @@ void main() {
     // wet asphalt / ground: darker albedo, mirror-like puddles that break up with a cheap world-space noise
     float wetK = 0.0;
 #ifndef LITE
-    if (uWet > 0.01 && (uTexMode == 1 || uTexMode == 2) && N.y > 0.8) {
+    if (uWet > 0.01 && (uTexMode == 1 || uTexMode == 2 || uTexMode == 7) && N.y > 0.8) {
         vec2 q = vWorld.xz * vec2(0.23, 0.11);
         float puddle = 0.55 + 0.45 * sin(q.x * 3.1 + sin(q.y * 1.7) * 2.0) * sin(q.y * 2.3 + q.x * 0.7);
-        wetK = uWet * (uTexMode == 1 ? mix(0.55, 1.0, puddle) : 0.45);
+        wetK = uWet * (uTexMode != 2 ? mix(0.55, 1.0, puddle) : 0.45);
         albedo *= 1.0 - 0.38 * wetK;
         spec = max(spec, wetK * 0.95);
     }

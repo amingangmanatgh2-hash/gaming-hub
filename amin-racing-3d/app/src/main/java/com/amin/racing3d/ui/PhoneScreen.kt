@@ -24,6 +24,8 @@ import com.amin.racing3d.R
 import com.amin.racing3d.audio.AudioEngine
 import com.amin.racing3d.core.Lang
 import com.amin.racing3d.core.SaveManager
+import com.amin.racing3d.game.City
+import com.amin.racing3d.game.CitySim
 import com.amin.racing3d.game.GameData
 import com.amin.racing3d.game.World
 import java.io.File
@@ -242,7 +244,7 @@ class PhoneScreen(host: GameHost, private val startApp: Int = APP_HOME) : Screen
         c.addView(icon)
         val tx = Ui.vbox(ctx, Gravity.START)
         tx.setPadding(Ui.dp(10f), 0, Ui.dp(10f), 0)
-        val (title, line) = when (w.taxiState) {
+        val (title, line) = if (w.isCity) cityWidgetText() else when (w.taxiState) {
             World.TAXI_WAITING, World.TAXI_BOARDING -> t("مسافر منتظر است", "Passenger waiting") to distText(w.taxiPickS - w.ps)
             World.TAXI_RIDING -> str(HudView.DESTS[w.taxiDest.coerceIn(0, HudView.DESTS.size - 1)]) to
                 (distText(w.taxiDropS - w.ps) + "  •  " + Lang.num(w.taxiFare) + " 🪙")
@@ -253,7 +255,7 @@ class PhoneScreen(host: GameHost, private val startApp: Int = APP_HOME) : Screen
         tx.addView(Ui.text(ctx, title, 14f, Ui.TEXT, Ui.bold))
         tx.addView(Ui.text(ctx, line, 12f, Ui.withAlpha(Ui.TEXT, 0xBB)))
         c.addView(tx, LinearLayout.LayoutParams(0, Ui.WRAP, 1f))
-        c.setOnClickListener { open(if (w.taxiState != World.TAXI_OFF || w.mode == GameData.MODE_FREE) APP_TAXI else APP_MAP) }
+        c.setOnClickListener { open(if (w.isCity || w.taxiState != World.TAXI_OFF || w.mode == GameData.MODE_FREE) APP_TAXI else APP_MAP) }
         Ui.pressable(c)
         return c
     }
@@ -270,7 +272,7 @@ class PhoneScreen(host: GameHost, private val startApp: Int = APP_HOME) : Screen
         box.addView(sq, FrameLayout.LayoutParams(Ui.dp(56f), Ui.dp(56f), Gravity.CENTER))
         val badge = when (a.id) {
             APP_MESSAGES -> host.messages.unread
-            APP_TAXI -> if (world.taxiState == World.TAXI_WAITING) 1 else 0
+            APP_TAXI -> if (if (world.isCity) world.city.taxiState == CitySim.TAXI_OFFER else world.taxiState == World.TAXI_WAITING) 1 else 0
             else -> 0
         }
         if (badge > 0) {
@@ -296,6 +298,7 @@ class PhoneScreen(host: GameHost, private val startApp: Int = APP_HOME) : Screen
 
     // ================================================================= maps
     private fun mapApp(): View {
+        if (world.isCity) return cityMapApp()
         val root = FrameLayout(ctx)
         val map = MapView(ctx)
         root.addView(map, FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH))
@@ -514,7 +517,7 @@ class PhoneScreen(host: GameHost, private val startApp: Int = APP_HOME) : Screen
     }
 
     // ================================================================= taxi
-    private fun taxiApp(): View = appPage(t("تاکسی امین", "Amin Cabs"), Ui.YELLOW, { col ->
+    private fun taxiApp(): View = if (world.isCity) cityTaxiApp() else appPage(t("تاکسی امین", "Amin Cabs"), Ui.YELLOW, { col ->
         val w = world
         val free = w.mode == GameData.MODE_FREE
         val hero = LinearLayout(ctx)
@@ -572,9 +575,177 @@ class PhoneScreen(host: GameHost, private val startApp: Int = APP_HOME) : Screen
         col.addView(tip, Ui.lp())
     })
 
+
+    // ================================================================= v2.1: open city
+    private fun cityPlace(): String {
+        val sim = world.city
+        return if (sim.onFoot) City.placeName(sim.footX, sim.footZ, Lang.isFa) else City.placeName(sim.x, sim.z, Lang.isFa)
+    }
+
+    private fun cityWidgetText(): Pair<String, String> {
+        val sim = world.city
+        val pax = (if (Lang.isFa) CitySim.PAX_NAMES_FA else CitySim.PAX_NAMES_EN).let { it[sim.paxName.coerceIn(0, it.size - 1)] }
+        return when (sim.taxiState) {
+            CitySim.TAXI_OFFER -> t("درخواست سفر جدید!", "New ride request!") to (pax + "  •  ~" + Lang.num(sim.fareEstimate) + " 🪙")
+            CitySim.TAXI_PICKUP, CitySim.TAXI_BOARDING -> t("برو دنبال ", "Pick up ") + pax to distText(sim.routeDist)
+            CitySim.TAXI_RIDING -> t("در مسیر مقصد", "Heading to drop-off") to (distText(sim.routeDist) + "  •  " + Lang.num(sim.fareEstimate) + " 🪙")
+            CitySim.TAXI_SEARCH, CitySim.TAXI_PAID -> t("شیفت تاکسی فعال", "Taxi shift on") to t("منتظر درخواست بعدی…", "Waiting for the next request…")
+            else -> t("📍 ", "📍 ") + cityPlace() to t("شیفت تاکسی خاموش — از برنامهٔ تاکسی روشنش کن", "Taxi off — start a shift in the Taxi app")
+        }
+    }
+
+    /** distance (straight line) from the player to the nearest POI of [type], or -1 */
+    private fun nearestPoi(type: Int): Float {
+        val sim = world.city
+        val px = if (sim.onFoot) sim.footX else sim.x
+        val pz = if (sim.onFoot) sim.footZ else sim.z
+        var best = -1f
+        for (q in City.pois) {
+            if (q[2].toInt() != type) continue
+            val d = Math.hypot((q[0] - px).toDouble(), (q[1] - pz).toDouble()).toFloat()
+            if (best < 0f || d < best) best = d
+        }
+        return best
+    }
+
+    private fun cityMapApp(): View {
+        val root = FrameLayout(ctx)
+        val map = CityMapView(ctx)
+        root.addView(map, FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH))
+        val top = Ui.hbox(ctx)
+        top.setPadding(Ui.dp(10f), Ui.dp(6f), Ui.dp(10f), 0)
+        val back = Ui.text(ctx, if (Lang.isFa) " › " else " ‹ ", 22f, Ui.TEXT, Ui.black)
+        back.background = Ui.bg(0xCC0A0E1A.toInt(), 0x44FFFFFF, 14f, 1f)
+        back.setOnClickListener { open(APP_HOME) }
+        top.addView(back)
+        val chip = Ui.text(ctx, "GPS  •  " + t("گلرخ", "Golrokh") + "  •  " + cityPlace(), 12f, Ui.TEXT, Ui.bold)
+        chip.background = Ui.bg(0xCC0A0E1A.toInt(), 0x44FFFFFF, 14f, 1f)
+        chip.setPadding(Ui.dp(12f), Ui.dp(7f), Ui.dp(12f), Ui.dp(7f))
+        top.addView(chip, LinearLayout.LayoutParams(0, Ui.WRAP, 1f).also { it.marginStart = Ui.dp(8f) })
+        root.addView(top, FrameLayout.LayoutParams(Ui.MATCH, Ui.WRAP, Gravity.TOP))
+        // zoom + recentre
+        val zoom = Ui.vbox(ctx)
+        for (k in 0..2) {
+            val b = Ui.text(ctx, when (k) { 0 -> "+"; 1 -> "−"; else -> "◎" }, 22f, Ui.TEXT, Ui.black)
+            b.gravity = Gravity.CENTER
+            b.background = Ui.bg(0xCC0A0E1A.toInt(), 0x44FFFFFF, 14f, 1f)
+            b.setOnClickListener { when (k) { 0 -> map.zoom(1.5f); 1 -> map.zoom(1f / 1.5f); else -> map.recentre() } }
+            zoom.addView(b, LinearLayout.LayoutParams(Ui.dp(42f), Ui.dp(42f)).also { it.bottomMargin = Ui.dp(8f) })
+        }
+        root.addView(zoom, FrameLayout.LayoutParams(Ui.WRAP, Ui.WRAP, Gravity.END or Gravity.CENTER_VERTICAL).also { it.marginEnd = Ui.dp(10f) })
+        // legend: points of interest with the distance to the nearest one
+        val legend = Ui.hbox(ctx)
+        legend.setPadding(Ui.dp(8f), Ui.dp(6f), Ui.dp(8f), Ui.dp(6f))
+        legend.background = Ui.bg(0xCC0A0E1A.toInt(), 0x33FFFFFF, 14f, 1f)
+        for (type in intArrayOf(City.D_GAS, City.D_DEALER, City.D_GARAGE, City.D_PARKING)) {
+            val d = nearestPoi(type)
+            val txt = CityMapPainter.poiGlyph(type) + " " + CityMapPainter.poiName(type) + (if (d >= 0f) "  " + distText(d) else "")
+            legend.addView(Ui.text(ctx, txt, 10.5f, Ui.TEXT, Ui.bold), LinearLayout.LayoutParams(Ui.WRAP, Ui.WRAP).also { it.marginEnd = Ui.dp(10f) })
+        }
+        val hs = android.widget.HorizontalScrollView(ctx)
+        hs.isHorizontalScrollBarEnabled = false
+        hs.addView(legend)
+        root.addView(hs, FrameLayout.LayoutParams(Ui.WRAP, Ui.WRAP, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).also { it.bottomMargin = Ui.dp(10f) })
+        return root
+    }
+
+    /** north-up city map: drag to pan, buttons to zoom */
+    private inner class CityMapView(c: Context) : View(c) {
+        private val painter = CityMapPainter(resources.displayMetrics.density)
+        private var ppm = 0.9f
+        private var panX = 0f
+        private var panZ = 0f
+        private var lastX = 0f
+        private var lastY = 0f
+
+        fun zoom(k: Float) { ppm = (ppm * k).coerceIn(0.25f, 4f); invalidate() }
+        fun recentre() { panX = 0f; panZ = 0f; invalidate() }
+
+        @SuppressLint("ClickableViewAccessibility")
+        override fun onTouchEvent(e: MotionEvent): Boolean {
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { lastX = e.x; lastY = e.y; parent?.requestDisallowInterceptTouchEvent(true) }
+                MotionEvent.ACTION_MOVE -> {
+                    panX = (panX - (e.x - lastX) / ppm).coerceIn(-City.SIZE.toFloat(), City.SIZE.toFloat())
+                    panZ = (panZ - (e.y - lastY) / ppm).coerceIn(-City.SIZE.toFloat(), City.SIZE.toFloat())
+                    lastX = e.x; lastY = e.y
+                    invalidate()
+                }
+            }
+            return true
+        }
+
+        override fun onDraw(cv: Canvas) {
+            if (!world.isCity) return
+            painter.draw(cv, world, width / 2f, height / 2f, ppm, false, true, panX, panZ)
+            postInvalidateOnAnimation()
+        }
+    }
+
+    private fun cityTaxiApp(): View = appPage(t("تاکسی امین", "Amin Cabs"), Ui.YELLOW, { col ->
+        val w = world
+        val sim = w.city
+        val fa = Lang.isFa
+        val st = sim.taxiState
+        val on = st != CitySim.TAXI_OFF
+        val pax = (if (fa) CitySim.PAX_NAMES_FA else CitySim.PAX_NAMES_EN).let { it[sim.paxName.coerceIn(0, it.size - 1)] }
+        val type = (if (fa) CitySim.PAX_TYPE_FA else CitySim.PAX_TYPE_EN).let { it[sim.paxType.coerceIn(0, it.size - 1)] }
+        val hero = LinearLayout(ctx)
+        hero.orientation = LinearLayout.VERTICAL
+        hero.background = Ui.gradient(0xFFFFD23F.toInt(), 0xFFFF8A00.toInt(), 0, 20f)
+        hero.setPadding(Ui.dp(16f), Ui.dp(14f), Ui.dp(16f), Ui.dp(14f))
+        val rank = intArrayOf(0, 1, 2)[sim.tier().coerceIn(0, 2)]
+        val rankName = arrayOf(t("رانندهٔ تازه‌کار", "Rookie driver"), t("رانندهٔ حرفه‌ای", "Pro driver"), t("رانندهٔ ویژه", "Elite driver"))[rank]
+        hero.addView(Ui.text(ctx, (if (on) t("شیفت فعال", "On duty") else t("شیفت خاموش", "Off duty")) + "  •  " + rankName, 13f, 0xFF3A2400.toInt(), Ui.bold))
+        val big = when (st) {
+            CitySim.TAXI_OFFER -> t("درخواست از ", "Request from ") + pax
+            CitySim.TAXI_PICKUP, CitySim.TAXI_BOARDING -> t("سوار کردن ", "Pick up ") + pax
+            CitySim.TAXI_RIDING -> "→ " + City.placeName(sim.drop[0], sim.drop[1], fa)
+            CitySim.TAXI_SEARCH, CitySim.TAXI_PAID -> t("در انتظار درخواست…", "Waiting for a request…")
+            else -> t("آماده‌ای؟", "Ready to drive?")
+        }
+        hero.addView(Ui.text(ctx, big, 21f, 0xFF1A1000.toInt(), Ui.black))
+        if (st == CitySim.TAXI_OFFER || st == CitySim.TAXI_PICKUP || st == CitySim.TAXI_BOARDING || st == CitySim.TAXI_RIDING) {
+            hero.addView(Ui.text(ctx, type + "  •  " + distText(sim.routeDist) + "  •  ~" + Lang.num(sim.fareEstimate) + " 🪙",
+                13f, 0xFF3A2400.toInt(), Ui.bold))
+        }
+        col.addView(hero, Ui.lp(bottomDp = 12f))
+        if (st == CitySim.TAXI_OFFER) {
+            val r = Ui.hbox(ctx)
+            r.addView(Ui.button(ctx, t("قبول", "Accept"), Ui.GREEN, true, 16f) { w.answerTaxi(true); content.postDelayed({ open(APP_TAXI) }, 120) },
+                LinearLayout.LayoutParams(0, Ui.WRAP, 1f).also { it.marginEnd = Ui.dp(6f) })
+            r.addView(Ui.button(ctx, t("رد", "Decline"), Ui.RED, false, 16f) { w.answerTaxi(false); content.postDelayed({ open(APP_TAXI) }, 120) },
+                LinearLayout.LayoutParams(0, Ui.WRAP, 1f).also { it.marginStart = Ui.dp(6f) })
+            col.addView(r, Ui.lp(bottomDp = 12f))
+        }
+        col.addView(Ui.button(ctx, if (on) t("پایان شیفت", "End shift") else t("شروع شیفت تاکسی", "Start taxi shift"),
+            if (on) Ui.RED else Ui.YELLOW, !on, 16f) {
+            host.setTaxiShift(!on)
+            content.postDelayed({ open(APP_TAXI) }, 120)
+        }, Ui.lp(bottomDp = 12f))
+        val run = card(Ui.YELLOW)
+        run.addView(Ui.text(ctx, t("این شیفت", "This shift"), 13f, Ui.YELLOW, Ui.bold))
+        kv(run, t("سفرها", "Rides"), Lang.num(sim.rides))
+        kv(run, t("درآمد", "Earned"), Lang.num(sim.earned) + " 🪙", Ui.YELLOW)
+        kv(run, t("امتیاز", "Rating"), "★ " + Lang.digits(((sim.rating * 10).toInt() / 10f).toString()), Ui.YELLOW)
+        if (sim.payoutSeq > 0) kv(run, t("آخرین کرایه", "Last fare"), Lang.num(sim.lastFare) + " + " + Lang.num(sim.lastTip) + " 🪙")
+        col.addView(run, Ui.lp(bottomDp = 10f))
+        val life = card(Ui.CYAN)
+        val rides = save.prefInt("stat_taxi_rides")
+        life.addView(Ui.text(ctx, t("کارنامهٔ راننده", "Driver record"), 13f, Ui.CYAN, Ui.bold))
+        kv(life, t("کل سفرها", "Total rides"), Lang.num(rides))
+        kv(life, t("کل درآمد", "Total earned"), Lang.num(save.prefLong("stat_taxi_coins").toInt()) + " 🪙", Ui.YELLOW)
+        val avg = if (rides > 0) save.prefInt("stat_taxi_stars") / rides.toFloat() else 0f
+        kv(life, t("میانگین ستاره", "Average stars"), if (rides > 0) "★ " + Lang.digits(((avg * 10).toInt() / 10f).toString()) else "—", Ui.YELLOW)
+        kv(life, t("رتبهٔ بعدی", "Next rank"), when (rank) { 0 -> Lang.num(25 - (sim.careerRides + sim.rides)) + t(" سفر", " rides"); 1 -> Lang.num(60 - (sim.careerRides + sim.rides)) + t(" سفر", " rides"); else -> "—" })
+        col.addView(life, Ui.lp(bottomDp = 10f))
+        col.addView(Ui.text(ctx, t("نکته: کنار جدول نگه دار تا مسافر سوار یا پیاده شود. ماشین «تاکسی» ۵۰٪ کرایهٔ بیشتر می‌گیرد؛ برخورد و ترمزهای ناگهانی ستاره کم می‌کنند.",
+            "Tip: stop at the kerb to board or drop a passenger. The Taxi car earns 50% more; crashes and harsh braking cost stars."), 12f, Ui.DIM), Ui.lp())
+    })
+
     // ================================================================= garage
     private fun garageApp(): View = appPage(t("گاراژ من", "My Garage"), Ui.PINK, { col ->
-        val free = world.mode == GameData.MODE_FREE
+        val free = GameData.isOpenWorld(world.mode)
         if (!free) col.addView(Ui.text(ctx, t("تعویض ماشین وسط جاده فقط در گشت آزاد ممکن است.", "Swapping cars on the road works in Free Roam."), 12f, Ui.DIM), Ui.lp(bottomDp = 8f))
         for (c in GameData.cars.indices) {
             val spec = GameData.cars[c]
@@ -757,10 +928,29 @@ class PhoneScreen(host: GameHost, private val startApp: Int = APP_HOME) : Screen
         row("📳  " + t("لرزش", "Vibration"), save.vibration) { save.vibration = it }
         row("🎥  " + t("لرزش دوربین", "Camera shake"), save.cameraShake) { save.cameraShake = it }
         row("⚡  " + t("گاز خودکار", "Auto gas"), save.autoGas) { save.autoGas = it }
-        if (host.tiltAvailable) row("📱  " + t("فرمان با شیب گوشی", "Tilt steering"), save.controlMode == SaveManager.CONTROL_TILT) {
-            save.controlMode = if (it) SaveManager.CONTROL_TILT else SaveManager.CONTROL_TOUCH
+        // steering: buttons / virtual wheel / tilt (tilt only when the sensor exists)
+        run {
+            val r = Ui.hbox(ctx)
+            r.background = Ui.bg(0xFF121A2E.toInt(), 0x22FFFFFF, 16f, 1f)
+            r.setPadding(Ui.dp(14f), Ui.dp(8f), Ui.dp(12f), Ui.dp(8f))
+            r.addView(Ui.text(ctx, "🎮  " + t("فرمان", "Steering"), 14f, Ui.TEXT, Ui.bold), LinearLayout.LayoutParams(0, Ui.WRAP, 1f))
+            val modes = ArrayList<Pair<Int, String>>()
+            modes.add(SaveManager.CONTROL_TOUCH to t("دکمه", "Buttons"))
+            modes.add(SaveManager.CONTROL_WHEEL to t("فرمان مجازی", "Wheel"))
+            if (host.tiltAvailable) modes.add(SaveManager.CONTROL_TILT to t("شیب", "Tilt"))
+            val chips = ArrayList<TextView>()
+            fun paint() { for ((i, c) in chips.withIndex()) { val on = modes[i].first == save.controlMode; c.background = Ui.bg(if (on) 0x3300E5FF else 0x14FFFFFF, if (on) Ui.CYAN else 0x22FFFFFF, 12f, 1f); c.setTextColor(if (on) Ui.CYAN else Ui.DIM) } }
+            for ((mode, label) in modes) {
+                val c = Ui.text(ctx, label, 12.5f, Ui.DIM, Ui.bold)
+                c.setPadding(Ui.dp(10f), Ui.dp(6f), Ui.dp(10f), Ui.dp(6f))
+                c.setOnClickListener { save.controlMode = mode; host.applySettings(); paint() }
+                chips.add(c)
+                r.addView(c, LinearLayout.LayoutParams(Ui.WRAP, Ui.WRAP).apply { marginStart = Ui.dp(6f) })
+            }
+            paint()
+            col.addView(r, Ui.lp(bottomDp = 8f))
         }
-        row("📈  FPS", save.showFps) { save.showFps = it }
+        row("📈  " + t("FPS (اطلاعات توسعه‌دهنده)", "FPS (developer info)"), save.showFps) { save.showFps = it }
     })
 
     // ================================================================= wallpaper

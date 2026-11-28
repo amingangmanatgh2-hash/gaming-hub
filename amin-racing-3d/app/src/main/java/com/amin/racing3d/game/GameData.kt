@@ -109,7 +109,11 @@ object GameData {
     const val MODE_POLICE = 6
     const val MODE_CHALLENGE = 7
     const val MODE_FREE = 8
-    const val NUM_MODES = 9
+    /** v2.1: taxi career in the open city (its own activity, separate from Free Roam) */
+    const val MODE_TAXI = 9
+    const val NUM_MODES = 10
+    /** Free Roam and Taxi take place in the open-world city */
+    fun isOpenWorld(mode: Int) = mode == MODE_FREE || mode == MODE_TAXI
 
     const val W_CLEAR = 0
     const val W_LIGHT_RAIN = 1
@@ -203,9 +207,9 @@ object GameData {
     )
 
     val modeNames = intArrayOf(R.string.mode_endless, R.string.mode_twoway, R.string.mode_time, R.string.mode_street,
-        R.string.mode_drift, R.string.mode_trial, R.string.mode_police, R.string.mode_challenge, R.string.mode_free)
+        R.string.mode_drift, R.string.mode_trial, R.string.mode_police, R.string.mode_challenge, R.string.mode_free, R.string.mode_taxi)
     val modeDescs = intArrayOf(R.string.mode_endless_desc, R.string.mode_twoway_desc, R.string.mode_time_desc, R.string.mode_street_desc,
-        R.string.mode_drift_desc, R.string.mode_trial_desc, R.string.mode_police_desc, R.string.mode_challenge_desc, R.string.mode_free_desc)
+        R.string.mode_drift_desc, R.string.mode_trial_desc, R.string.mode_police_desc, R.string.mode_challenge_desc, R.string.mode_free_desc, R.string.mode_taxi_desc)
     val weatherNames = intArrayOf(R.string.w_clear, R.string.w_light_rain, R.string.w_heavy_rain, R.string.w_snow, R.string.w_fog, R.string.w_storm)
 
     /** Quick-play objective for each mode (story missions define their own). */

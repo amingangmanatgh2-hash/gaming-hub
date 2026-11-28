@@ -1929,6 +1929,151 @@ object Models {
         return b.build()
     }
 
+    // ------------------------------------------------------------------ v2.1 open-world city props
+    /**
+     * Detached house, footprint 1 x 1 (scaled per instance to the lot), real height in metres.
+     * Front door faces -Z. Walls take the instance tint, windows glow at night (emissive 1).
+     */
+    fun house(storeys: Int): Mesh {
+        val b = MeshBuilder()
+        val h = 3.0f * storeys
+        b.color(WHITE, 1f, 0, 0.12f)
+        b.box(0f, h / 2f, 0f, 1f, h, 1f)
+        // plinth
+        b.color(0xFF8C8478.toInt(), 0f, 0, 0.08f)
+        b.box(0f, 0.25f, 0f, 1.02f, 0.5f, 1.02f)
+        // gable roof, ridge parallel to the street, eaves overhang
+        b.color(0xFF8A3A2C.toInt(), 0f, 0, 0.2f)
+        b.taper(-0.56f, 0.56f, -0.58f, 0.58f, h, -0.56f, 0.56f, -0.01f, 0.01f, h + 2.2f)
+        b.color(0xFFECE6DA.toInt(), 0f, 0, 0.1f)
+        b.box(0f, h + 0.06f, 0f, 1.04f, 0.12f, 1.06f)
+        // door with canopy and step
+        b.color(0xFF5A3A26.toInt(), 0f, 0, 0.25f)
+        b.box(0.24f, 1.05f, -0.505f, 0.1f, 2.1f, 0.01f)
+        b.color(0xFF6E6A64.toInt(), 0f, 0, 0.1f)
+        b.box(0.24f, 0.1f, -0.56f, 0.16f, 0.2f, 0.1f)
+        b.box(0.24f, 2.3f, -0.55f, 0.16f, 0.08f, 0.1f)
+        // windows: dark glass by day, warm light at night
+        for (st in 0 until storeys) {
+            val y = 1.55f + st * 3f
+            for (wx in floatArrayOf(-0.28f, 0.0f)) {
+                if (st == 0 && wx == 0.0f) continue
+                b.color(0xFFEDE7DA.toInt(), 0f, 0, 0.1f)
+                b.box(wx, y, -0.504f, 0.15f, 1.35f, 0.006f)
+                b.color(0xFF2A3644.toInt(), 0f, 1, 0.7f)
+                b.box(wx, y, -0.508f, 0.12f, 1.15f, 0.006f)
+            }
+            if (st > 0) {
+                b.color(0xFFEDE7DA.toInt(), 0f, 0, 0.1f); b.box(0.24f, y, -0.504f, 0.15f, 1.35f, 0.006f)
+                b.color(0xFF2A3644.toInt(), 0f, 1, 0.7f); b.box(0.24f, y, -0.508f, 0.12f, 1.15f, 0.006f)
+            }
+            for (wz in floatArrayOf(-0.2f, 0.2f)) for (sd in intArrayOf(-1, 1)) {
+                b.color(0xFF2A3644.toInt(), 0f, 1, 0.7f)
+                b.box(sd * 0.504f, y, wz, 0.006f, 1.15f, 0.14f)
+            }
+            for (wx in floatArrayOf(-0.25f, 0.25f)) {
+                b.color(0xFF2A3644.toInt(), 0f, 1, 0.7f)
+                b.box(wx, y, 0.504f, 0.14f, 1.15f, 0.006f)
+            }
+        }
+        // chimney
+        b.color(0xFF7A5446.toInt(), 0f, 0, 0.08f)
+        b.box(-0.3f, h + 1.7f, 0.2f, 0.07f, 1.8f, 0.07f)
+        return b.build()
+    }
+
+    /** Car repair garage: workshop with three roll-up doors facing -Z, office and a sign. Real metres. */
+    fun garage(): Mesh {
+        val b = MeshBuilder()
+        b.color(0xFFB9B4AA.toInt(), 0f, 0, 0.15f)
+        b.box(0f, 3.5f, 5.5f, 24f, 7f, 11f)
+        b.color(0xFF5E6168.toInt(), 0f, 0, 0.35f)
+        b.box(0f, 7.15f, 5.5f, 24.4f, 0.3f, 11.4f)
+        for (k in 0 until 3) {
+            val x = -7f + k * 6.4f
+            b.color(0xFF8E959E.toInt(), 0f, 0, 0.5f)
+            b.box(x, 2.1f, -0.03f, 4.6f, 4.2f, 0.06f)
+            b.color(0xFF6C727A.toInt(), 0f, 0, 0.3f)
+            var y = 0.4f
+            while (y < 4.2f) { b.box(x, y, -0.07f, 4.6f, 0.05f, 0.02f); y += 0.42f }
+            b.color(0xFFF2C230.toInt(), 0f, 0, 0.2f)
+            b.box(x - 2.45f, 2.1f, -0.06f, 0.18f, 4.2f, 0.1f)
+            b.box(x + 2.45f, 2.1f, -0.06f, 0.18f, 4.2f, 0.1f)
+        }
+        // office glass + door
+        b.color(0xFF2A3644.toInt(), 0f, 1, 0.8f)
+        b.box(10.2f, 2.0f, -0.04f, 2.8f, 2.4f, 0.04f)
+        // sign board with lit letters band
+        b.color(0xFF1C3D6E.toInt(), 0f, 0, 0.3f)
+        b.box(0f, 6.1f, -0.15f, 14f, 1.4f, 0.3f)
+        b.color(0xFFFFE08A.toInt(), 0f, 5, 0f)
+        b.box(0f, 6.1f, -0.32f, 10f, 0.35f, 0.04f)
+        // oil drums and a tyre stack beside the doors
+        b.color(0xFF2F6E3E.toInt(), 0f, 0, 0.3f)
+        b.cylinderY(-11.2f, 0f, -1.4f, 0.32f, 0.32f, 0.95f, 10)
+        b.cylinderY(-10.4f, 0f, -1.2f, 0.32f, 0.32f, 0.95f, 10)
+        b.color(0xFF18191B.toInt(), 0f, 0, 0.15f)
+        for (k in 0 until 4) b.cylinderY(11.8f, k * 0.24f, -1.3f, 0.36f, 0.36f, 0.22f, 12)
+        return b.build()
+    }
+
+    /** Traffic signal on a mast arm. Pole at the origin, arm over the road towards -X, heads face +Z. */
+    fun trafficLight(): Mesh {
+        val b = MeshBuilder()
+        b.color(0xFF3A3D42.toInt(), 0f, 0, 0.4f)
+        b.cylinderY(0f, 0f, 0f, 0.11f, 0.09f, 6.0f, 8)
+        b.box(-1.9f, 5.85f, 0f, 3.8f, 0.12f, 0.12f)
+        for (hx in floatArrayOf(-3.5f, 0f)) {
+            val y = if (hx == 0f) 2.9f else 5.0f
+            b.color(0xFF17181A.toInt(), 0f, 0, 0.3f)
+            b.box(hx, y, 0.05f, 0.36f, 1.15f, 0.3f)
+            b.color(0xFFF2C230.toInt(), 0f, 0, 0.15f)
+            b.box(hx, y, -0.12f, 0.5f, 1.3f, 0.04f)
+            // dark lenses (the lit one is drawn on top as its own instance)
+            b.color(0xFF2A2C30.toInt(), 0f, 0, 0.8f)
+            for (k in 0 until 3) b.box(hx, y + 0.36f - k * 0.36f, 0.205f, 0.22f, 0.22f, 0.02f)
+            // visors
+            b.color(0xFF101113.toInt(), 0f, 0, 0.2f)
+            for (k in 0 until 3) b.box(hx, y + 0.48f - k * 0.36f, 0.3f, 0.26f, 0.03f, 0.18f)
+        }
+        // push button box for pedestrians
+        b.color(0xFFF2C230.toInt(), 0f, 0, 0.2f)
+        b.box(0f, 1.1f, 0.12f, 0.14f, 0.22f, 0.08f)
+        return b.build()
+    }
+
+    /** One lit signal lens (instance tint = colour, always emissive). */
+    fun signalLens(): Mesh {
+        val b = MeshBuilder()
+        b.color(WHITE, 1f, 5, 0f)
+        b.box(0f, 0f, 0f, 0.2f, 0.2f, 0.03f)
+        return b.build()
+    }
+
+    /** Park bench facing +Z. */
+    fun bench(): Mesh {
+        val b = MeshBuilder()
+        b.color(0xFF2B2E33.toInt(), 0f, 0, 0.4f)
+        for (x in floatArrayOf(-0.8f, 0.8f)) { b.box(x, 0.22f, 0f, 0.06f, 0.44f, 0.45f); b.box(x, 0.65f, -0.2f, 0.06f, 0.5f, 0.06f) }
+        b.color(0xFF8A5A34.toInt(), 0f, 0, 0.15f)
+        for (k in 0 until 3) b.box(0f, 0.46f, -0.15f + k * 0.15f, 1.8f, 0.04f, 0.12f)
+        for (k in 0 until 2) b.box(0f, 0.65f + k * 0.18f, -0.22f, 1.8f, 0.12f, 0.03f)
+        return b.build()
+    }
+
+    /** Park pond: unit footprint water surface with a stone rim (scaled per instance). */
+    fun pond(): Mesh {
+        val b = MeshBuilder()
+        b.color(0xFF9A968C.toInt(), 0f, 0, 0.1f)
+        b.box(0f, 0.12f, -0.5f, 1.02f, 0.24f, 0.03f)
+        b.box(0f, 0.12f, 0.5f, 1.02f, 0.24f, 0.03f)
+        b.box(-0.5f, 0.12f, 0f, 0.02f, 0.24f, 1.0f)
+        b.box(0.5f, 0.12f, 0f, 0.02f, 0.24f, 1.0f)
+        b.color(0xFF22506A.toInt(), 0f, 0, 0.95f)
+        b.planeY(-0.5f, -0.5f, 0.5f, 0.5f, 0.2f)
+        return b.build()
+    }
+
     private const val SW_IN = 8.9f
     private const val SW_OUT = 13.0f
 

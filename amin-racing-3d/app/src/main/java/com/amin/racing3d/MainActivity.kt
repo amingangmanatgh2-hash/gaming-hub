@@ -81,6 +81,27 @@ class MainActivity : Activity(), GameHost, GameListener, RendererCallbacks, HudV
     private var confirmView: View? = null
 
     private val handler = Handler(Looper.getMainLooper())
+
+    // ---------------------------------------------------------------- debug drift test driver
+    private var botDir = 1
+    private var botFlipT = 0L
+    private val driftBot = object : Runnable {
+        override fun run() {
+            val now = android.os.SystemClock.uptimeMillis()
+            if (world.state == World.STATE_RACING) {
+                val x = world.px
+                // flip towards the road centre once the slide has carried the car far enough sideways
+                if ((botDir > 0 && x > 3.2f) || (botDir < 0 && x < -3.2f)) { botDir = -botDir; botFlipT = now }
+                input.left = botDir < 0
+                input.right = botDir > 0
+                input.handbrake = now - botFlipT < 380L
+                input.gas = true
+            }
+            handler.postDelayed(this, 33L)
+        }
+    }
+    private fun startDriftBot() { handler.removeCallbacks(driftBot); botFlipT = android.os.SystemClock.uptimeMillis(); handler.postDelayed(driftBot, 4500L) }
+    private fun stopDriftBot() { handler.removeCallbacks(driftBot) }
     private val eglChooser = com.amin.racing3d.render.EglChooser()
     private var renderSizeKey = 0L
     private val stack = ArrayList<Screen>()
@@ -343,6 +364,9 @@ class MainActivity : Activity(), GameHost, GameListener, RendererCallbacks, HudV
         if (i.hasExtra("tod")) save.selectedTod = i.getIntExtra("tod", 0).coerceIn(0, 3)
         if (i.hasExtra("autogas")) save.autoGas = i.getBooleanExtra("autogas", true)
         if (i.hasExtra("fps")) save.showFps = i.getBooleanExtra("fps", false)
+        // debug: scripted test driver for the automated emulator run — presses the real steering /
+        // handbrake inputs, so the drift physics and scoring run exactly as for a player
+        if (i.getBooleanExtra("driftbot", false)) startDriftBot() else stopDriftBot()
         if (i.hasExtra("coins")) save.coins = i.getIntExtra("coins", save.coins)
         // debug: "custom" = comma list of Garage 2.0 options for the selected car (granted + equipped)
         i.getStringExtra("custom")?.split(',')?.forEachIndexed { cat, v ->
@@ -628,7 +652,7 @@ class MainActivity : Activity(), GameHost, GameListener, RendererCallbacks, HudV
     override fun setTaxiShift(on: Boolean) {
         glView.queueEvent {
             if (world.mode == GameData.MODE_ENDLESS) world.taxiInEndless = on
-            world.setTaxiShift(on)
+            if (world.isCity) world.citySetTaxi(on) else world.setTaxiShift(on)
         }
     }
 
@@ -744,6 +768,7 @@ class MainActivity : Activity(), GameHost, GameListener, RendererCallbacks, HudV
             world.configureCar(car, color, lSpeed, lHandling, lBrakes, lNitro)
             world.flameStyle = cus[GameData.CUS_FLAME]
             world.taxiInEndless = save.prefInt("taxi_endless", 1) == 1
+            world.taxiCareerRides = save.prefInt("stat_taxi_rides")
             world.startRace(cfg)
             renderer.resetTiming()
         }
@@ -820,7 +845,7 @@ class MainActivity : Activity(), GameHost, GameListener, RendererCallbacks, HudV
         val levelBefore = save.level()
         save.recordRun(score, distance, near, topSpeed)
         // street races / time trials only count on the leaderboard when they were finished
-        val counts = extra == null || mode == GameData.MODE_FREE ||
+        val counts = extra == null || GameData.isOpenWorld(mode) ||
             !((mode == GameData.MODE_STREET || mode == GameData.MODE_TIME_TRIAL) && !extra.success)
         val record = counts && score > 0 && save.submitScore(mode, ScoreEntry(score, car, env, distance.toInt(), System.currentTimeMillis()))
         if (extra != null && currentMission < 0) save.submitMedal(mode, extra.medal)
@@ -844,10 +869,13 @@ class MainActivity : Activity(), GameHost, GameListener, RendererCallbacks, HudV
         val rewards = progression.onRun(Progression.RunInfo(mode, score, distance, topSpeed, near, combo,
             extra?.success ?: false, extra?.medal ?: 0, extra?.position ?: 0, extra?.escapes ?: 0, extra?.takedowns ?: 0,
             mPassed, car, world.drift.runBest, world.drift.runLongest, world.drift.runMaxMult, world.drift.runLegendary, world.drift.runTotal), levelBefore)
-        val result = if (extra == null) RunResult(mode, score, distance, topSpeed, near, combo, earned, timeUp, record, save.highScore(mode), rewards = rewards)
+        val d = world.drift
+        val result = if (extra == null) RunResult(mode, score, distance, topSpeed, near, combo, earned, timeUp, record, save.highScore(mode), rewards = rewards,
+            driftBest = d.runBest, driftLongest = d.runLongest, driftMaxMult = d.runMaxMult, driftBanked = d.runBanked, driftLegendary = d.runLegendary)
         else RunResult(mode, score, distance, topSpeed, near, combo, earned, timeUp, record, save.highScore(mode),
             extra.reason, extra.success, extra.medal, extra.position, extra.racers, extra.raceTime, extra.escapes, extra.takedowns,
-            currentMission, mPassed, mReward, mCar, rewards)
+            currentMission, mPassed, mReward, mCar, rewards,
+            d.runBest, d.runLongest, d.runMaxMult, d.runBanked, d.runLegendary)
         replaceAll(GameOverScreen(this, result))
         if (record) audio.trigger(AudioEngine.SFX_CHECKPOINT)
     }

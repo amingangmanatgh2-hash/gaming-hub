@@ -5,6 +5,8 @@ import android.opengl.GLES30
 import android.opengl.GLSurfaceView
 import android.opengl.Matrix
 import android.os.SystemClock
+import com.amin.racing3d.game.City
+import com.amin.racing3d.game.CitySim
 import com.amin.racing3d.game.GameData
 import com.amin.racing3d.game.World
 import javax.microedition.khronos.egl.EGLConfig
@@ -168,6 +170,7 @@ class GameRenderer(
     private lateinit var markerBatch: InstanceBatch
     /** smoothed on-foot camera heading */
     private var footCamYaw = 0f
+    private var cityCamYaw = 0f
     private lateinit var additive: SpriteBatch
     private lateinit var alphaSprites: SpriteBatch
 
@@ -350,13 +353,13 @@ class GameRenderer(
             texSprite = Textures.sprite()
             texWhite = Textures.upload(intArrayOf(-1), 1, 1, true, false)
             showroomBatch = InstanceBatch(Models.showroom(), 1)
-            shadowBatch = InstanceBatch(Models.shadowDecal(), World.MAX_TRAFFIC + 40)
+            shadowBatch = InstanceBatch(Models.shadowDecal(), World.MAX_TRAFFIC + 160)
             skidBatch = InstanceBatch(Models.shadowDecal(), World.MAX_SKID)
             additive = SpriteBatch(1600)
             alphaSprites = SpriteBatch(2200)
         }
         st.add {
-            wheelBatch = InstanceBatch(Models.wheel(), (World.MAX_TRAFFIC + 40) * 6)
+            wheelBatch = InstanceBatch(Models.wheel(), (World.MAX_TRAFFIC + 64) * 6)
             wheelBatchTurbine = InstanceBatch(Models.wheel(1), 8)
             wheelBatchDish = InstanceBatch(Models.wheel(2), 8)
             spoilerBatches = Array(3) { InstanceBatch(Models.spoiler(it + 1), 2) }
@@ -398,8 +401,8 @@ class GameRenderer(
         st.add { tm[4] = Models.bus() }
         st.add {
             trafficModels = tm.requireNoNulls()
-            trafficBatches = Array(5) { InstanceBatch(trafficModels[it].mesh, World.MAX_TRAFFIC + 24) }
-            trafficGlass = Array(5) { i -> trafficModels[i].glass?.let { InstanceBatch(it, World.MAX_TRAFFIC + 24, trafficBatches[i]) } }
+            trafficBatches = Array(5) { InstanceBatch(trafficModels[it].mesh, World.MAX_TRAFFIC + 40) }
+            trafficGlass = Array(5) { i -> trafficModels[i].glass?.let { InstanceBatch(it, World.MAX_TRAFFIC + 40, trafficBatches[i]) } }
         }
         // 5. scenery
         st.add { coinBatch = InstanceBatch(Models.coin(), World.MAX_COINS); railBatch = InstanceBatch(Models.guardrail(), 70) }
@@ -425,9 +428,10 @@ class GameRenderer(
         }
         st.add { mountainBatch = InstanceBatch(Models.mountains(7), 1) }
         st.add {
-            torsoBatch = InstanceBatch(Models.personTorso(), 6)
-            legBatch = InstanceBatch(Models.personLeg(), 12)
-            armBatch = InstanceBatch(Models.personArm(), 12)
+            // v2.1: the open city shows up to 44 pedestrians + the driver + a passenger
+            torsoBatch = InstanceBatch(Models.personTorso(), 52)
+            legBatch = InstanceBatch(Models.personLeg(), 104)
+            armBatch = InstanceBatch(Models.personArm(), 104)
             markerBatch = InstanceBatch(Models.markerRing(), 2)
         }
         st.add { roadBatch = InstanceBatch(Models.road(Textures.ROAD_HALF_WIDTH), 1); groundBatch = InstanceBatch(Models.ground(), 1) }
@@ -567,6 +571,7 @@ class GameRenderer(
         world.setSceneryDensity(DENSITY[q])
         world.particles.limit = PARTICLES[q]
         world.trafficScale = TRAFFIC[q]
+        world.pedScale = PEDS[q]
         if (q >= 2 && shadowFbo == 0 && shadowsSupported) createShadowMap(2048)
         else if (q < 2 && shadowFbo != 0) deleteShadowMap()
     }
@@ -784,11 +789,24 @@ class GameRenderer(
                     while (dy > Math.PI) dy -= (2 * Math.PI).toFloat()
                     while (dy < -Math.PI) dy += (2 * Math.PI).toFloat()
                     footCamYaw += dy * min(1f, dt * 4f)
+                    cityCamYaw = footCamYaw
                     val fx = -sin(footCamYaw); val fz = -cos(footCamYaw)
                     val back2 = if (portrait) 5.2f else 4.2f
                     val fzw = -w.footS
                     tx = w.footX - fx * back2; ty = if (portrait) 2.5f else 2.1f; tz = fzw - fz * back2
                     lx = w.footX + fx * 3f; ly = 1.25f; lz = fzw + fz * 3f
+                } else if (w.isCity) {
+                    // open world: chase camera behind the car's heading; the heading is smoothed so
+                    // slides show the car's angle, and it swings round when reversing for a while
+                    var target = w.yaw
+                    var dy = target - cityCamYaw
+                    while (dy > Math.PI) dy -= (2 * Math.PI).toFloat()
+                    while (dy < -Math.PI) dy += (2 * Math.PI).toFloat()
+                    cityCamYaw += dy * min(1f, dt * (2.2f + speedRatio * 2.5f))
+                    footCamYaw = cityCamYaw
+                    val fx = -sin(cityCamYaw); val fz = -cos(cityCamYaw)
+                    tx = w.px - fx * back; ty = up; tz = pz - fz * back
+                    lx = w.px + fx * 8f; ly = 1.1f; lz = pz + fz * 8f
                 } else if (w.state == World.STATE_CRASHED || w.state == World.STATE_OVER) {
                     tx = camX + (w.px + 4f - camX) * 0.02f; ty = 3.4f; tz = camZ + ((pz + 9f) - camZ) * 0.03f
                     lx = w.px; ly = 0.8f; lz = pz
@@ -822,11 +840,12 @@ class GameRenderer(
         }
         if (photo) footBlend = true
         val locked = w.state == World.STATE_RACING && !w.onFoot && !footBlend && !photo
+        val lockedX = locked && w.isCity
         val follow = if (w.state == World.STATE_RACING) 1f - exp01(-dt * (if (w.onFoot || footBlend) 5f else 10f)) else k
-        camX += (tx - camX) * follow
+        camX = if (lockedX) tx else camX + (tx - camX) * follow
         camY += (ty - camY) * follow
         camZ = if (locked) tz else camZ + (tz - camZ) * follow
-        lookX += (lx - lookX) * follow
+        lookX = if (lockedX) lx else lookX + (lx - lookX) * follow
         lookY += (ly - lookY) * follow
         lookZ = if (locked) lz else lookZ + (lz - lookZ) * follow
         // after getting back in, glide from the walking camera to the chase camera
@@ -872,6 +891,11 @@ class GameRenderer(
             return
         }
         val q = appliedQuality.coerceIn(0, 3)
+        if (w.isCity) {
+            buildCityScene(w, q)
+            addParticlesAndWeather(w, q)
+            return
+        }
         val drawDist = DRAW_DIST[q]
         val pz = -w.ps
 
@@ -1011,6 +1035,324 @@ class GameRenderer(
             skidBatch.add(w.skidX[k], 0f, -w.skidS[k], w.skidYaw[k], 0f, 0f, 0.24f, 0.6f, 0.62f, 0.05f, 0.05f, 0.06f, a, 0f, 0f, 0f, 0f)
         }
 
+        addParticlesAndWeather(w, q)
+    }
+
+
+    // ================================================================== v2.1 open-world city
+    private var cityReady = false
+    private lateinit var citySet: CityMeshes.Set
+    private lateinit var cityAsphaltB: InstanceBatch
+    private lateinit var cityPaveB: InstanceBatch
+    private lateinit var cityGrassB: InstanceBatch
+    private lateinit var cityDetailB: InstanceBatch
+    private lateinit var cityWaterB: InstanceBatch
+    private var texCityAsphalt = 0
+    private lateinit var cBuilding: InstanceBatch
+    private lateinit var cHouse1: InstanceBatch
+    private lateinit var cHouse2: InstanceBatch
+    private lateinit var cWarehouse: InstanceBatch
+    private lateinit var cTank: InstanceBatch
+    private lateinit var cChimney: InstanceBatch
+    private lateinit var cTree: InstanceBatch
+    private lateinit var cPine: InstanceBatch
+    private lateinit var cBush: InstanceBatch
+    private lateinit var cLamp: InstanceBatch
+    private lateinit var cTLight: InstanceBatch
+    private lateinit var cLens: InstanceBatch
+    private lateinit var cBench: InstanceBatch
+    private lateinit var cRock: InstanceBatch
+    private lateinit var cGas: InstanceBatch
+    private lateinit var cDealer: InstanceBatch
+    private lateinit var cParking: InstanceBatch
+    private lateinit var cGarage: InstanceBatch
+    private lateinit var cPond: InstanceBatch
+    private lateinit var cBridge: InstanceBatch
+    private lateinit var cTunnel: InstanceBatch
+    private lateinit var cityProps: Array<InstanceBatch>
+    private lateinit var cityCasters: Array<InstanceBatch>
+    private var cityFillX = 1e9f
+    private var cityFillZ = 1e9f
+    private var cityFillQ = -1
+    /** street lamps (x, z, glow x, glow z) and traffic lights (x, z, yaw, i, j, axis) for per-frame effects */
+    private var cityLampFx = FloatArray(0)
+    private var cityTlFx = FloatArray(0)
+    private val cityParked = ArrayList<City.Prop>()
+
+    /** One-time build of the static city (≈100–300 ms on the GL thread, when Free Roam / Taxi first starts). */
+    private fun ensureCity() {
+        if (cityReady) return
+        citySet = CityMeshes.build()
+        cityAsphaltB = InstanceBatch(citySet.asphalt, 1); cityPaveB = InstanceBatch(citySet.pave, 1)
+        cityGrassB = InstanceBatch(citySet.grass, 1); cityDetailB = InstanceBatch(citySet.detail, 1)
+        cityWaterB = InstanceBatch(citySet.water, 1)
+        for (b in arrayOf(cityAsphaltB, cityPaveB, cityGrassB, cityDetailB, cityWaterB))
+            b.add(0f, 0f, 0f, 0f, 0f, 0f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 0f, 0f, 0f, 0f)
+        texCityAsphalt = Textures.cityAsphalt()
+        val cnt = IntArray(20)
+        for (b in City.blocks) for (p in b.props) cnt[p.kind]++
+        for (p in City.outerProps) cnt[p.kind]++
+        fun cap(k: Int) = cnt[k] + 4
+        cBuilding = InstanceBatch(buildingBatch.mesh, cap(City.K_TOWER) + cap(City.K_BUILDING))
+        cHouse1 = InstanceBatch(Models.house(1), cap(City.K_HOUSE)); cHouse2 = InstanceBatch(Models.house(2), cap(City.K_HOUSE))
+        cWarehouse = InstanceBatch(warehouseBatch.mesh, cap(City.K_WAREHOUSE)); cTank = InstanceBatch(tankBatch.mesh, cap(City.K_TANK))
+        cChimney = InstanceBatch(chimneyBatch.mesh, cap(City.K_CHIMNEY))
+        cTree = InstanceBatch(treeBatch.mesh, cap(City.K_TREE)); cPine = InstanceBatch(pineBatch.mesh, cap(City.K_PINE))
+        cBush = InstanceBatch(bushBatch.mesh, cap(City.K_BUSH)); cLamp = InstanceBatch(lampBatch.mesh, cap(City.K_LAMP))
+        cTLight = InstanceBatch(Models.trafficLight(), cap(City.K_TLIGHT)); cLens = InstanceBatch(Models.signalLens(), 160)
+        cBench = InstanceBatch(Models.bench(), cap(City.K_BENCH)); cRock = InstanceBatch(rockBatch.mesh, cap(City.K_ROCK))
+        cGas = InstanceBatch(gasBatch.mesh, cap(City.K_GAS)); cDealer = InstanceBatch(dealerBatch.mesh, cap(City.K_DEALER))
+        cParking = InstanceBatch(parkingBatch.mesh, cap(City.K_PARKING)); cGarage = InstanceBatch(Models.garage(), cap(City.K_GARAGE))
+        cPond = InstanceBatch(Models.pond(), cap(City.K_WATER))
+        cBridge = InstanceBatch(bridgeBatch.mesh, 64); cTunnel = InstanceBatch(tunnelBatch.mesh, 24)
+        cityProps = arrayOf(cBuilding, cHouse1, cHouse2, cWarehouse, cTank, cChimney, cTree, cPine, cBush, cLamp, cTLight,
+            cBench, cRock, cGas, cDealer, cParking, cGarage, cPond)
+        cityCasters = arrayOf(cBuilding, cHouse1, cHouse2, cWarehouse, cTank, cChimney, cTree, cPine, cLamp, cTLight,
+            cGas, cDealer, cGarage, cBridge, cTunnel)
+        // bridges over the river on every inner E-W street, tunnel tube on the north ring
+        val pi = Math.PI.toFloat()
+        val rx0 = City.lineCoord(City.RIVER_COL) + City.lineHalf(City.RIVER_COL)
+        val rx1 = City.lineCoord(City.RIVER_COL + 1) - City.lineHalf(City.RIVER_COL + 1)
+        for (j in 1 until City.N) {
+            val n = 4; val seg = (rx1 - rx0) / n
+            val sx = City.lineHalf(j) / 9.4f
+            for (k in 0 until n) cBridge.add(rx0 + seg * (k + 0.5f), 0f, City.lineCoord(j), pi / 2, 0f, 0f, sx, 1f, seg / 20f, 1f, 1f, 1f, 1f, 0f, 0f, 0f, 0f)
+        }
+        run {
+            val len = City.TUNNEL_X1 - City.TUNNEL_X0
+            val n = (len / 20f).toInt().coerceAtLeast(1); val seg = len / n
+            for (k in 0 until n) cTunnel.add(City.TUNNEL_X0 + seg * (k + 0.5f), 0f, 0f, pi / 2, 0f, 0f, City.lineHalf(0) / 9.6f, 1f, seg / 20f, 1f, 1f, 1f, 1f, 0f, 1f, 0f, 0f)
+        }
+        val lamps = ArrayList<Float>(); val tls = ArrayList<Float>()
+        for (p in City.outerProps) {
+            if (p.kind == City.K_LAMP) { lamps.add(p.x); lamps.add(p.z); lamps.add(p.x + cos(p.yaw) * 2.65f); lamps.add(p.z - sin(p.yaw) * 2.65f) }
+            else if (p.kind == City.K_TLIGHT) {
+                val axis = if (abs(sin(p.yaw)) > 0.5f) 1 else 0
+                val ry = if (axis == 1) -p.yaw else p.yaw
+                tls.add(p.x); tls.add(p.z); tls.add(ry)
+                tls.add(Math.round(p.x / City.P).toFloat()); tls.add(Math.round(p.z / City.P).toFloat()); tls.add(axis.toFloat())
+            }
+        }
+        cityLampFx = lamps.toFloatArray(); cityTlFx = tls.toFloatArray()
+        for (b in City.blocks) for (p in b.props) if (p.kind == City.K_PARKED) cityParked.add(p)
+        cityReady = true
+        cityFillX = 1e9f
+    }
+
+    /** Re-fills the prop batches around the focus point when it moved 30 m (or the preset changed). */
+    private fun fillCityProps(fx: Float, fz: Float, q: Int) {
+        val dx = fx - cityFillX; val dz = fz - cityFillZ
+        if (q == cityFillQ && dx * dx + dz * dz < 30f * 30f) return
+        cityFillX = fx; cityFillZ = fz; cityFillQ = q
+        for (b in cityProps) b.clear()
+        val r = CITY_DIST[q] + 30f
+        val r2 = r * r
+        // small props (trees, bushes, benches, lamps) stop sooner than buildings on lower presets
+        val rs = r * SMALL_PROP_K[q]
+        val rs2 = rs * rs
+        val lit = lightsOn
+        for (b in City.blocks) {
+            val bdx = b.cx - fx; val bdz = b.cz - fz
+            if (bdx * bdx + bdz * bdz > (r + 60f) * (r + 60f)) continue
+            for (p in b.props) addCityProp(p, fx, fz, r2, rs2, lit, b.district)
+        }
+        for (p in City.outerProps) addCityProp(p, fx, fz, r2, rs2, lit, -1)
+    }
+
+    private fun addCityProp(p: City.Prop, fx: Float, fz: Float, r2: Float, rs2: Float, lit: Float, district: Int) {
+        val dx = p.x - fx; val dz = p.z - fz
+        val d2 = dx * dx + dz * dz
+        val big = p.kind <= City.K_CHIMNEY || p.kind == City.K_GAS || p.kind == City.K_DEALER || p.kind == City.K_PARKING ||
+            p.kind == City.K_GARAGE || p.kind == City.K_ROCK
+        if (d2 > (if (big) r2 else rs2)) return
+        val yw = CityMeshes.Y_WALK
+        val swap = abs(sin(p.yaw)) > 0.5f
+        val sx = if (swap) p.sz else p.sx; val sz = if (swap) p.sx else p.sz
+        when (p.kind) {
+            City.K_TOWER, City.K_BUILDING -> cBuilding.add(p.x, 0f, p.z, 0f, 0f, 0f, p.sx, p.sy, p.sz, p.r, p.g, p.b, 1f, 0f, 0f, 0f, 0f)
+            City.K_HOUSE -> (if (p.sy > 1.5f) cHouse2 else cHouse1).add(p.x, 0f, p.z, p.yaw, 0f, 0f, sx, 1f, sz, p.r, p.g, p.b, 1f, 0f, lit, 0f, 0f)
+            City.K_WAREHOUSE -> cWarehouse.add(p.x, 0f, p.z, p.yaw, 0f, 0f, p.sx, p.sy, p.sz, p.r, p.g, p.b, 1f, 0f, lit, 0f, 0f)
+            City.K_TANK -> cTank.add(p.x, 0f, p.z, 0f, 0f, 0f, 3.4f, 9f, 3.4f, 1f, 1f, 1f, 1f, 0f, 0f, 0f, 0f)
+            City.K_CHIMNEY -> cChimney.add(p.x, 0f, p.z, 0f, 0f, 0f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 0f, 0f, 0f, 0f)
+            City.K_TREE -> cTree.add(p.x, yw, p.z, p.yaw, 0f, 0f, p.sx, p.sy, p.sz, 1f, 1f, 1f, 1f, 0f, 0f, 0f, 0f)
+            City.K_PINE -> cPine.add(p.x, yw, p.z, p.yaw, 0f, 0f, p.sx, p.sy, p.sz, 1f, 1f, 1f, 1f, 0f, 0f, 0f, 0f)
+            City.K_BUSH -> cBush.add(p.x, yw, p.z, p.yaw, 0f, 0f, p.sx, p.sy, p.sz, p.r * 0.55f, p.g * 0.75f, p.b * 0.45f, 1f, 0f, 0f, 0f, 0f)
+            City.K_LAMP -> cLamp.add(p.x, 0f, p.z, p.yaw, 0f, 0f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 0f, lit, 0f, 0f)
+            City.K_TLIGHT -> {
+                val axis = if (abs(sin(p.yaw)) > 0.5f) 1 else 0
+                cTLight.add(p.x, yw, p.z, if (axis == 1) -p.yaw else p.yaw, 0f, 0f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 0f, 0f, 0f, 0f)
+            }
+            City.K_BENCH -> cBench.add(p.x, yw, p.z, p.yaw, 0f, 0f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 0f, 0f, 0f, 0f)
+            City.K_ROCK -> cRock.add(p.x, -0.4f, p.z, p.yaw, 0f, 0f, p.sx * 0.5f, p.sy * 0.5f, p.sz * 0.5f, p.r, p.g, p.b, 1f, 0f, 0f, 0f, 0f)
+            // lot facilities: authored with the road on their -X side → turned to face the north street
+            City.K_GAS -> cGas.add(p.x, yw, p.z, -Math.PI.toFloat() / 2, 0f, 0f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 0f, lit, 0f, 0f)
+            City.K_DEALER -> cDealer.add(p.x, yw, p.z, -Math.PI.toFloat() / 2, 0f, 0f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 0f, lit, 0f, 0f)
+            City.K_PARKING -> cParking.add(p.x, yw, p.z, -Math.PI.toFloat() / 2, 0f, 0f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 0f, lit, 0f, 0f)
+            City.K_GARAGE -> cGarage.add(p.x, 0f, p.z, 0f, 0f, 0f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 0f, lit, 0f, 0f)
+            City.K_WATER -> if (district != City.D_WATER) cPond.add(p.x, yw - 0.1f, p.z, 0f, 0f, 0f, p.sx, 1f, p.sz, 1f, 1f, 1f, 1f, 0f, 0f, 0f, 0f)
+            else -> {}
+        }
+    }
+
+    private fun buildCityScene(w: World, q: Int) {
+        ensureCity()
+        val sim = w.city
+        val fx = if (w.onFoot) w.footX else w.px
+        val fz = if (w.onFoot) -w.footS else -w.ps
+        fillCityProps(fx, fz, q)
+        val near = CITY_DIST[q]
+        val near2 = near * near
+        val blinkOn = if ((w.time * 2.4f) % 1f < 0.5f) 1f else 0f
+        blinkPhase = blinkOn
+
+        // traffic signals: lit lens per head + glow
+        var k = 0
+        val fxRange = min(near, 170f)
+        while (k < cityTlFx.size) {
+            val x = cityTlFx[k]; val z = cityTlFx[k + 1]
+            val dx = x - fx; val dz = z - fz
+            if (dx * dx + dz * dz < fxRange * fxRange) {
+                val a = cityTlFx[k + 2]
+                val st = sim.lightFor(cityTlFx[k + 3].toInt(), cityTlFx[k + 4].toInt(), cityTlFx[k + 5].toInt())
+                val r: Float; val g: Float; val b: Float
+                when (st) { 0 -> { r = 0.25f; g = 1f; b = 0.55f }; 1 -> { r = 1f; g = 0.72f; b = 0.1f }; else -> { r = 1f; g = 0.12f; b = 0.08f } }
+                val ca = cos(a); val sa = sin(a)
+                for (head in 0..1) {
+                    val lx = if (head == 0) -3.5f else 0f
+                    val ly = (if (head == 0) 5.0f else 2.9f) + 0.36f - (2 - st) * 0.36f + CityMeshes.Y_WALK
+                    val lz = 0.225f
+                    val wx = x + lx * ca + lz * sa; val wz = z - lx * sa + lz * ca
+                    cLens.add(wx, ly, wz, a, 0f, 0f, 1f, 1f, 1f, r, g, b, 1f, 0f, 0f, 0f, 0f)
+                    if (head == 0) additive.add(wx + sa * 0.1f, ly, wz + ca * 0.1f, 0.9f + lightsOn * 0.8f, r, g, b, 0.35f + 0.35f * lightsOn)
+                }
+            }
+            k += 6
+        }
+        // street lamp glows at night
+        if (lightsOn > 0.05f && q >= 1) {
+            val lr = min(near, 150f)
+            k = 0
+            while (k < cityLampFx.size) {
+                val dx = cityLampFx[k] - fx; val dz = cityLampFx[k + 1] - fz
+                if (dx * dx + dz * dz < lr * lr) {
+                    additive.add(cityLampFx[k + 2], 8.12f, cityLampFx[k + 3], 1.6f, 1f, 0.78f, 0.45f, 0.55f * lightsOn)
+                    additive.add(cityLampFx[k + 2], 8.12f, cityLampFx[k + 3], 0.5f, 1f, 0.95f, 0.8f, 0.9f * lightsOn)
+                }
+                k += 4
+            }
+        }
+        // parked cars at the dealership and the car park
+        for (p in cityParked) {
+            val dx = p.x - fx; val dz = p.z - fz
+            if (dx * dx + dz * dz > near2) continue
+            val m = trafficModels[0]
+            trafficBatches[0].add(p.x, CityMeshes.Y_WALK, p.z, p.yaw, 0f, 0f, 1f, 1f, 1f, p.r, p.g, p.b, 1f, 0f, 0f, 0f, 0f)
+            addWheels(m, p.x, p.z, p.yaw, 0f, 0f, 1f)
+        }
+
+        // traffic
+        val ntypes = trafficModels.size
+        for (c in sim.cars) {
+            if (!c.active) continue
+            val dx = c.x - fx; val dz = c.z - fz
+            if (dx * dx + dz * dz > near2) continue
+            val t = c.type.coerceIn(0, ntypes - 1)
+            val model = trafficModels[t]
+            val bl = if (c.signal < 0) 1f else 0f
+            val br = if (c.signal > 0) 1f else 0f
+            trafficBatches[t].add(c.x, 0f, c.z, c.yaw, 0f, 0f, 1f, 1f, 1f, c.r, c.g, c.b, 1f, c.brake, lightsOn, bl, br)
+            addWheels(model, c.x, c.z, c.yaw, 0f, c.wheel, 1f)
+            shadowBatch.add(c.x, 0f, c.z, c.yaw, 0f, 0f, model.width * 1.25f, 1f, model.length * 1.12f, 1f, 1f, 1f, 0.55f, 0f, 0f, 0f, 0f)
+            if (dx * dx + dz * dz < 120f * 120f) addVehicleGlows(model, c.x, c.z, c.yaw, c.brake, false)
+        }
+
+        // pedestrians (drawn closer than cars: they are small)
+        val pedR = min(near, PED_DIST[q])
+        for (p in sim.peds) {
+            if (!p.active) continue
+            val dx = p.x - fx; val dz = p.z - fz
+            if (dx * dx + dz * dz > pedR * pedR) continue
+            val walk = if (p.idle > 0f) 0f else (p.speed / 1.6f).coerceIn(0f, 1.6f)
+            addPerson(p.x, -p.z, p.yaw, p.phase, walk, 0f, 0f, PED_SHIRTS[p.shirt % PED_SHIRTS.size], PED_PANTS[p.pants % PED_PANTS.size], p.scale)
+        }
+
+        // player car
+        val spec = w.carId
+        val pm = playerModels[spec]
+        val c = w.carColor
+        val cr = ((c shr 16) and 0xFF) / 255f; val cg = ((c shr 8) and 0xFF) / 255f; val cb = (c and 0xFF) / 255f
+        val brake = if (w.braking) 1f else 0f
+        val cus = playerCustom
+        val pz = -w.ps
+        playerBatches[spec].add(w.px, w.suspY, pz, w.yaw, w.pitch, w.roll, 1f, 1f, 1f, cr, cg, cb, customAlpha(cus),
+            brake, lightsOn, if (w.reversing) 1f else 0f, if (w.reversing) 1f else 0f)
+        addWheels(pm, w.px, pz, w.yaw, w.steerAngle, w.wheelAngle, 1f, cus, w.brakeHeat)
+        addCustomParts(spec, pm, w.px, w.suspY, pz, w.yaw, w.pitch, w.roll, cr, cg, cb, cus, brake)
+        shadowBatch.add(w.px, 0f, pz, w.yaw, 0f, 0f, pm.width * 1.3f, 1f, pm.length * 1.15f, 1f, 1f, 1f, 0.6f, 0f, 0f, 0f, 0f)
+        addVehicleGlows(pm, w.px, pz, w.yaw, brake, false)
+
+        if (w.onFoot) {
+            val walk = (abs(w.footSpeed) / 2.5f).coerceIn(0f, 1.6f)
+            addPerson(w.footX, w.footS, w.footYaw, w.footPhase, walk, 0f, 0f, DRIVER_SHIRT, DRIVER_PANTS, 1f)
+        }
+        // taxi: waiting / walking / dropped-off passenger, markers and the route trail
+        val ts = sim.taxiState
+        if (ts == CitySim.TAXI_PICKUP || ts == CitySim.TAXI_BOARDING || ts == CitySim.TAXI_PAID) {
+            addPerson(sim.paxX, -sim.paxZ, sim.paxYaw, sim.paxPhase, sim.paxWalk, sim.paxWave, 0f,
+                PED_SHIRTS[sim.paxShirt % PED_SHIRTS.size], PED_PANTS[sim.paxPants % PED_PANTS.size], 0.97f)
+        }
+        if (ts == CitySim.TAXI_PICKUP) { addCityMarker(sim.pick[3], sim.pick[4], 1f, 0.78f, 0.1f); addRouteTrail(sim, sim.pick[3], sim.pick[4], 1f, 0.8f, 0.15f) }
+        if (ts == CitySim.TAXI_RIDING) { addCityMarker(sim.drop[3], sim.drop[4], 0.2f, 1f, 0.45f); addRouteTrail(sim, sim.drop[3], sim.drop[4], 0.25f, 1f, 0.5f) }
+    }
+
+    private fun addCityMarker(x: Float, z: Float, r: Float, g: Float, b: Float) {
+        val pulse = 0.85f + 0.15f * sin(animTime * 5f)
+        markerBatch.add(x, 0f, z, animTime * 0.6f, 0f, 0f, pulse, 1f, pulse, r, g, b, 1f, 0f, 0f, 0f, 0f)
+        for (k in 0 until 9) additive.add(x, 0.6f + k * 1.4f, z, 2.4f - k * 0.12f, r, g, b, (0.34f - k * 0.03f) * pulse)
+        additive.add(x, 0.25f, z, 5.5f, r, g, b, 0.28f * pulse)
+    }
+
+    /** Glowing dots on the road along the planned route (first ~140 m), so the way is readable in 3D. */
+    private fun addRouteTrail(sim: CitySim, tx: Float, tz: Float, r: Float, g: Float, b: Float) {
+        var ax = sim.x; var az = sim.z
+        var left = 140f
+        var next = 6f - (animTime * 6f) % 6f
+        var idx = 0
+        while (left > 0f && idx <= sim.routeLen) {
+            val bx: Float; val bz: Float
+            if (idx < sim.routeLen) { bx = City.nodeX(sim.route[idx]); bz = City.nodeZ(sim.route[idx]) } else { bx = tx; bz = tz }
+            val dx = bx - ax; val dz = bz - az
+            val len = sqrt(dx * dx + dz * dz)
+            while (next < len && left > 0f) {
+                val t = next / len
+                additive.add(ax + dx * t, 0.25f, az + dz * t, 0.9f, r, g, b, 0.55f * (left / 140f).coerceIn(0.2f, 1f))
+                next += 6f; left -= 6f
+            }
+            next -= len
+            ax = bx; az = bz; idx++
+        }
+    }
+
+    private fun drawCityOpaque() {
+        for (b in trafficBatches) b.draw()
+        bindTex(texWhite, 0, 1f, 1f)
+        cHouse1.draw(); cHouse2.draw(); cWarehouse.draw(); cTank.draw(); cChimney.draw()
+        cTree.draw(); cPine.draw(); cBush.draw(); cLamp.draw(); cTLight.draw(); cLens.draw(); cBench.draw(); cRock.draw()
+        cGas.draw(); cDealer.draw(); cParking.draw(); cGarage.draw(); cPond.draw(); cBridge.draw(); cTunnel.draw()
+        cityDetailB.draw()
+        cityWaterB.draw()
+        bindTex(texBuilding, 3, Textures.BUILDING_TILE_W, Textures.BUILDING_TILE_H)
+        cBuilding.draw()
+        bindTex(texCityAsphalt, 7, Textures.CITY_ASPHALT_TILE, 1f)
+        cityAsphaltB.draw()
+        bindTex(texPave, 6, Textures.PAVE_TILE, 1f)
+        cityPaveB.draw()
+        bindTex(texGround, 2, Textures.GROUND_TILE, 1f)
+        cityGrassB.draw()
+        bindTex(texWhite, 0, 1f, 1f)
+    }
+
+    private fun addParticlesAndWeather(w: World, q: Int) {
         // particles
         val p = w.particles
         for (i in 0 until p.capacity) {
@@ -1488,8 +1830,9 @@ class GameRenderer(
             var dx = -sa; var dy = -0.09f; var dz = -ca
             val l = sqrt(dx * dx + dy * dy + dz * dz); dx /= l; dy /= l; dz /= l
             GLES30.glUniform3f(u.headDir, dx, dy, dz)
-            GLES30.glUniform1f(u.headOn, lightsOn)
-            GLES30.glUniform1f(u.lampOn, lightsOn)
+            GLES30.glUniform1f(u.headOn, if (w.isCity && w.onFoot) 0f else lightsOn)
+            // the shader's analytic lamp pools follow the endless road's lamp spacing
+            GLES30.glUniform1f(u.lampOn, if (w.isCity) 0f else lightsOn)
         }
         GLES30.glUniform1f(u.lampSpacing, World.LAMP_SPACING)
         GLES30.glUniform1f(u.lampPhase, World.LAMP_PHASE)
@@ -1531,6 +1874,7 @@ class GameRenderer(
     }
 
     private fun drawWorldOpaque(w: World) {
+        if (w.isCity && cityReady) { drawCityOpaque(); return }
         for (b in trafficBatches) b.draw()
         coinBatch.draw()
         railBatch.draw(); lampBatch.draw()
@@ -1731,8 +2075,11 @@ class GameRenderer(
         // light box centered ahead of the player, snapped to texels to avoid shimmering
         val extent = 42f
         val texel = extent * 2f / shadowSize
-        val cx = floor(w.px / texel) * texel
-        val cz = floor((-w.ps - 20f) / texel) * texel
+        val fx = if (w.isCity && w.onFoot) w.footX else w.px
+        val fz = if (w.isCity && w.onFoot) -w.footS else -w.ps
+        val ahead = if (w.isCity) 10f else 20f
+        val cx = floor((fx - (if (w.isCity && !w.onFoot) sin(w.yaw) * ahead else 0f)) / texel) * texel
+        val cz = floor((fz - (if (w.isCity && !w.onFoot) cos(w.yaw) * ahead else ahead)) / texel) * texel
         var ux = 0f; var uy = 1f; var uz = 0f
         if (abs(sunDir[1]) > 0.98f) { uy = 0f; uz = -1f }
         Matrix.setLookAtM(lightView, 0, cx + sunDir[0] * 150f, sunDir[1] * 150f, cz + sunDir[2] * 150f, cx, 0f, cz, ux, uy, uz)
@@ -1748,6 +2095,7 @@ class GameRenderer(
         GLES30.glPolygonOffset(2.5f, 6f)
         GLES30.glDisable(GLES30.GL_CULL_FACE)
         for (b in casterBatches) b.draw()
+        if (w.isCity && cityReady) for (b in cityCasters) b.draw()
         GLES30.glEnable(GLES30.GL_CULL_FACE)
         GLES30.glDisable(GLES30.GL_POLYGON_OFFSET_FILL)
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
@@ -1811,6 +2159,16 @@ class GameRenderer(
         private val SW_INDUSTRIAL = floatArrayOf(0.78f, 0.78f, 0.76f)
         private val SW_COAST = floatArrayOf(1.08f, 0.98f, 0.82f)
         private const val DRIVER_SHIRT = 0xFF14C8E8.toInt()
+        /** open city view distances per preset (Low … Ultra): buildings / big props */
+        private val CITY_DIST = floatArrayOf(210f, 320f, 440f, 560f)
+        /** small props (trees, lamps, benches) as a fraction of CITY_DIST */
+        private val SMALL_PROP_K = floatArrayOf(0.55f, 0.7f, 0.85f, 1f)
+        private val PED_DIST = floatArrayOf(55f, 85f, 120f, 150f)
+        /** open-city pedestrian density per preset (Low keeps a few so streets never look dead) */
+        private val PEDS = floatArrayOf(0.4f, 0.7f, 1f, 1f)
+        private val PED_SHIRTS = intArrayOf(0xFFD94A3A.toInt(), 0xFF2F6FB5.toInt(), 0xFFEFEFEF.toInt(), 0xFF2E8B57.toInt(), 0xFFE0A030.toInt(),
+            0xFF6A4C93.toInt(), 0xFF222428.toInt(), 0xFFE87EA1.toInt(), 0xFF7FB7D9.toInt(), 0xFF9C6B3E.toInt())
+        private val PED_PANTS = intArrayOf(0xFF23262E.toInt(), 0xFF3B4F7A.toInt(), 0xFF6B5B45.toInt(), 0xFF8A8D93.toInt(), 0xFF1C1C1C.toInt(), 0xFF4A3B30.toInt())
         private const val DRIVER_PANTS = 0xFF23262E.toInt()
         val FOG = floatArrayOf(0.0062f, 0.0046f, 0.0036f, 0.0031f)
         val REFLECT = floatArrayOf(0.5f, 1f, 1.1f, 1.25f)

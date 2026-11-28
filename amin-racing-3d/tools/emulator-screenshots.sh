@@ -187,6 +187,15 @@ shot 46-hud-layout-editor
 alive v21-ui || exit 1
 demo 30 --es demo race --ei mode 4 --ei env 0 --ei tod 0 --ei weather 0 --ei car 13 --ei gfx 2 --ez autogas true --ei control 2 --ez fps true
 shot 47-drift-wheel-handbrake
+# scripted test driver (debug extra) drifts with the real inputs: live chain, multiplier, banked result
+demo 18 --es demo race --ei mode 4 --ei env 0 --ei tod 0 --ei weather 0 --ei car 13 --ei gfx 1 --ez autogas true --ei control 1 --ez driftbot true
+shot 51-drift-hud-chain
+sleep 3
+shot 52-drift-hud-bank
+sleep 3
+shot 53-drift-hud-chain-2
+alive drift-hud || exit 1
+demo 3 --es demo menu --ez driftbot false
 demo 32 --es demo race --ei mode 8 --ei env 0 --ei tod 0 --ei weather 0 --ei car 0 --ei gfx 0 --ez autogas true --ei control 1 --ez fps true
 shot 48-low-preset-city-dev-overlay
 demo 32 --es demo race --ei mode 8 --ei env 0 --ei tod 0 --ei weather 0 --ei car 0 --ei gfx 2 --ez autogas true --ei control 1 --ez fps true
@@ -194,6 +203,23 @@ shot 49-high-preset-city-sidewalks
 demo 32 --es demo race --ei mode 8 --ei env 5 --ei tod 1 --ei weather 1 --ei car 5 --ei gfx 1 --ez autogas true --ei control 1 --ez fps true
 shot 50-medium-industrial-rain-asphalt
 alive v21-race || exit 1
+
+# ---------------------------------------------------------------- v2.1: open-world city + taxi career
+demo 30 --es demo taxi --ei stage 1 --ei mode 9 --ei env 0 --ei tod 0 --ei weather 0 --ei car 12 --ei gfx 1 --ez autogas false --ei control 1 --ei after 1500
+shot 54-city-taxi-offer
+demo 30 --es demo taxi --ei stage 2 --ei mode 9 --ei env 0 --ei tod 0 --ei weather 0 --ei car 12 --ei gfx 1 --ez autogas false --ei control 1 --ei after 1500
+shot 55-city-taxi-pickup-route
+demo 30 --es demo taxi --ei stage 3 --ei mode 9 --ei env 0 --ei tod 1 --ei weather 0 --ei car 12 --ei gfx 2 --ez autogas false --ei control 1 --ei after 1500
+shot 56-city-taxi-ride
+demo 30 --es demo onfoot --ei mode 8 --ei env 0 --ei tod 0 --ei weather 0 --ei car 11 --ei gfx 2 --ez autogas false --ei control 1 --ei after 1000
+shot 57-city-on-foot
+demo 34 --es demo phone --ei app 1 --ei stage 2 --ei mode 9 --ei env 0 --ei tod 0 --ei car 12 --ei gfx 1 --ez autogas false --ei control 1 --ei after 1800
+shot 58-city-phone-map
+demo 34 --es demo phone --ei app 2 --ei stage 1 --ei mode 9 --ei env 0 --ei tod 0 --ei car 12 --ei gfx 1 --ez autogas false --ei control 1 --ei after 1800
+shot 59-city-phone-taxi
+demo 30 --es demo race --ei mode 8 --ei env 0 --ei tod 2 --ei weather 1 --ei car 5 --ei gfx 2 --ez autogas false --ei control 1 --ez fps true
+shot 60-city-night-rain
+alive city || exit 1
 
 # ---------------------------------------------------------------- English UI (fresh launch)
 adb shell am force-stop "$PKG"

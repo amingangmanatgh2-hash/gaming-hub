@@ -74,7 +74,7 @@
     <string name="set_music">Music</string>
     <string name="set_mute">Mute All</string>
     <string name="set_shake">Camera Shake</string>
-    <string name="set_fps">Show FPS</string>
+    <string name="set_fps">Developer: show FPS, frame time and draw calls</string>
     <string name="set_vibrate">Vibration</string>
     <string name="set_autogas">Auto Accelerate</string>
     <string name="reset_progress">Reset Progress</string>
@@ -184,7 +184,7 @@
     <string name="mode_challenge">Traffic Challenge</string>
     <string name="mode_challenge_desc">Hit the near-miss target before the clock runs out.</string>
     <string name="mode_free">Free Roam</string>
-    <string name="mode_free_desc">No timers, no rivals: one continuous journey through changing regions and weather.</string>
+    <string name="mode_free_desc">The open city of Golrokh: no timers, no rivals. Drive, walk, drift and explore the districts in changing weather.</string>
     <string name="w_title">Weather</string>
     <string name="w_clear">Sunny</string>
     <string name="w_light_rain">Light rain</string>
@@ -195,7 +195,7 @@
     <string name="menu_street_sub">Three rivals, one finish line</string>
     <string name="menu_drift_sub">Drift chains and multipliers</string>
     <string name="menu_police_sub">Run, and don\'t get caught</string>
-    <string name="menu_free_sub">Step out, walk around, explore every region</string>
+    <string name="menu_free_sub">Open city: free roam and taxi career</string>
     <string name="hud_pos">POSITION</string>
     <string name="hud_to_go">To go</string>
     <string name="hud_drift">DRIFT</string>
@@ -392,4 +392,10 @@
     <string name="drift_link">Keep it going! The chain is still alive</string>
     <string name="drift_mult_label">MULTIPLIER</string>
     <string name="drift_per_sec">/s</string>
+    <string name="hint_wheel">Drag the virtual wheel to steer</string>
+    <string name="res_drift_count">Drifts banked</string>
+    <string name="res_drift_legendary">Legendary drifts</string>
+    <string name="taxi_note">%1$s rides · %2$s coins earned</string>
+    <string name="mode_taxi">Taxi</string>
+    <string name="mode_taxi_desc">Taxi career in the open city of Golrokh: take requests, pick up passengers, follow the route, earn fares and ratings.</string>
 </resources>

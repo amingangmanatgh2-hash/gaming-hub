@@ -362,6 +362,13 @@ class World(private val input: InputState) {
         // Endless offers passenger jobs (unless switched off on the phone); free roam starts them from the phone
         taxiOn = mode == GameData.MODE_ENDLESS && c.missionId < 0 && taxiInEndless
         resetRun()
+        if (isCity) {
+            citySetup()
+            state = STATE_RACING
+            countdown = 0f
+            audio?.trigger(AudioEngine.SFX_ENGINE_START)
+            return
+        }
         state = STATE_COUNTDOWN
         countdown = 2.999f
         speed = 0f
@@ -745,6 +752,7 @@ class World(private val input: InputState) {
 
     /** set by the renderer from the graphics preset */
     @Volatile var trafficScale = 1f
+    private var speedKmhCity = 0f
 
     private fun updateTraffic(dt: Float, hornPressed: Boolean) {
         val pl = carSpec.length; val pw = carSpec.width
@@ -965,6 +973,7 @@ class World(private val input: InputState) {
         shake = max(0f, shake - rawDt * 1.6f)
         nearMissFlash = max(0f, nearMissFlash - rawDt * 2f)
         if (state != STATE_SHOWROOM) updateWeather(rawDt)
+        if (isCity && state != STATE_SHOWROOM && state != STATE_ATTRACT) { cityUpdate(dt, rawDt); return }
 
         when (state) {
             STATE_SHOWROOM -> {
@@ -1702,6 +1711,139 @@ class World(private val input: InputState) {
     }
 
     /** Free roam: the player ends the drive from the pause menu. */
+    // ======================================================================== v2.1 open-world city
+    /** Free Roam and the Taxi mode take place in the open city instead of on the endless road. */
+    val city = CitySim()
+    val isCity: Boolean get() = GameData.isOpenWorld(mode)
+    /** completed taxi rides before this session (set by the activity from the save) */
+    var taxiCareerRides = 0
+    /** pedestrian density from the graphics preset */
+    @Volatile var pedScale = 1f
+    private var cityHitSeen = 0
+    private var cityLineSeen = 0
+    private var cityPaySeen = 0
+    private var cityDistrict = -1
+    @Volatile var hudSubtitle = ""
+    @Volatile var hudSubtitleSpeaker = ""
+    @Volatile var hudSubtitleSeq = 0
+    @Volatile var hudPayoutSeq = 0
+    @Volatile var hudCityDistrict = 0
+    @Volatile var hudCityDistrictSeq = 0
+
+    private fun citySetup() {
+        val spec = carSpec
+        city.maxV = GameData.topSpeedKmh(spec, lvlSpeed) / 3.6f
+        city.accel = spec.accel
+        city.brakeDec = GameData.brake(spec, lvlBrakes) * 1.85f
+        city.handling = ((GameData.handling(spec, lvlHandling) - 6f) / 5f).coerceIn(0f, 1.3f)
+        city.driftK = spec.drift
+        city.grip = spec.grip
+        city.carLen = spec.length; city.carWid = spec.width
+        city.fareMul = if (carId == GameData.CAR_TAXI) 1.5f else 1f
+        city.taxiEnabled = mode == GameData.MODE_TAXI
+        city.careerRides = taxiCareerRides
+        // start on Central Boulevard heading north into downtown
+        city.reset(City.lineCoord(City.AVENUE) + City.laneOffset(City.AVENUE, 0), City.lineCoord(7) - 24f, 0f)
+        taxiAnswer = 0; taxiToggle = 0
+        cityHitSeen = 0; cityLineSeen = city.lineSeq; cityPaySeen = city.payoutSeq; cityDistrict = -1
+        hudSubtitle = ""
+    }
+
+    /** taxi request answer from the HUD / phone (UI thread) – applied on the next simulation step */
+    @Volatile private var taxiAnswer = 0
+    fun answerTaxi(accept: Boolean) { taxiAnswer = if (accept) 1 else -1 }
+    @Volatile private var taxiToggle = 0
+    /** taxi shift on / off in the open city (also safe to call from the UI thread) */
+    fun citySetTaxi(on: Boolean) { taxiToggle = if (on) 1 else -1 }
+
+    private fun cityUpdate(dt: Float, rawDt: Float) {
+        if (state == STATE_COUNTDOWN) state = STATE_RACING
+        val racing = state == STATE_RACING
+        var steerIn = input.steer()
+        // auto-gas is a racing aid: in the open world the player decides when to move
+        var gas = input.gas
+        var brake = input.brake
+        var hand = input.handbrake
+        if (input.doorRequest) {
+            input.doorRequest = false
+            if (racing) {
+                if (city.onFoot) { if (city.nearCar()) { city.enterCar(); audio?.trigger(AudioEngine.SFX_DOOR) } }
+                else if (city.canExit()) { city.exitCar(); audio?.trigger(AudioEngine.SFX_DOOR) }
+            }
+        }
+        if (!racing) { steerIn = 0f; gas = false; brake = true; hand = false }
+        if (racing) raceTime += dt
+        val ans = taxiAnswer
+        if (ans != 0) { taxiAnswer = 0; if (racing) { if (ans > 0) city.acceptOffer() else city.declineOffer() } }
+        val tog = taxiToggle
+        if (tog != 0) { taxiToggle = 0; city.setTaxi(tog > 0) }
+        throttle = approach(throttle, if (gas) 1f else 0f, (if (gas) input.gasRate() else 14f) * dt)
+        brakePedal = approach(brakePedal, if (brake) 1f else 0f, (if (brake) input.brakeRate() else 16f) * dt)
+        val spec = carSpec
+        nitroActive = racing && input.nitro && nitro > 0.02f && city.speed > 8f && !brake && !city.onFoot
+        if (nitroActive) nitro = max(0f, nitro - GameData.nitroDrain(lvlNitro) * dt) else nitro = min(1f, nitro + 0.02f * dt)
+        val boost = if (nitroActive) GameData.nitroPower(spec, lvlNitro) else 1f
+        val wetGrip = 1f - wet * 0.22f
+        city.update(dt, steerIn, if (city.onFoot) (if (gas) 1f else 0f) else throttle, if (city.onFoot) (if (brake) 1f else 0f) else brakePedal,
+            hand, boost, trafficScale, pedScale, wetGrip)
+
+        // mirror into the fields the renderer, audio, HUD and drift scoring use (renderer: z = -s)
+        px = city.x; ps = -city.z; yaw = city.yaw; vx = 0f
+        steerAngle = city.steerVis; wheelAngle = city.wheelSpin
+        val pitchT = if (city.braking && city.speed > 3f) 0.025f else if (throttle > 0.5f && city.speed < 25f) -0.015f else 0f
+        pitch += (pitchT - pitch) * min(1f, dt * 6f)
+        roll += ((-city.yawRate * abs(city.speed) * 0.0022f).coerceIn(-0.06f, 0.06f) - roll) * min(1f, dt * 6f)
+        suspY = 0f; tunnelK = 0f
+        footX = city.footX; footS = -city.footZ; footYaw = city.footYaw; footPhase = city.footPhase
+        footSpeed = city.footSpeed; footFallK = 0f
+        onFoot = city.onFoot
+        speed = abs(city.speed)
+        speedKmhCity = city.speed * 3.6f
+        reversing = city.reversing
+        braking = city.braking
+        driftAngle = city.slip
+        drifting = city.drifting
+        scraping = city.contact
+        skid = (abs(city.slip) * 2.2f + (if (city.braking && speed > 12f) 0.3f else 0f)).coerceIn(0f, 1f) * (if (speed > 5f) 1f else 0f)
+        hornOn = input.horn && !onFoot && racing
+        distance = city.odometer
+        topSpeedKmh = max(topSpeedKmh, speed * 3.6f)
+        if (city.hitSeq != cityHitSeen) {
+            cityHitSeen = city.hitSeq
+            val k = (city.lastImpact / 20f).coerceIn(0.2f, 1f)
+            shake = max(shake, 0.3f + k * 0.6f)
+            audio?.trigger(if (city.lastImpact > 14f) AudioEngine.SFX_CRASH else AudioEngine.SFX_HIT)
+            for (q in 0 until 10) particles.spawn(city.x + rand(-1f, 1f), rand(0.3f, 1f), city.z + rand(-1f, 1f), rand(-4f, 4f), rand(1f, 4f), rand(-4f, 4f),
+                rand(0.25f, 0.5f), 0.09f, 0.02f, 1f, 0.8f, 0.3f, 1f, true, -9f, 0.5f, 1f, 0.4f, 0.05f)
+        }
+        if (racing) driftScoring(dt)
+        taxiCoins = city.earned
+        if (mode == GameData.MODE_TAXI) score = city.earned.toDouble() + driftPoints * 0.0
+        if (city.lineSeq != cityLineSeen) { cityLineSeen = city.lineSeq; hudSubtitle = city.line; hudSubtitleSpeaker = city.lineSpeaker; hudSubtitleSeq++ }
+        if (city.payoutSeq != cityPaySeen) {
+            cityPaySeen = city.payoutSeq; hudPayoutSeq++; audio?.trigger(AudioEngine.SFX_FARE)
+            taxiRides = city.rides
+            listener?.onTaxiFare(city.lastFare + city.lastTip, (city.lastStars + 0.5f).toInt().coerceIn(1, 5))
+        }
+        val dNow = City.districtAt(if (onFoot) city.footX else city.x, if (onFoot) city.footZ else city.z)
+        if (dNow != cityDistrict) { if (cityDistrict >= 0) { hudCityDistrict = dNow; hudCityDistrictSeq++ }; cityDistrict = dNow }
+        // tyre smoke from the rear wheels while sliding
+        if (!onFoot && skid > 0.3f && speed > 6f && rand() < dt * 45f * skid) {
+            val ca = cos(city.yaw); val sa = sin(city.yaw)
+            val rear = spec.length * 0.31f
+            for (k2 in 0..1) {
+                val lx = (k2 * 2 - 1) * (spec.width * 0.5f - 0.18f)
+                // local (lx, rear) → world: x' = lx cos + rear sin ; z' = -lx sin + rear cos
+                particles.spawn(city.x + lx * ca + rear * sa, 0.2f, city.z - lx * sa + rear * ca,
+                    rand(-0.4f, 0.4f), rand(0.4f, 1.1f), rand(-0.5f, 0.5f), rand(0.8f, 1.5f), 0.35f, 2.2f,
+                    0.8f, 0.8f, 0.82f, 0.28f + skid * 0.25f, false, 0.25f, 0.9f)
+            }
+        }
+        particles.update(rawDt)
+        updateEngineAudio(throttle)
+        publish()
+    }
+
     fun endFreeRoam() {
         if (state == STATE_RACING || state == STATE_CRASHED || state == STATE_COUNTDOWN) {
             if (state == STATE_RACING) bankDrift()
@@ -1739,8 +1881,10 @@ class World(private val input: InputState) {
     /** how far behind the focus point scenery is kept (more on foot, the camera can look back) */
     var sceneryBack = 30f; private set
 
-    fun canExitCar() = mode == GameData.MODE_FREE && state == STATE_RACING && !onFoot && speed < 1.5f && taxiState != TAXI_BOARDING
+    fun canExitCar() = if (isCity) state == STATE_RACING && city.canExit()
+        else mode == GameData.MODE_FREE && state == STATE_RACING && !onFoot && speed < 1.5f && taxiState != TAXI_BOARDING
     fun nearCar(): Boolean {
+        if (isCity) return city.nearCar()
         if (!onFoot) return false
         val dx = footX - px; val ds = footS - ps
         return dx * dx + ds * ds < 3.9f * 3.9f
@@ -2031,6 +2175,7 @@ class World(private val input: InputState) {
 
     /** debug/demo builds: step out of the car right away (free roam) */
     fun debugExitCar() {
+        if (isCity) { if (state == STATE_RACING && city.canExit()) city.exitCar(); return }
         if (mode != GameData.MODE_FREE || state != STATE_RACING || onFoot) return
         speed = 0f; vx = 0f
         toggleDoor()
@@ -2039,6 +2184,7 @@ class World(private val input: InputState) {
     /** debug/demo builds: 1 = a passenger waiting just ahead, 2 = a ride in progress */
     fun debugTaxi(stage: Int) {
         if (state != STATE_RACING) return
+        if (isCity) { city.debugTaxi(stage); return }
         taxiOn = true
         if (stage <= 1) {
             taxiState = TAXI_IDLE; taxiNextS = ps - 1f
@@ -2058,6 +2204,11 @@ class World(private val input: InputState) {
     }
 
     private fun publishCity() {
+        if (isCity) {
+            hudTaxiState = TAXI_OFF
+            hudDoor = when { canExitCar() -> DOOR_EXIT; nearCar() -> DOOR_ENTER; else -> DOOR_NONE }
+            return
+        }
         hudTaxiState = taxiState
         hudTaxiDist = when (taxiState) {
             TAXI_WAITING, TAXI_BOARDING -> taxiPickS - ps
@@ -2475,7 +2626,7 @@ class World(private val input: InputState) {
     }
 
     private fun publish() {
-        hudSpeed = abs(speedKmh).toInt()
+        hudSpeed = if (isCity) abs(speedKmhCity).toInt() else abs(speedKmh).toInt()
         hudReverse = reversing
         hudScore = score.toInt()
         hudDistance = distance
@@ -2530,6 +2681,7 @@ class World(private val input: InputState) {
             GameData.MODE_POLICE -> base + escapes * 600 + takedowns * 150 + (distance / 30f).toInt()
             GameData.MODE_CHALLENGE -> base + nearMisses * 30 + medal * 300
             GameData.MODE_FREE -> base + (distance / 40f).toInt() + (driftPoints / 600L).toInt()
+            GameData.MODE_TAXI -> base + (distance / 60f).toInt() + (driftPoints / 900L).toInt()
             else -> base + (score / 55.0).toInt()
         }
     }

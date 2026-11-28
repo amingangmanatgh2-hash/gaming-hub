@@ -39,7 +39,13 @@ class RunResult(
     /** car unlocked by this mission (-1 none) */
     val unlockedCar: Int = -1,
     /** daily challenges, achievements and level-ups earned by this run */
-    val rewards: List<com.amin.racing3d.core.Progression.Reward> = emptyList()
+    val rewards: List<com.amin.racing3d.core.Progression.Reward> = emptyList(),
+    /** drift stats of this run (v2.1) */
+    val driftBest: Int = 0,
+    val driftLongest: Float = 0f,
+    val driftMaxMult: Float = 1f,
+    val driftBanked: Int = 0,
+    val driftLegendary: Int = 0
 )
 
 /** Everything a screen needs from the activity. */

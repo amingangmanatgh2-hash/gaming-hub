@@ -17,3 +17,4 @@ downloads/
 .vscode/*
 !.vscode/extensions.json
 .cache/
+.arena-tc-scripts/

@@ -77,7 +77,7 @@
     <string name="set_music">موسیقی</string>
     <string name="set_mute">بی‌صدا</string>
     <string name="set_shake">لرزش دوربین</string>
-    <string name="set_fps">نمایش FPS</string>
+    <string name="set_fps">توسعه‌دهنده: نمایش FPS، زمان فریم و Draw call</string>
     <string name="set_vibrate">لرزش گوشی</string>
     <string name="set_autogas">گاز خودکار</string>
     <string name="reset_progress">بازنشانی پیشرفت</string>
@@ -187,7 +187,7 @@
     <string name="mode_challenge">چالش ترافیک</string>
     <string name="mode_challenge_desc">قبل از تمام شدن وقت، به تعداد هدف نزدیک‌گذر انجام بده.</string>
     <string name="mode_free">گشت آزاد</string>
-    <string name="mode_free_desc">بدون زمان و رقیب؛ سفری پیوسته میان منطقه‌ها با هوای پویا.</string>
+    <string name="mode_free_desc">شهر باز گلرخ: بدون زمان و رقیب؛ رانندگی، پیاده‌روی، دریفت و کشف محله‌ها با هوای پویا.</string>
     <string name="w_title">آب‌وهوا</string>
     <string name="w_clear">آفتابی</string>
     <string name="w_light_rain">باران سبک</string>
@@ -198,7 +198,7 @@
     <string name="menu_street_sub">سه رقیب، یک خط پایان</string>
     <string name="menu_drift_sub">زنجیرهٔ دریفت و ضریب امتیاز</string>
     <string name="menu_police_sub">فرار کن، گیر نیفت</string>
-    <string name="menu_free_sub">پیاده شو، قدم بزن و منطقه‌ها را بگرد</string>
+    <string name="menu_free_sub">شهر باز: گشت آزاد و شغل تاکسی</string>
     <string name="hud_pos">رتبه</string>
     <string name="hud_to_go">تا پایان</string>
     <string name="hud_drift">دریفت</string>
@@ -395,4 +395,10 @@
     <string name="drift_link">ادامه بده! زنجیره هنوز زنده است</string>
     <string name="drift_mult_label">ضریب</string>
     <string name="drift_per_sec">/ث</string>
+    <string name="hint_wheel">برای فرمان، فرمان مجازی را بکشید و بچرخانید</string>
+    <string name="res_drift_count">تعداد دریفت‌های ثبت‌شده</string>
+    <string name="res_drift_legendary">دریفت‌های افسانه‌ای</string>
+    <string name="taxi_note">%1$s سفر · %2$s سکه درآمد</string>
+    <string name="mode_taxi">تاکسی</string>
+    <string name="mode_taxi_desc">شغل تاکسی در شهر باز گلرخ: درخواست بگیر، مسافر سوار کن، مسیر را دنبال کن، کرایه و امتیاز بگیر.</string>
 </resources>

@@ -242,6 +242,28 @@ object Textures {
         return upload(px, w, h, true, true, 8f)
     }
 
+    /** v2.1 city streets: 6 m x 6 m of plain dense-graded asphalt, tiled in world space (UV mode 7).
+     *  Lane markings in the city are separate geometry, so streets in any direction share this texture. */
+    const val CITY_ASPHALT_TILE = 6f
+
+    fun cityAsphalt(): Int {
+        val n = 256
+        val px = IntArray(n * n)
+        for (y in 0 until n) for (x in 0 until n) {
+            val g1 = hash(x, y, 71)
+            val blot = fbm(x / 16f, y / 16f, 16, 3, 72)
+            val fine = fbm(x / 4f, y / 4f, 64, 2, 73)
+            var c = 74f + (blot - 0.5f) * 20f + (fine - 0.5f) * 14f + (g1 - 0.5f) * 22f
+            if (g1 > 0.985f) c += 34f            // light aggregate chips
+            else if (g1 < 0.02f) c -= 18f        // pores
+            // a faint sealed crack running across the tile
+            val cr = abs(((x + 37f * sin(y * 0.0490874f)) % n) - n * 0.62f)
+            if (cr < 1.1f && fbm(x / 8f, y / 8f, 32, 2, 74) > 0.48f) c -= 20f
+            px[y * n + x] = argb(255, c, c + 1f, c + 4f)
+        }
+        return upload(px, n, n, true, true, 8f)
+    }
+
     /** 2.4 m x 2.4 m of sidewalk: 4 x 4 concrete slabs (0.6 m) with joints, tone variation and chips. */
     const val PAVE_TILE = 2.4f
 

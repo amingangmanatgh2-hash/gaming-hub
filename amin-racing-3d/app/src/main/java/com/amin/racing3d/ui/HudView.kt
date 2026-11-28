@@ -1,5 +1,7 @@
 package com.amin.racing3d.ui
 
+import com.amin.racing3d.core.SaveManager
+
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
@@ -14,6 +16,8 @@ import android.view.MotionEvent
 import android.view.View
 import com.amin.racing3d.R
 import com.amin.racing3d.core.Lang
+import com.amin.racing3d.game.City
+import com.amin.racing3d.game.CitySim
 import com.amin.racing3d.game.GameData
 import com.amin.racing3d.game.World
 import com.amin.racing3d.input.InputState
@@ -98,6 +102,7 @@ class HudView(context: Context, private val world: World, private val input: Inp
     private val sGo = context.getString(R.string.countdown_go)
     private val sHintTilt = context.getString(R.string.hint_tilt)
     private val sHintTouch = context.getString(R.string.hint_touch)
+    private val sHintWheel = context.getString(R.string.hint_wheel)
     private val sBest = context.getString(R.string.best_score_short)
     private val sFps = "FPS"
     private val sPos = context.getString(R.string.hud_pos)
@@ -137,6 +142,18 @@ class HudView(context: Context, private val world: World, private val input: Inp
     private val sM = context.getString(R.string.unit_m)
     private val sDest = Array(World.NUM_DESTS) { context.getString(DESTS[it]) }
     private var lastTaxiSeq = -1
+    // v2.1 open city
+    private val mapPainter = CityMapPainter(context.resources.displayMetrics.density)
+    private val mapClip = android.graphics.Path()
+    private val path = Path()
+    private val acceptRect = RectF()
+    private val declineRect = RectF()
+    @Volatile private var offerShown = false
+    private var lastSubSeq = -1
+    private var subStart = 0L
+    private var lastPaySeq = -1
+    private var lastDistrictSeq = -1
+    private var lastCityTaxiState = -1
     private val pCard = Paint(Paint.ANTI_ALIAS_FLAG)
     private val sWeather = Array(GameData.weatherNames.size) { context.getString(GameData.weatherNames[it]) }
     private val sEnvNames = Array(GameData.envs.size) { context.getString(GameData.envs[it].nameRes) }
@@ -400,6 +417,11 @@ class HudView(context: Context, private val world: World, private val input: Inp
                     listener?.onButtonHaptic()
                     return true
                 }
+                if (world.isCity && offerShown && !editMode) {
+                    val x = ev.getX(idx); val y = ev.getY(idx)
+                    if (acceptRect.contains(x, y)) { listener?.onButtonHaptic(); world.answerTaxi(true); offerShown = false; return true }
+                    if (declineRect.contains(x, y)) { listener?.onButtonHaptic(); world.answerTaxi(false); offerShown = false; return true }
+                }
                 if (hit == B_PAUSE) {
                     listener?.onPausePressed()
                     return true
@@ -500,7 +522,7 @@ class HudView(context: Context, private val world: World, private val input: Inp
 
     private fun phoneAvailable(): Boolean {
         val st = world.hudState
-        return (world.mode == GameData.MODE_ENDLESS || world.mode == GameData.MODE_FREE) && world.cfg.missionId < 0 &&
+        return (world.mode == GameData.MODE_ENDLESS || GameData.isOpenWorld(world.mode)) && world.cfg.missionId < 0 &&
             (st == World.STATE_RACING || st == World.STATE_CRASHED)
     }
 
@@ -558,7 +580,7 @@ class HudView(context: Context, private val world: World, private val input: Inp
         drawTopBar(canvas, w, now)
         drawModePanel(canvas, w, now)
         if (world.driftEnabled && !world.onFoot) drawDriftPanel(canvas, w, h, now)
-        drawTaxi(canvas, w, now)
+        if (world.isCity) drawCity(canvas, w, h, now) else drawTaxi(canvas, w, now)
         if (!world.onFoot) drawGauge(canvas)
         drawCombo(canvas, w, h, now)
         drawPopups(canvas, w, h, now, state)
@@ -1263,7 +1285,7 @@ class HudView(context: Context, private val world: World, private val input: Inp
                 pText.textAlign = Paint.Align.CENTER
                 pText.textSize = 14f * d
                 pText.color = Ui.withAlpha(Ui.TEXT, (220 * a).toInt())
-                canvas.drawText(if (touchSteering) sHintTouch else sHintTilt, w / 2, h * 0.56f, pText)
+                canvas.drawText(when { steerMode == SaveManager.CONTROL_WHEEL -> sHintWheel; touchSteering -> sHintTouch; else -> sHintTilt }, w / 2, h * 0.56f, pText)
                 pText.color = Ui.TEXT
             }
         }
@@ -1393,6 +1415,210 @@ class HudView(context: Context, private val world: World, private val input: Inp
         if (world.hudTaxiState == World.TAXI_WAITING) {
             pFill.color = Ui.YELLOW
             canvas.drawCircle(r.right - 7f * d, r.top + 7f * d, 5f * d, pFill)
+        }
+    }
+
+    // ================================================================= v2.1 open city HUD
+    private fun t2(fa: String, en: String) = if (Lang.isFa) fa else en
+
+    private fun cityDist(m: Float): String {
+        val a = abs(m)
+        return if (a >= 1000f) Lang.digits(((a / 100f).toInt() / 10f).toString()) + " " + sKm else Lang.num((a / 10f).toInt() * 10) + " " + sM
+    }
+
+    /** Minimap, taxi request / job card with accept–decline, route arrow, district banner, passenger subtitles. */
+    private fun drawCity(canvas: Canvas, w: Float, h: Float, now: Long) {
+        val st = world.hudState
+        if (st != World.STATE_RACING) { offerShown = false; return }
+        val sim = world.city
+        val fa = Lang.isFa
+        // district banner
+        if (world.hudCityDistrictSeq != lastDistrictSeq) {
+            if (lastDistrictSeq != -1) {
+                val fx = if (sim.onFoot) sim.footX else sim.x; val fz = if (sim.onFoot) sim.footZ else sim.z
+                showMessage("📍 " + City.placeName(fx, fz, fa), 2600)
+            }
+            lastDistrictSeq = world.hudCityDistrictSeq
+        }
+        // payout
+        if (world.hudPayoutSeq != lastPaySeq) {
+            if (lastPaySeq != -1) {
+                val stars = (sim.lastStars + 0.5f).toInt().coerceIn(1, 5)
+                var m = sTaxiPaid + " +" + Lang.num(sim.lastFare)
+                if (sim.lastTip > 0) m += t2("  انعام +", "  tip +") + Lang.num(sim.lastTip)
+                showMessage(m + "  " + "★".repeat(stars) + "☆".repeat(5 - stars), 3600)
+            }
+            lastPaySeq = world.hudPayoutSeq
+        }
+        val ts = sim.taxiState
+        if (ts != lastCityTaxiState) {
+            if (lastCityTaxiState != -1 && ts == CitySim.TAXI_OFFER) showMessage(sTaxiNew, 2000)
+            if (lastCityTaxiState == CitySim.TAXI_OFFER && ts == CitySim.TAXI_SEARCH) showMessage(t2("درخواست از دست رفت", "Request expired"), 1800)
+            lastCityTaxiState = ts
+        }
+
+        // ---- minimap (heading-up)
+        val top = paddingTop + margin
+        val ms = (if (portrait) 104f else 118f) * d
+        val mx = paddingLeft + margin
+        val my = if (portrait) top + 132f * d else top + 56f * d + (if (showFps) 30f * d else 0f)
+        val mcx = mx + ms / 2; val mcy = my + ms / 2
+        canvas.save()
+        mapClip.rewind()
+        mapClip.addCircle(mcx, mcy, ms / 2, android.graphics.Path.Direction.CW)
+        canvas.clipPath(mapClip)
+        mapPainter.draw(canvas, world, mcx, mcy, 0.42f, true, false)
+        canvas.restore()
+        pStroke.strokeWidth = 2f * d
+        pStroke.color = Ui.withAlpha(Ui.CYAN, 0x99)
+        canvas.drawCircle(mcx, mcy, ms / 2, pStroke)
+        // north marker on the rim
+        val hd = if (sim.onFoot) sim.footYaw else sim.yaw
+        val nx = mcx - sin(hd) * (ms / 2 - 7f * d)
+        val ny = mcy - kotlin.math.cos(hd) * (ms / 2 - 7f * d)
+        pFill.color = 0xDD0B0F1C.toInt(); canvas.drawCircle(nx, ny, 7f * d, pFill)
+        pSmall.textAlign = Paint.Align.CENTER; pSmall.textSize = 9.5f * d; pSmall.color = Ui.RED
+        canvas.drawText(if (fa) "ش" else "N", nx, ny + 3.5f * d, pSmall)
+        // place name under the map
+        pSmall.textSize = 10.5f * d; pSmall.color = Ui.withAlpha(Ui.TEXT, 0xDD)
+        pSmall.setShadowLayer(4f * d, 0f, 0f, 0xFF000000.toInt())
+        val fx = if (sim.onFoot) sim.footX else sim.x; val fz = if (sim.onFoot) sim.footZ else sim.z
+        canvas.drawText(City.districtName(City.districtAt(fx, fz), fa), mcx, my + ms + 14f * d, pSmall)
+        pSmall.clearShadowLayer()
+
+        // ---- taxi card
+        val cw = 214f * d
+        val cx0 = if (portrait) paddingLeft + margin else w - paddingRight - margin - cw
+        val cy0 = if (portrait) my + ms + 24f * d else top + 62f * d
+        val tx = if (fa) cx0 + cw - 14f * d else cx0 + 14f * d
+        val al = if (fa) Paint.Align.RIGHT else Paint.Align.LEFT
+        val ax = if (fa) cx0 + 14f * d else cx0 + cw - 14f * d
+        val alOpp = if (fa) Paint.Align.LEFT else Paint.Align.RIGHT
+        offerShown = false
+        when (ts) {
+            CitySim.TAXI_SEARCH -> {
+                rect.set(cx0, cy0, cx0 + cw, cy0 + 34f * d)
+                pFill.color = 0xAA0B0F1C.toInt(); canvas.drawRoundRect(rect, 12f * d, 12f * d, pFill)
+                pText.textAlign = al; pText.textSize = 12.5f * d
+                pText.color = Ui.withAlpha(Ui.YELLOW, (150 + 90 * sin(now / 300.0)).toInt().coerceIn(0, 255))
+                canvas.drawText("🚕  " + t2("در انتظار درخواست…", "Waiting for a request…"), tx, cy0 + 22f * d, pText)
+            }
+            CitySim.TAXI_OFFER -> {
+                val ch = 118f * d
+                rect.set(cx0, cy0, cx0 + cw, cy0 + ch)
+                pFill.color = 0xE00B0F1C.toInt(); canvas.drawRoundRect(rect, 14f * d, 14f * d, pFill)
+                pStroke.strokeWidth = 1.8f * d; pStroke.color = Ui.YELLOW
+                canvas.drawRoundRect(rect, 14f * d, 14f * d, pStroke)
+                val name = (if (fa) CitySim.PAX_NAMES_FA else CitySim.PAX_NAMES_EN)[sim.paxName % CitySim.PAX_NAMES_FA.size]
+                val type = (if (fa) CitySim.PAX_TYPE_FA else CitySim.PAX_TYPE_EN)[sim.paxType.coerceIn(0, CitySim.PAX_TYPES - 1)]
+                pText.textAlign = al; pText.textSize = 14f * d; pText.color = Ui.YELLOW
+                canvas.drawText("🚕 " + name, tx, cy0 + 21f * d, pText)
+                pSmall.textAlign = alOpp; pSmall.textSize = 11f * d; pSmall.color = Ui.DIM
+                canvas.drawText(type, ax, cy0 + 21f * d, pSmall)
+                pSmall.textAlign = al; pSmall.textSize = 11.5f * d; pSmall.color = Ui.TEXT
+                val pickD = abs(sim.pick[3] - sim.x) + abs(sim.pick[4] - sim.z)
+                canvas.drawText(t2("سوارشدن: ", "Pick-up: ") + cityDist(pickD) + "  •  " + City.districtName(City.districtAt(sim.pick[0], sim.pick[1]), fa), tx, cy0 + 40f * d, pSmall)
+                canvas.drawText(t2("مقصد: ", "To: ") + City.placeName(sim.drop[0], sim.drop[1], fa), tx, cy0 + 56f * d, pSmall)
+                pSmall.color = Ui.YELLOW
+                canvas.drawText(t2("کرایه ≈ ", "Fare ≈ ") + Lang.num(sim.fareEstimate) + "  🪙", tx, cy0 + 72f * d, pSmall)
+                // expiry bar
+                val k = (sim.offerTimer / 18f).coerceIn(0f, 1f)
+                rect.set(cx0 + 12f * d, cy0 + 79f * d, cx0 + 12f * d + (cw - 24f * d) * k, cy0 + 82f * d)
+                pFill.color = Ui.YELLOW; canvas.drawRect(rect, pFill)
+                // buttons
+                val bw = (cw - 36f * d) / 2
+                val by0 = cy0 + 88f * d; val by1 = cy0 + ch - 8f * d
+                val accLeft = !fa
+                val aL = if (accLeft) cx0 + 12f * d else cx0 + 24f * d + bw
+                val dL = if (accLeft) cx0 + 24f * d + bw else cx0 + 12f * d
+                acceptRect.set(aL, by0, aL + bw, by1); declineRect.set(dL, by0, dL + bw, by1)
+                pFill.color = Ui.GREEN; canvas.drawRoundRect(acceptRect, 10f * d, 10f * d, pFill)
+                pFill.color = 0xFF39404F.toInt(); canvas.drawRoundRect(declineRect, 10f * d, 10f * d, pFill)
+                pText.textAlign = Paint.Align.CENTER; pText.textSize = 13f * d
+                pText.color = 0xFF06210F.toInt()
+                canvas.drawText("✓ " + t2("قبول", "Accept"), acceptRect.centerX(), acceptRect.centerY() + 4.5f * d, pText)
+                pText.color = Ui.TEXT
+                canvas.drawText("✕ " + t2("رد", "Decline"), declineRect.centerX(), declineRect.centerY() + 4.5f * d, pText)
+                // grow the touch targets a little
+                acceptRect.inset(-6f * d, -6f * d); declineRect.inset(-6f * d, -6f * d)
+                offerShown = true
+            }
+            CitySim.TAXI_PICKUP, CitySim.TAXI_BOARDING, CitySim.TAXI_RIDING -> {
+                val riding = ts == CitySim.TAXI_RIDING
+                val ch = if (riding) 82f * d else 62f * d
+                rect.set(cx0, cy0, cx0 + cw, cy0 + ch)
+                pFill.color = 0xCC0B0F1C.toInt(); canvas.drawRoundRect(rect, 14f * d, 14f * d, pFill)
+                val acc = if (riding) Ui.GREEN else Ui.YELLOW
+                pStroke.strokeWidth = 1.6f * d; pStroke.color = Ui.withAlpha(acc, 0xAA)
+                canvas.drawRoundRect(rect, 14f * d, 14f * d, pStroke)
+                rect.set(cx0, cy0 + 10f * d, cx0 + 4f * d, cy0 + ch - 10f * d)
+                pFill.color = acc; canvas.drawRoundRect(rect, 2f * d, 2f * d, pFill)
+                val name = (if (fa) CitySim.PAX_NAMES_FA else CitySim.PAX_NAMES_EN)[sim.paxName % CitySim.PAX_NAMES_FA.size]
+                pText.textAlign = al; pText.textSize = 13f * d; pText.color = acc
+                val title = when (ts) {
+                    CitySim.TAXI_PICKUP -> t2("سوار کردن ", "Pick up ") + name
+                    CitySim.TAXI_BOARDING -> name + t2(" سوار می‌شود…", " is getting in…")
+                    else -> "→ " + City.placeName(sim.drop[0], sim.drop[1], fa)
+                }
+                canvas.drawText(title, tx, cy0 + 20f * d, pText)
+                pBig.textAlign = al; pBig.textSize = 19f * d; pBig.color = Ui.TEXT
+                canvas.drawText(cityDist(sim.routeDist), tx, cy0 + 44f * d, pBig)
+                if (riding) {
+                    val left = sim.stateTimer
+                    pText.textAlign = al; pText.textSize = 14f * d
+                    if (left > 0f) {
+                        val kk = writeClock(left, 0)
+                        pText.color = if (left < 10f) Ui.withAlpha(Ui.RED, (170 + 85 * sin(now / 120.0)).toInt().coerceIn(0, 255)) else Ui.TEXT
+                        canvas.drawText(chars, 0, kk, tx, cy0 + 68f * d, pText)
+                    } else { pText.color = Ui.RED; canvas.drawText(sTaxiLate, tx, cy0 + 68f * d, pText) }
+                    pText.textAlign = alOpp; pText.color = Ui.YELLOW
+                    val stars = sim.rating.coerceIn(1f, 5f)
+                    canvas.drawText("★ " + Lang.digits(((stars * 10).toInt() / 10f).toString()), ax, cy0 + 68f * d, pText)
+                    pText.textAlign = alOpp; pText.color = Ui.YELLOW
+                    canvas.drawText("≈" + Lang.num(sim.fareEstimate), ax, cy0 + 44f * d, pText)
+                }
+                // route arrow (top centre)
+                val turn = mapPainter.routeTurn(sim)
+                if (turn != null && !sim.onFoot) {
+                    val acx = w / 2; val acy = top + (if (scoreHidden()) 34f else 92f) * d
+                    canvas.save(); canvas.translate(acx, acy); canvas.rotate(Math.toDegrees(-turn.toDouble()).toFloat())
+                    val s = 16f * d
+                    path.rewind()
+                    path.moveTo(0f, -s); path.lineTo(s * 0.8f, s * 0.2f); path.lineTo(s * 0.3f, s * 0.2f); path.lineTo(s * 0.3f, s)
+                    path.lineTo(-s * 0.3f, s); path.lineTo(-s * 0.3f, s * 0.2f); path.lineTo(-s * 0.8f, s * 0.2f); path.close()
+                    pFill.color = 0xAA000000.toInt(); canvas.drawCircle(0f, 0f, s * 1.35f, pFill)
+                    pFill.color = acc; canvas.drawPath(path, pFill)
+                    canvas.restore()
+                }
+                if (sim.routeDist < 45f && world.hudSpeed > 8) {
+                    pText.textAlign = Paint.Align.CENTER; pText.textSize = 15f * d
+                    pText.color = Ui.withAlpha(acc, (180 + 75 * sin(now / 140.0)).toInt().coerceIn(0, 255))
+                    pText.setShadowLayer(6f * d, 0f, 0f, 0xFF000000.toInt())
+                    canvas.drawText(sTaxiStop, w / 2, h * 0.3f, pText)
+                    pText.clearShadowLayer()
+                }
+            }
+            else -> {}
+        }
+
+        // ---- passenger subtitles (speaker + line), 5 s
+        if (world.hudSubtitleSeq != lastSubSeq) { lastSubSeq = world.hudSubtitleSeq; subStart = if (world.hudSubtitle.isNotEmpty()) now else 0L }
+        if (subStart > 0L && now - subStart < 5000L) {
+            val a = min(1f, (5000L - (now - subStart)) / 400f)
+            val line = world.hudSubtitle
+            val who = world.hudSubtitleSpeaker
+            pText.textAlign = Paint.Align.CENTER; pText.textSize = 14f * d
+            val tw = min(w * 0.7f, pText.measureText(line))
+            val y = h * 0.74f
+            rect.set(w / 2 - tw / 2 - 18f * d, y - 40f * d, w / 2 + tw / 2 + 18f * d, y + 10f * d)
+            pFill.color = Ui.withAlpha(0xFF000000.toInt(), (165 * a).toInt())
+            canvas.drawRoundRect(rect, 12f * d, 12f * d, pFill)
+            pSmall.textAlign = Paint.Align.CENTER; pSmall.textSize = 11f * d
+            pSmall.color = Ui.withAlpha(Ui.YELLOW, (255 * a).toInt())
+            canvas.drawText(who, w / 2, y - 22f * d, pSmall)
+            pText.color = Ui.withAlpha(Ui.TEXT, (255 * a).toInt())
+            canvas.drawText(line, 0, line.length, w / 2, y, pText)
+            pText.color = Ui.TEXT
         }
     }
 

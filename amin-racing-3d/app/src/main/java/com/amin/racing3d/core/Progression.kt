@@ -261,7 +261,7 @@ class Progression(private val save: SaveManager) {
         if (r.takedowns > 0) save.putPrefInt("stat_takedowns", totalTakedowns + r.takedowns)
         if (r.bestCombo > bestCombo) save.putPrefInt("stat_best_combo", r.bestCombo)
         if (trafficMode && r.score > bestTrafficScore) save.putPrefInt("stat_best_traffic", r.score)
-        if (r.mode == GameData.MODE_FREE) save.putPrefLong("stat_free_m", freeRoamMeters + r.meters.toLong())
+        if (GameData.isOpenWorld(r.mode)) save.putPrefLong("stat_free_m", freeRoamMeters + r.meters.toLong())
         if (r.medal >= 3) save.putPrefInt("stat_golds", goldMedals + 1)
 
         // ---- daily challenges
@@ -279,7 +279,7 @@ class Progression(private val save: SaveManager) {
                 7 -> if (trafficMode && r.score > d.progress) r.score - d.progress else 0
                 8 -> if (r.bestCombo > d.progress) r.bestCombo - d.progress else 0
                 9 -> if (r.missionPassed) 1 else 0
-                10 -> { if (r.mode == GameData.MODE_FREE) addMeters(i, r.meters); 0 }
+                10 -> { if (GameData.isOpenWorld(r.mode)) addMeters(i, r.meters); 0 }
                 else -> 0
             }
             if (add > 0) save.putPrefInt("daily_p$i", d.progress + add)

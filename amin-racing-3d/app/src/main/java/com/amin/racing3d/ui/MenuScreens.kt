@@ -108,7 +108,7 @@ class MainMenuScreen(host: GameHost) : Screen(host) {
         class G(val icon: String, val t: Int, val s: Int, val modes: IntArray, val accent: Int, val badge: Boolean)
         val groups = arrayOf(
             G("🚦", R.string.menu_traffic, R.string.menu_traffic_sub, intArrayOf(GameData.MODE_TWO_WAY, GameData.MODE_ENDLESS, GameData.MODE_CHALLENGE), Ui.CYAN, true),
-            G("🗺", R.string.mode_free, R.string.menu_free_sub, intArrayOf(GameData.MODE_FREE), Ui.GREEN, true),
+            G("🗺", R.string.mode_free, R.string.menu_free_sub, intArrayOf(GameData.MODE_FREE, GameData.MODE_TAXI), Ui.GREEN, true),
             G("🏁", R.string.mode_street, R.string.menu_street_sub, intArrayOf(GameData.MODE_STREET), Ui.PINK, false),
             G("💨", R.string.mode_drift, R.string.menu_drift_sub, intArrayOf(GameData.MODE_DRIFT), 0xFFB388FF.toInt(), false),
             G("⏱", R.string.menu_time_trial, R.string.menu_time_trial_sub, intArrayOf(GameData.MODE_TIME_TRIAL, GameData.MODE_TIME_ATTACK), 0xFFFFB347.toInt(), false),
@@ -379,6 +379,7 @@ class ModeSelectScreen(
         val medalStr = if (medal > 0) "   " + MEDALS[medal] else ""
         return when (m) {
             GameData.MODE_FREE -> str(R.string.free_note)
+            GameData.MODE_TAXI -> str(R.string.taxi_note, Lang.num(save.prefInt("stat_taxi_rides")), Lang.num(save.prefLong("stat_taxi_coins").toInt()))
             GameData.MODE_TIME_TRIAL -> str(R.string.best) + ": " + (if (save.highScore(m) > 0) Lang.num(save.highScore(m) / 10) + " " + str(R.string.kmh_avg) else "—") + medalStr
             else -> str(R.string.best) + ": " + Lang.num(save.highScore(m)) + medalStr
         }
@@ -492,7 +493,7 @@ class ModeSelectScreen(
         col.addView(sectionTitle(str(R.string.w_title)), Ui.lp())
         val wOpts = GameData.weatherNames.map { str(it) }
         col.addView(Ui.segmented(ctx, wOpts, weather, Ui.CYAN) { weather = it }, Ui.lp())
-        col.addView(Ui.text(ctx, str(if (modes.contains(GameData.MODE_FREE)) R.string.w_note_free else R.string.w_note), 11f, Ui.DIM), Ui.lp(topDp = 4f))
+        col.addView(Ui.text(ctx, str(if (modes.any { GameData.isOpenWorld(it) }) R.string.w_note_free else R.string.w_note), 11f, Ui.DIM), Ui.lp(topDp = 4f))
 
         // ---- car
         col.addView(sectionTitle(str(R.string.garage_title)), Ui.lp())
@@ -607,7 +608,7 @@ class PauseScreen(host: GameHost) : Screen(host) {
         p.gravity = Gravity.CENTER_HORIZONTAL
         p.addView(Ui.glowTitle(ctx, str(R.string.pause_title), 30f), Ui.lp(Ui.WRAP, bottomDp = 14f))
         p.addView(Ui.button(ctx, str(R.string.resume), Ui.GREEN, true, 19f) { host.resumeRace() }, Ui.lp())
-        if (save.selectedMode == GameData.MODE_FREE) {
+        if (GameData.isOpenWorld(save.selectedMode)) {
             // free roam: change car on the spot, or end the drive and collect the rewards
             p.addView(Ui.text(ctx, str(R.string.pause_change_car), 13f, Ui.CYAN, Ui.bold), Ui.lp(Ui.WRAP, topDp = 12f))
             val cars = Ui.hbox(ctx)
@@ -652,7 +653,7 @@ class GameOverScreen(host: GameHost, private val r: RunResult) : Screen(host) {
         p.gravity = Gravity.CENTER_HORIZONTAL
         val titleRes = when {
             r.reason == World.REASON_BUSTED -> R.string.busted
-            r.mode == GameData.MODE_FREE -> R.string.drive_over
+            GameData.isOpenWorld(r.mode) -> R.string.drive_over
             r.reason == World.REASON_FINISH || (r.success && r.reason == World.REASON_TIME) -> R.string.finished
             else -> R.string.gameover_title
         }
@@ -721,10 +722,18 @@ class GameOverScreen(host: GameHost, private val r: RunResult) : Screen(host) {
             stat(R.string.res_escapes, Lang.num(r.escapes), Ui.GREEN)
             stat(R.string.res_takedowns, Lang.num(r.takedowns), Ui.PINK)
         }
+        val driftRun = r.mode == GameData.MODE_DRIFT || r.driftBanked > 0
+        if (driftRun) {
+            stat(R.string.res_drift_count, Lang.num(r.driftBanked))
+            stat(R.string.st_drift_chain, Lang.num(r.driftBest), Ui.GREEN)
+            stat(R.string.st_drift_long, Lang.digits(String.format(java.util.Locale.US, "%.1f", r.driftLongest)) + " " + str(R.string.unit_s))
+            stat(R.string.st_drift_mult, "×" + Lang.digits(String.format(java.util.Locale.US, "%.2f", r.driftMaxMult)), Ui.PINK)
+            if (r.driftLegendary > 0) stat(R.string.res_drift_legendary, Lang.num(r.driftLegendary), Ui.YELLOW)
+        }
         stat(R.string.distance, Lang.km(r.distance) + " " + str(R.string.km))
         stat(R.string.top_speed, Lang.num(r.topSpeed) + " " + str(R.string.kmh))
         stat(R.string.near_misses, Lang.num(r.nearMisses))
-        stat(R.string.hud_combo, "×" + Lang.num(r.bestCombo))
+        if (r.mode != GameData.MODE_DRIFT) stat(R.string.hud_combo, "×" + Lang.num(r.bestCombo))
         stat(R.string.coins_earned, "+" + Lang.num(r.coins), Ui.YELLOW)
         p.addView(stats, Ui.lp())
 
@@ -740,7 +749,7 @@ class GameOverScreen(host: GameHost, private val r: RunResult) : Screen(host) {
                 host.quitToMenu(); host.push(StoryScreen(host)); host.push(DialogueScreen(host, -1))
             }, Ui.lp(topDp = 6f))
         } else {
-            p.addView(Ui.button(ctx, str(if (r.mode == GameData.MODE_FREE) R.string.drive_again else R.string.retry), Ui.GREEN, true, 19f) { host.restartRace() }, Ui.lp(topDp = 6f))
+            p.addView(Ui.button(ctx, str(if (GameData.isOpenWorld(r.mode)) R.string.drive_again else R.string.retry), Ui.GREEN, true, 19f) { host.restartRace() }, Ui.lp(topDp = 6f))
         }
         val row = Ui.hbox(ctx)
         val lp1 = LinearLayout.LayoutParams(0, Ui.WRAP, 1f).also { it.marginEnd = Ui.dp(5f) }
