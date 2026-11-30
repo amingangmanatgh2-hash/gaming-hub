@@ -1,0 +1,14 @@
+# AMIN RACING 3D gift-code service. Separate Worker from the repository's "gaming-hub" Worker.
+name = "amin-racing-gift-codes"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "amin-racing-gift-codes"
+# Replaced by the deploy workflow (or by you after `wrangler d1 create amin-racing-gift-codes`).
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+# Secrets (never in this file):  wrangler secret put ADMIN_PASSWORD

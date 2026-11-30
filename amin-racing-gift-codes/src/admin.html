@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>AMIN RACING 3D · مدیریت کدهای هدیه</title>
+<style>
+  :root { --bg:#070a14; --panel:#0f1628; --line:#22304f; --text:#eef3ff; --dim:#8a97b8; --cyan:#00e5ff; --pink:#ff2d95; --green:#39ff88; --red:#ff4d5e; --yellow:#ffd23f; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font: 14px/1.6 Tahoma, "Vazirmatn", system-ui, sans-serif; }
+  header { display:flex; align-items:center; gap:12px; padding:12px 20px; border-bottom:1px solid var(--line); background:#0b1120; position:sticky; top:0; z-index:5; }
+  header h1 { font-size:18px; margin:0; color:var(--cyan); letter-spacing:1px; }
+  header .sp { flex:1; }
+  main { padding:18px 20px 60px; max-width:1300px; margin:auto; }
+  .hidden { display:none !important; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:16px; margin-bottom:16px; }
+  .grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap:10px; }
+  .stat { background:#0b1222; border:1px solid var(--line); border-radius:12px; padding:10px 12px; }
+  .stat b { display:block; font-size:22px; color:var(--cyan); }
+  .stat span { color:var(--dim); font-size:12px; }
+  h2 { font-size:16px; margin:0 0 12px; color:var(--pink); }
+  label { display:block; color:var(--dim); font-size:12px; margin:6px 0 3px; }
+  input, select, textarea { width:100%; background:#0a1020; color:var(--text); border:1px solid var(--line); border-radius:9px; padding:8px 10px; font:inherit; }
+  textarea { min-height:90px; direction:ltr; font-family: ui-monospace, monospace; font-size:12px; }
+  button { background:#14213d; color:var(--text); border:1px solid var(--cyan); border-radius:10px; padding:7px 14px; font:inherit; cursor:pointer; }
+  button.primary { background:var(--cyan); color:#001018; border:0; font-weight:bold; }
+  button.danger { border-color:var(--red); color:var(--red); }
+  button.small { padding:3px 9px; font-size:12px; }
+  button:disabled { opacity:.5; cursor:wait; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end; }
+  .row > * { flex:1; min-width:140px; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { border-bottom:1px solid var(--line); padding:7px 6px; text-align:right; vertical-align:top; }
+  th { color:var(--dim); font-weight:normal; }
+  td.code { direction:ltr; font-family: ui-monospace, monospace; color:var(--yellow); white-space:nowrap; }
+  .pill { display:inline-block; padding:1px 8px; border-radius:20px; font-size:11px; border:1px solid; }
+  .s-active { color:var(--green); } .s-disabled { color:var(--dim); } .s-expired { color:var(--red); } .s-exhausted { color:var(--yellow); } .s-scheduled { color:var(--cyan); }
+  .tabs { display:flex; gap:6px; margin-bottom:14px; flex-wrap:wrap; }
+  .tabs button.on { background:var(--pink); border-color:var(--pink); color:#fff; }
+  .reward { border:1px dashed var(--line); border-radius:10px; padding:8px; margin-bottom:8px; }
+  #toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:#111b33; border:1px solid var(--cyan); padding:10px 18px; border-radius:12px; display:none; z-index:20; max-width:90vw; }
+  #toast.err { border-color:var(--red); color:var(--red); }
+  .muted { color:var(--dim); font-size:12px; }
+  .ltr { direction:ltr; text-align:left; }
+  pre { white-space:pre-wrap; direction:ltr; text-align:left; background:#0a1020; padding:8px; border-radius:8px; max-height:300px; overflow:auto; }
+  #login { max-width:380px; margin:12vh auto; }
+</style>
+</head>
+<body>
+<header>
+  <h1>AMIN RACING 3D · کدهای هدیه</h1>
+  <span class="sp"></span>
+  <button id="logoutBtn" class="small hidden">خروج</button>
+</header>
+<main>
+  <section id="login" class="card">
+    <h2>ورود مدیر</h2>
+    <label for="pw">رمز عبور</label>
+    <input id="pw" type="password" autocomplete="current-password">
+    <p class="muted">رمز همان Secret با نام ADMIN_PASSWORD در Cloudflare است. بعد از ۵ تلاش ناموفق، ۱۵ دقیقه قفل می‌شود.</p>
+    <button id="loginBtn" class="primary">ورود</button>
+  </section>
+
+  <section id="app" class="hidden">
+    <div class="tabs" id="tabs">
+      <button data-tab="dash" class="on">داشبورد</button>
+      <button data-tab="codes">کدها</button>
+      <button data-tab="create">ساخت کد دستی</button>
+      <button data-tab="gen">تولید گروهی</button>
+      <button data-tab="reds">استفاده‌ها</button>
+      <button data-tab="audit">گزارش فعالیت</button>
+    </div>
+
+    <div id="tab-dash">
+      <div class="card"><h2>آمار</h2><div class="grid" id="stats"></div></div>
+      <div class="card"><h2>پرطرفدارترین کدها</h2><table><thead><tr><th>کد</th><th>جایزه</th><th>استفاده</th><th>وضعیت</th></tr></thead><tbody id="popular"></tbody></table></div>
+      <div class="card"><h2>کمپین‌ها</h2><table><thead><tr><th>کمپین</th><th>تعداد کد</th><th>استفاده</th></tr></thead><tbody id="campaigns"></tbody></table></div>
+    </div>
+
+    <div id="tab-codes" class="hidden">
+      <div class="card">
+        <div class="row">
+          <div><label>جستجو</label><input id="q" placeholder="AR7K…"></div>
+          <div><label>وضعیت</label><select id="state"><option value="">همه</option><option value="active">فعال</option><option value="expired">منقضی</option><option value="exhausted">ظرفیت تمام</option><option value="disabled">غیرفعال</option></select></div>
+          <div><label>کمپین</label><input id="campaignF"></div>
+          <div><label>شناسهٔ گروه (batch)</label><input id="batchF" class="ltr"></div>
+          <div style="flex:0"><button id="searchBtn" class="primary">نمایش</button></div>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <div style="flex:0;white-space:nowrap"><button id="bulkEnable" class="small">فعال‌سازی انتخاب‌شده‌ها</button></div>
+          <div style="flex:0;white-space:nowrap"><button id="bulkDisable" class="small">غیرفعال‌سازی انتخاب‌شده‌ها</button></div>
+          <div style="flex:0;white-space:nowrap"><button id="bulkDelete" class="small danger">حذف انتخاب‌شده‌ها</button></div>
+          <div style="flex:0;white-space:nowrap"><button id="exportCsv" class="small">خروجی CSV (فیلتر فعلی)</button></div>
+          <div style="flex:0;white-space:nowrap"><button id="exportTxt" class="small">خروجی TXT</button></div>
+          <span class="muted" id="count"></span>
+        </div>
+      </div>
+      <div class="card" style="overflow-x:auto">
+        <table><thead><tr><th><input type="checkbox" id="selAll"></th><th>کد</th><th>جایزه‌ها</th><th>استفاده</th><th>انقضا</th><th>کمپین</th><th>وضعیت</th><th></th></tr></thead><tbody id="codes"></tbody></table>
+        <div class="row" style="margin-top:10px"><div style="flex:0"><button id="prev" class="small">قبلی</button></div><div style="flex:0"><button id="next" class="small">بعدی</button></div></div>
+      </div>
+    </div>
+
+    <div id="tab-create" class="hidden">
+      <div class="card">
+        <h2 id="formTitle">ساخت کد دستی</h2>
+        <div class="row">
+          <div id="codeField"><label>کد (حروف انگلیسی و عدد؛ بزرگ/کوچک و خط تیره مهم نیست)</label><input id="fCode" class="ltr" placeholder="NOROOZ-1405"></div>
+          <div><label>کمپین</label><input id="fCampaign"></div>
+          <div><label>توضیح</label><input id="fDesc"></div>
+        </div>
+        <div id="commonFields"></div>
+        <button id="saveBtn" class="primary" style="margin-top:12px">ذخیره</button>
+        <button id="cancelEdit" class="hidden" style="margin-top:12px">انصراف از ویرایش</button>
+      </div>
+    </div>
+
+    <div id="tab-gen" class="hidden">
+      <div class="card">
+        <h2>تولید گروهی امن (تصادفی روی سرور)</h2>
+        <div class="row">
+          <div><label>تعداد</label><select id="gCount"><option>10</option><option>100</option><option>500</option></select></div>
+          <div><label>پیشوند اختیاری (حداکثر ۸)</label><input id="gPrefix" class="ltr" placeholder="AR"></div>
+          <div><label>قالب</label><select id="gGroups"><option value="3">XXXX-XXXX-XXXX</option><option value="4">XXXX-XXXX-XXXX-XXXX</option></select></div>
+          <div><label>کمپین</label><input id="gCampaign"></div>
+          <div><label>توضیح</label><input id="gDesc"></div>
+        </div>
+        <div id="genCommon"></div>
+        <button id="genBtn" class="primary" style="margin-top:12px">تولید</button>
+        <div id="genResult" class="hidden" style="margin-top:12px">
+          <p class="muted" id="genInfo"></p>
+          <pre id="genCodes"></pre>
+          <button id="genCsv" class="small">دانلود CSV این گروه</button>
+          <button id="genTxt" class="small">دانلود TXT این گروه</button>
+          <button id="genDisable" class="small danger">غیرفعال کردن کل گروه</button>
+          <button id="genEnable" class="small">فعال کردن کل گروه</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="tab-reds" class="hidden">
+      <div class="card">
+        <div class="row"><div><label>شناسهٔ بازیکن (اختیاری)</label><input id="rPlayer" class="ltr" placeholder="p_…"></div><div style="flex:0"><button id="rBtn" class="primary">نمایش</button></div></div>
+        <table style="margin-top:10px"><thead><tr><th>زمان</th><th>کد</th><th>بازیکن</th><th>جایزهٔ داده‌شده</th></tr></thead><tbody id="reds"></tbody></table>
+      </div>
+    </div>
+
+    <div id="tab-audit" class="hidden">
+      <div class="card"><table><thead><tr><th>زمان</th><th>عمل</th><th>هدف</th><th>جزئیات</th></tr></thead><tbody id="audit"></tbody></table></div>
+    </div>
+  </section>
+</main>
+<div id="toast"></div>
+
+<template id="commonTpl">
+  <div class="row">
+    <div><label>شروع اعتبار (اختیاری)</label><input type="datetime-local" data-f="startsAt"></div>
+    <div><label>تاریخ انقضا (خالی = بدون انقضا)</label><input type="datetime-local" data-f="expiresAt"></div>
+    <div><label>حداکثر دفعات استفاده (خالی = نامحدود)</label><input type="number" min="1" data-f="maxUses"></div>
+    <div><label>هر بازیکن</label><select data-f="onePerPlayer"><option value="1">فقط یک بار</option><option value="0">چند بار مجاز</option></select></div>
+    <div><label>فقط برای بازیکن (اختیاری)</label><input class="ltr" data-f="playerRestriction" placeholder="p_…"></div>
+    <div><label>وضعیت</label><select data-f="status"><option value="active">فعال</option><option value="disabled">غیرفعال</option></select></div>
+  </div>
+  <h2 style="margin-top:14px">جایزه‌ها (قابل ترکیب)</h2>
+  <div data-f="rewards"></div>
+  <div class="row">
+    <div><select data-f="addType">
+      <option value="money">پول</option><option value="unlock">باز کردن مرحله/فصل</option><option value="mythic">ماشین افسانه‌ای</option>
+      <option value="vehicle">ماشین</option><option value="upgrade">ارتقا</option><option value="upgrade_custom">ارتقای سفارشی</option><option value="everything_max">همه‌چیز حداکثر</option>
+    </select></div>
+    <div style="flex:0"><button data-f="addBtn" class="small">+ افزودن جایزه</button></div>
+  </div>
+</template>
+
+<script nonce="__NONCE__">
+(() => {
+  const $ = (id) => document.getElementById(id);
+  let catalog = null, offset = 0, lastBatch = null, editing = null;
+  const LIMIT = 50;
+  const fmtDate = (t) => t ? new Date(t).toLocaleString('fa-IR') : '—';
+  const stateFa = { active: 'فعال', disabled: 'غیرفعال', expired: 'منقضی', exhausted: 'ظرفیت تمام', scheduled: 'زمان‌بندی‌شده' };
+
+  function toast(msg, err) { const t = $('toast'); t.textContent = msg; t.className = err ? 'err' : ''; t.style.display = 'block'; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', 4500); }
+  function el(tag, props = {}, ...kids) {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(props)) { if (k === 'class') e.className = v; else if (k === 'text') e.textContent = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v); }
+    for (const k of kids) e.append(k instanceof Node ? k : document.createTextNode(String(k)));
+    return e;
+  }
+  async function api(path, opts = {}) {
+    const o = { method: opts.method || 'GET', headers: { 'X-Admin-Request': '1' }, credentials: 'same-origin' };
+    if (opts.body !== undefined) { o.headers['content-type'] = 'application/json'; o.body = JSON.stringify(opts.body); }
+    const r = await fetch('/admin/api' + path, o);
+    if (opts.raw) { if (!r.ok) throw new Error('HTTP ' + r.status); return r; }
+    const j = await r.json().catch(() => ({ ok: false, message: 'HTTP ' + r.status }));
+    if (r.status === 401 && path !== '/login') { showLogin(); throw new Error(j.message || 'login'); }
+    if (!j.ok) throw new Error(j.message || j.error || ('HTTP ' + r.status));
+    return j;
+  }
+  async function guard(btn, fn) { if (btn) btn.disabled = true; try { await fn(); } catch (e) { toast(e.message, true); } finally { if (btn) btn.disabled = false; } }
+
+  function showLogin() { $('login').classList.remove('hidden'); $('app').classList.add('hidden'); $('logoutBtn').classList.add('hidden'); }
+  async function showApp() {
+    $('login').classList.add('hidden'); $('app').classList.remove('hidden'); $('logoutBtn').classList.remove('hidden');
+    catalog = (await api('/catalog')).catalog;
+    mountCommon($('commonFields')); mountCommon($('genCommon'));
+    loadStats();
+  }
+  $('loginBtn').onclick = () => guard($('loginBtn'), async () => { await api('/login', { method: 'POST', body: { password: $('pw').value } }); $('pw').value = ''; await showApp(); });
+  $('pw').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('loginBtn').click(); });
+  $('logoutBtn').onclick = () => guard(null, async () => { await api('/logout', { method: 'POST' }); showLogin(); });
+
+  // tabs
+  document.querySelectorAll('#tabs button').forEach((b) => b.onclick = () => {
+    document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('on', x === b));
+    ['dash', 'codes', 'create', 'gen', 'reds', 'audit'].forEach((t) => $('tab-' + t).classList.toggle('hidden', t !== b.dataset.tab));
+    if (b.dataset.tab === 'dash') loadStats();
+    if (b.dataset.tab === 'codes') loadCodes();
+    if (b.dataset.tab === 'audit') loadAudit();
+    if (b.dataset.tab === 'reds') loadReds();
+  });
+
+  // ---------------- stats
+  async function loadStats() {
+    await guard(null, async () => {
+      const s = (await api('/stats')).stats;
+      const box = $('stats'); box.textContent = '';
+      [['کل کدها', s.total], ['فعال', s.active], ['منقضی', s.expired], ['غیرفعال', s.disabled], ['ظرفیت تمام', s.exhausted], ['کل استفاده‌ها', s.redemptions], ['استفاده ۲۴ ساعت', s.redemptions24h], ['استفادهٔ باقی‌مانده', s.remainingUses], ['کد نامحدود فعال', s.unlimitedActive], ['بازیکنان', s.players]]
+        .forEach(([k, v]) => box.append(el('div', { class: 'stat' }, el('b', { text: Number(v).toLocaleString('fa-IR') }), el('span', { text: k }))));
+      const pop = $('popular'); pop.textContent = '';
+      s.mostPopular.forEach((c) => pop.append(el('tr', {}, el('td', { class: 'code', text: c.code }), el('td', { text: c.summary_fa }), el('td', { text: c.uses + (c.maxUses ? ' / ' + c.maxUses : '') }), el('td', {}, pill(c.state)))));
+      const cp = $('campaigns'); cp.textContent = '';
+      s.campaigns.forEach((c) => cp.append(el('tr', {}, el('td', { text: c.campaign || '—' }), el('td', { text: c.codes }), el('td', { text: c.uses || 0 }))));
+    });
+  }
+  const pill = (st) => el('span', { class: 'pill s-' + st, text: stateFa[st] || st });
+
+  // ---------------- codes list
+  function filterQuery() {
+    const p = new URLSearchParams();
+    if ($('q').value) p.set('q', $('q').value);
+    if ($('state').value) p.set('state', $('state').value);
+    if ($('campaignF').value) p.set('campaign', $('campaignF').value);
+    if ($('batchF').value) p.set('batch', $('batchF').value);
+    return p;
+  }
+  async function loadCodes() {
+    await guard($('searchBtn'), async () => {
+      const p = filterQuery(); p.set('limit', LIMIT); p.set('offset', offset);
+      const j = await api('/codes?' + p);
+      $('count').textContent = `${j.total.toLocaleString('fa-IR')} کد — نمایش ${offset + 1} تا ${Math.min(offset + LIMIT, j.total)}`;
+      const tb = $('codes'); tb.textContent = ''; $('selAll').checked = false;
+      j.items.forEach((c) => {
+        const cb = el('input', { type: 'checkbox', 'data-code': c.canonical });
+        const tog = el('button', { class: 'small', text: c.status === 'active' ? 'غیرفعال' : 'فعال', onclick: () => guard(tog, async () => { await api('/codes/' + c.canonical, { method: 'PUT', body: { status: c.status === 'active' ? 'disabled' : 'active' } }); loadCodes(); }) });
+        const edit = el('button', { class: 'small', text: 'ویرایش', onclick: () => startEdit(c) });
+        const del = el('button', { class: 'small danger', text: 'حذف', onclick: () => { if (confirm('حذف کد ' + c.code + '؟ سابقهٔ استفاده‌ها می‌ماند.')) guard(del, async () => { await api('/codes/' + c.canonical, { method: 'DELETE' }); toast('حذف شد'); loadCodes(); }); } });
+        tb.append(el('tr', {}, el('td', {}, cb), el('td', { class: 'code', text: c.code }), el('td', { text: c.summary_fa + (c.description ? ' — ' + c.description : '') }),
+          el('td', { text: c.uses + ' / ' + (c.maxUses ?? '∞') + (c.onePerPlayer ? '' : ' (چندباره)') }), el('td', { text: fmtDate(c.expiresAt) }), el('td', { text: c.campaign || '—' }), el('td', {}, pill(c.state)), el('td', {}, edit, ' ', tog, ' ', del)));
+      });
+      $('prev').disabled = offset === 0; $('next').disabled = offset + LIMIT >= j.total;
+    });
+  }
+  $('searchBtn').onclick = () => { offset = 0; loadCodes(); };
+  $('prev').onclick = () => { offset = Math.max(0, offset - LIMIT); loadCodes(); };
+  $('next').onclick = () => { offset += LIMIT; loadCodes(); };
+  $('selAll').onchange = () => document.querySelectorAll('#codes input[type=checkbox]').forEach((c) => c.checked = $('selAll').checked);
+  const selected = () => [...document.querySelectorAll('#codes input[type=checkbox]:checked')].map((c) => c.dataset.code);
+  async function bulk(action, body, btn) {
+    await guard(btn, async () => { const j = await api('/codes/bulk', { method: 'POST', body: { action, ...body } }); toast(j.changed + ' کد تغییر کرد'); loadCodes(); });
+  }
+  $('bulkEnable').onclick = () => { const s = selected(); if (s.length) bulk('enable', { codes: s }, $('bulkEnable')); };
+  $('bulkDisable').onclick = () => { const s = selected(); if (s.length) bulk('disable', { codes: s }, $('bulkDisable')); };
+  $('bulkDelete').onclick = () => { const s = selected(); if (s.length && confirm(s.length + ' کد حذف شود؟')) bulk('delete', { codes: s }, $('bulkDelete')); };
+  async function download(query, fmt) {
+    await guard(null, async () => {
+      const p = new URLSearchParams(query); p.set('format', fmt);
+      const r = await api('/export?' + p, { raw: true });
+      const blob = await r.blob();
+      const a = el('a', { href: URL.createObjectURL(blob), download: 'gift-codes.' + fmt }); document.body.append(a); a.click(); a.remove();
+    });
+  }
+  $('exportCsv').onclick = () => download(filterQuery(), 'csv');
+  $('exportTxt').onclick = () => download(filterQuery(), 'txt');
+
+  // ---------------- reward builder
+  function mountCommon(host) {
+    host.textContent = ''; host.append($('commonTpl').content.cloneNode(true));
+    const list = host.querySelector('[data-f=rewards]');
+    host.querySelector('[data-f=addBtn]').onclick = () => list.append(rewardRow({ type: host.querySelector('[data-f=addType]').value }));
+  }
+  const opt = (v, t, sel) => { const o = el('option', { value: v, text: t }); if (sel) o.selected = true; return o; };
+  const carOpts = (cur, extra) => { const s = el('select', { 'data-k': 'car' }); (extra || []).forEach(([v, t]) => s.append(opt(v, t, String(cur) === v))); catalog.cars.forEach((c) => s.append(opt(c.id, c.fa, cur === c.id))); for (let l = 1; l <= catalog.mythicLevels; l++) s.append(opt(catalog.mythicBase + l - 1, 'افسانه‌ای ' + l, cur === catalog.mythicBase + l - 1)); return s; };
+  const catOpts = (cur) => { const s = el('select', { 'data-k': 'category' }); s.append(opt('all', 'همه', cur === 'all')); catalog.upgradeCategories.forEach((c) => s.append(opt(c, c, cur === c))); return s; };
+  const field = (label, input) => el('div', {}, el('label', { text: label }), input);
+  const num = (k, v, min, max) => el('input', { type: 'number', 'data-k': k, value: v ?? '', min, max });
+  function rewardRow(r) {
+    const box = el('div', { class: 'reward' }); box.dataset.type = r.type;
+    const row = el('div', { class: 'row' });
+    const title = { money: 'پول', unlock: 'باز کردن مرحله', mythic: 'افسانه‌ای', vehicle: 'ماشین', upgrade: 'ارتقا', upgrade_custom: 'ارتقای سفارشی', everything_max: 'همه‌چیز حداکثر' }[r.type];
+    row.append(el('div', { style: 'flex:0;min-width:120px' }, el('b', { text: title })));
+    if (r.type === 'money') {
+      const s = el('select', { 'data-k': 'mode' }, opt('fixed', 'مقدار', !r.unlimited), opt('unlimited', 'نامحدود (سقف امن)', r.unlimited));
+      const presets = el('select', { onchange: (e) => { if (e.target.value) box.querySelector('[data-k=amount]').value = e.target.value; } }, opt('', 'مقادیر آماده'), opt('5000', '۵٬۰۰۰'), opt('50000', '۵۰٬۰۰۰'), opt('1000000', '۱٬۰۰۰٬۰۰۰'), opt('100000000', '۱۰۰٬۰۰۰٬۰۰۰'));
+      row.append(field('نوع', s), field('مقدار', num('amount', r.amount ?? 10000, 1, catalog.maxMoney)), field('آماده', presets));
+    } else if (r.type === 'unlock') {
+      const s = el('select', { 'data-k': 'scope' }, opt('mission', 'یک مرحله', r.scope === 'mission'), opt('chapter', 'یک فصل', r.scope === 'chapter'), opt('all', 'همهٔ مراحل', r.scope === 'all'));
+      row.append(field('دامنه', s), field('فصل (۱ تا ' + catalog.chapters.length + ')', num('chapter', (r.chapter ?? 0) + 1, 1, catalog.chapters.length)), field('مرحله (۱ تا ' + catalog.chapters.flat().length + ')', num('mission', (r.mission ?? 0) + 1, 1, catalog.chapters.flat().length)));
+    } else if (r.type === 'mythic') {
+      const s = el('select', { 'data-k': 'mode' }, opt('specific', 'سطح مشخص', r.mode === 'specific'), opt('random', 'تصادفی در بازه', r.mode === 'random'), opt('selected', 'چند سطح انتخابی', r.mode === 'selected'), opt('highest', 'بالاترین (۱۵)', r.mode === 'highest'), opt('all', 'همه', r.mode === 'all'));
+      row.append(field('حالت', s), field('سطح', num('level', r.level ?? 1, 1, 15)), field('از', num('min', r.min ?? 1, 1, 15)), field('تا', num('max', r.max ?? 15, 1, 15)), field('سطوح انتخابی (مثلاً 1,5,9)', el('input', { 'data-k': 'levels', class: 'ltr', value: (r.levels || []).join(',') })));
+    } else if (r.type === 'vehicle') {
+      const s = el('select', { 'data-k': 'mode' }, opt('specific', 'یک ماشین', r.mode === 'specific'), opt('multiple', 'چند ماشین', r.mode === 'multiple'), opt('all', 'همهٔ ماشین‌ها', r.mode === 'all'), opt('category', 'کل یک گروه', r.mode === 'category'), opt('random_from_category', 'تصادفی از یک گروه', r.mode === 'random_from_category'));
+      const g = el('select', { 'data-k': 'category' }); Object.entries(catalog.groups).forEach(([k, v]) => g.append(opt(k, v.fa, r.category === k)));
+      row.append(field('حالت', s), field('ماشین', carOpts(r.car ?? 0)), field('چند ماشین (شناسه‌ها: 0,3,9)', el('input', { 'data-k': 'cars', class: 'ltr', value: (r.cars || []).join(',') })), field('گروه', g));
+    } else if (r.type === 'upgrade') {
+      row.append(field('ماشین', carOpts(r.car ?? 'all', [['all', 'همهٔ ماشین‌ها'], ['owned', 'ماشین‌های خریداری‌شده'], ['selected', 'ماشین انتخاب‌شدهٔ بازیکن']])), field('بخش', catOpts(r.category ?? 'all')), field('سطح (0 تا ' + catalog.maxUpgradeLevel + ' یا max)', el('input', { 'data-k': 'level', class: 'ltr', value: r.level ?? 'max' })));
+    } else if (r.type === 'upgrade_custom') {
+      const p = el('select', { 'data-k': 'permanent' }, opt('1', 'دائمی', r.permanent !== false), opt('0', 'موقت', r.permanent === false));
+      row.append(field('ماشین', carOpts(r.car ?? 'selected', [['selected', 'ماشین انتخاب‌شده'], ['owned', 'خریداری‌شده‌ها'], ['all', 'همه']])), field('بخش', catOpts(r.category ?? 'engine')), field('از سطح', num('from', r.from ?? 0, 0, catalog.maxUpgradeLevel)), field('تا سطح (یا max)', el('input', { 'data-k': 'to', class: 'ltr', value: r.to ?? 'max' })), field('افزایش (مقدار)', num('amount', r.amount ?? 0, 0, catalog.maxUpgradeLevel)), field('نوع', p), field('مدت موقت (ساعت)', num('hours', r.hours ?? 24, 1, 2160)));
+    } else {
+      row.append(el('div', { class: 'muted', text: 'همهٔ ماشین‌ها + همهٔ افسانه‌ای‌ها + همهٔ ارتقاها حداکثر + همهٔ مراحل + پول نامحدود' }));
+    }
+    row.append(el('div', { style: 'flex:0' }, el('button', { class: 'small danger', text: '✕', onclick: () => box.remove() })));
+    box.append(row);
+    return box;
+  }
+  const val = (box, k) => { const e = box.querySelector(`[data-k=${k}]`); return e ? e.value.trim() : ''; };
+  const list = (s) => s.split(/[,\s،]+/).filter(Boolean).map(Number);
+  function readRewards(host) {
+    return [...host.querySelectorAll('.reward')].map((b) => {
+      const t = b.dataset.type;
+      if (t === 'money') return val(b, 'mode') === 'unlimited' ? { type: t, unlimited: true } : { type: t, amount: Number(val(b, 'amount')) };
+      if (t === 'unlock') return { type: t, scope: val(b, 'scope'), chapter: Number(val(b, 'chapter')) - 1, mission: Number(val(b, 'mission')) - 1 };
+      if (t === 'mythic') return { type: t, mode: val(b, 'mode'), level: Number(val(b, 'level')), min: Number(val(b, 'min')), max: Number(val(b, 'max')), levels: list(val(b, 'levels')) };
+      if (t === 'vehicle') return { type: t, mode: val(b, 'mode'), car: Number(val(b, 'car')), cars: list(val(b, 'cars')), category: val(b, 'category') };
+      const car = /^\d+$/.test(val(b, 'car')) ? Number(val(b, 'car')) : val(b, 'car');
+      const lv = (v) => v === 'max' ? 'max' : Number(v);
+      if (t === 'upgrade') return { type: t, car, category: val(b, 'category'), level: lv(val(b, 'level')) };
+      if (t === 'upgrade_custom') return { type: t, car, category: val(b, 'category'), from: Number(val(b, 'from')), to: lv(val(b, 'to')), amount: Number(val(b, 'amount')), permanent: val(b, 'permanent') === '1', hours: Number(val(b, 'hours')) };
+      return { type: t };
+    });
+  }
+  const toLocal = (t) => { if (!t) return ''; const d = new Date(t); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
+  function readCommon(host) {
+    const f = (k) => host.querySelector(`[data-f=${k}]`).value.trim();
+    return {
+      startsAt: f('startsAt') ? new Date(f('startsAt')).getTime() : null,
+      expiresAt: f('expiresAt') ? new Date(f('expiresAt')).getTime() : null,
+      maxUses: f('maxUses') ? Number(f('maxUses')) : null,
+      onePerPlayer: f('onePerPlayer') === '1', playerRestriction: f('playerRestriction'), status: f('status'),
+      rewards: readRewards(host),
+    };
+  }
+
+  // ---------------- create / edit
+  function startEdit(c) {
+    editing = c.canonical;
+    document.querySelector('#tabs button[data-tab=create]').click();
+    $('formTitle').textContent = 'ویرایش کد ' + c.code; $('fCode').value = c.code; $('fCode').disabled = true;
+    $('fCampaign').value = c.campaign || ''; $('fDesc').value = c.description || '';
+    const host = $('commonFields'); mountCommon(host);
+    const set = (k, v) => host.querySelector(`[data-f=${k}]`).value = v;
+    set('startsAt', toLocal(c.startsAt)); set('expiresAt', toLocal(c.expiresAt)); set('maxUses', c.maxUses ?? '');
+    set('onePerPlayer', c.onePerPlayer ? '1' : '0'); set('playerRestriction', c.playerRestriction || ''); set('status', c.status);
+    c.rewards.forEach((r) => host.querySelector('[data-f=rewards]').append(rewardRow(r)));
+    $('cancelEdit').classList.remove('hidden');
+  }
+  function resetForm() { editing = null; $('formTitle').textContent = 'ساخت کد دستی'; $('fCode').disabled = false; $('fCode').value = ''; $('fCampaign').value = ''; $('fDesc').value = ''; mountCommon($('commonFields')); $('cancelEdit').classList.add('hidden'); }
+  $('cancelEdit').onclick = resetForm;
+  $('saveBtn').onclick = () => guard($('saveBtn'), async () => {
+    const body = { ...readCommon($('commonFields')), campaign: $('fCampaign').value, description: $('fDesc').value };
+    if (editing) { await api('/codes/' + editing, { method: 'PUT', body }); toast('ذخیره شد'); resetForm(); }
+    else { body.code = $('fCode').value; const j = await api('/codes', { method: 'POST', body }); toast('ساخته شد: ' + j.item.code); resetForm(); }
+  });
+
+  // ---------------- generate
+  $('genBtn').onclick = () => guard($('genBtn'), async () => {
+    const body = { ...readCommon($('genCommon')), count: Number($('gCount').value), prefix: $('gPrefix').value, groups: Number($('gGroups').value), campaign: $('gCampaign').value, description: $('gDesc').value };
+    const j = await api('/codes/generate', { method: 'POST', body });
+    lastBatch = j.batch;
+    $('genResult').classList.remove('hidden');
+    $('genInfo').textContent = `${j.count} کد ساخته شد — شناسهٔ گروه: ${j.batch}`;
+    $('genCodes').textContent = j.codes.join('\n');
+  });
+  $('genCsv').onclick = () => lastBatch && download(new URLSearchParams({ batch: lastBatch }), 'csv');
+  $('genTxt').onclick = () => lastBatch && download(new URLSearchParams({ batch: lastBatch }), 'txt');
+  $('genDisable').onclick = () => lastBatch && bulk('disable', { batch: lastBatch }, $('genDisable'));
+  $('genEnable').onclick = () => lastBatch && bulk('enable', { batch: lastBatch }, $('genEnable'));
+
+  // ---------------- redemptions / audit
+  async function loadReds() {
+    await guard($('rBtn'), async () => {
+      const p = $('rPlayer').value.trim();
+      const j = await api('/redemptions' + (p ? '?player=' + encodeURIComponent(p) : ''));
+      const tb = $('reds'); tb.textContent = '';
+      j.items.forEach((r) => tb.append(el('tr', {}, el('td', { text: fmtDate(r.created_at) }), el('td', { class: 'code', text: r.code_display }), el('td', { class: 'ltr', text: r.player_id }), el('td', { class: 'ltr', text: JSON.stringify(r.grants) }))));
+    });
+  }
+  $('rBtn').onclick = loadReds;
+  async function loadAudit() {
+    await guard(null, async () => {
+      const j = await api('/audit');
+      const tb = $('audit'); tb.textContent = '';
+      j.items.forEach((a) => tb.append(el('tr', {}, el('td', { text: fmtDate(a.at) }), el('td', { text: a.action }), el('td', { class: 'ltr', text: a.target }), el('td', { class: 'ltr', text: a.details }))));
+    });
+  }
+
+  // already logged in?
+  api('/stats').then(() => showApp()).catch(() => showLogin());
+})();
+</script>
+</body>
+</html>
