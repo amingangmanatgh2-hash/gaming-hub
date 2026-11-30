@@ -1,0 +1,18 @@
+{
+  "_comment": "Edited by hand before a release. CI turns it into update-manifest.json (with APK URLs, sizes and SHA-256). See docs/UPDATER.md.",
+  "mandatory": false,
+  "minSupportedVersionCode": 0,
+  "notes": {
+    "fa": "• کد هدیه (آنلاین)\n• بازی چندنفرهٔ محلی روی وای‌فای/هات‌اسپات\n• به‌روزرسانی امن درون‌بازی\n• رفع اشکال‌ها و بهبود پایداری",
+    "en": "• Online gift codes\n• Local multiplayer over Wi-Fi / hotspot\n• Secure in-game updater\n• Bug fixes and stability improvements"
+  },
+  "myket": {
+    "_comment": "Set versionCode to the build that is LIVE on Myket (after Myket approved it). 0 = do not announce anything to Myket players.",
+    "versionCode": 0,
+    "mandatory": false,
+    "minSupportedVersionCode": 0
+  },
+  "services": {
+    "giftApi": ""
+  }
+}

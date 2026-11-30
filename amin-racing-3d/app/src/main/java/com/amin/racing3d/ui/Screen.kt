@@ -70,6 +70,10 @@ interface GameHost {
     fun startMission(index: Int)
     /** Manually checks GitHub for a newer release (settings). */
     fun checkUpdatesNow()
+    /** "1.0.0 (build N)" of the installed APK */
+    val installedVersionLabel: String
+    /** opens the store page of this build (Myket build only; no-op for the direct build) */
+    fun openStorePage()
     /** Free roam: switch to another owned car without leaving the road. */
     fun swapCar(car: Int)
     /** Shows [car] in the 3D showroom; [custom] = Garage 2.0 options to preview (null = stock). */

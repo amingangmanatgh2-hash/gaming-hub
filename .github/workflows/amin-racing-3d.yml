@@ -4,7 +4,10 @@ name: AMIN RACING 3D (build + emulator check)
 #  - push / pull request touching amin-racing-3d/**  -> build, upload artifact, emulator smoke test
 #  - GitHub Release published with a tag "amin-racing-v*" -> build and attach both APKs to that release
 #  - manual run with input release_tag                   -> build and attach both APKs to that (draft) release
-#  - push while a draft release "amin-racing-v<versionName>" exists -> APKs are attached to the draft
+#  - push while a draft release "amin-racing-v<internalVersion>" exists -> APKs are attached to the draft
+# Public versionName stays "1.0.0"; the internal number (build.gradle.kts internalVersion) is only
+# used for git tags. Each release also gets update-manifest.json, which is mirrored to the fixed
+# release "amin-racing-update" when the release is published (read by the in-app updater).
 # Emulator results (screenshots, logcat) are committed back under ci-output/amin-racing-3d/.
 on:
   workflow_dispatch:
@@ -70,7 +73,7 @@ jobs:
           AMIN_KEY_PASSWORD: ${{ secrets.AMIN_KEY_PASSWORD }}
         run: |
           set -o pipefail
-          gradle :app:assembleDebug :app:assembleRelease --no-daemon --stacktrace 2>&1 | tee build.log
+          gradle :app:assembleDirectDebug :app:assembleDirectRelease :app:assembleMyketRelease --no-daemon --stacktrace 2>&1 | tee build.log
 
       - name: Report build errors
         if: failure() && github.event_name == 'push'
@@ -87,34 +90,53 @@ jobs:
           git commit -m "ci(amin-racing-3d): build failure log [skip ci]" || exit 0
           for i in 1 2 3; do git pull --rebase origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && break; sleep 5; done
 
-      - name: Verify APKs
+      - name: Verify APKs, signing key and update manifest
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           VERSION=$(sed -n 's/.*versionName *= *"\(.*\)".*/\1/p' app/build.gradle.kts | head -1)
+          CODE=$(sed -n 's/.*versionCode *= *\([0-9]*\).*/\1/p' app/build.gradle.kts | head -1)
+          INTERNAL=$(sed -n 's/^val internalVersion *= *"\(.*\)".*/\1/p' app/build.gradle.kts | head -1)
+          MINSDK=$(sed -n 's/.*minSdk *= *\([0-9]*\).*/\1/p' app/build.gradle.kts | head -1)
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-          # A pushed build fills a *draft* release "amin-racing-v<version>" if one exists, so the
+          echo "INTERNAL=$INTERNAL" >> "$GITHUB_ENV"
+          echo "::notice::versionName $VERSION, versionCode $CODE, internal $INTERNAL"
+          # A pushed build fills a *draft* release "amin-racing-v<internal>" if one exists, so the
           # release can be checked before it is published.
           if [ "${{ github.event_name }}" = "push" ] && [ -z "$RELEASE_TAG" ]; then
-            draft=$(gh release view "amin-racing-v$VERSION" --repo "$GITHUB_REPOSITORY" --json isDraft -q .isDraft 2>/dev/null || true)
+            draft=$(gh release view "amin-racing-v$INTERNAL" --repo "$GITHUB_REPOSITORY" --json isDraft -q .isDraft 2>/dev/null || true)
             if [ "$draft" = "true" ]; then
-              RELEASE_TAG="amin-racing-v$VERSION"
+              RELEASE_TAG="amin-racing-v$INTERNAL"
               echo "RELEASE_TAG=$RELEASE_TAG" >> "$GITHUB_ENV"
               echo "Draft release $RELEASE_TAG found - APKs will be attached to it."
             fi
           fi
           BT="$ANDROID_HOME/build-tools/35.0.0"
-          for apk in app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/release/app-release.apk; do
+          DEBUG_CERT=$(keytool -list -v -keystore signing/debug.keystore -storepass android -storetype pkcs12 2>/dev/null | sed -n 's/.*SHA256: *//p' | head -1 | tr -d ':' | tr 'A-F' 'a-f')
+          mkdir -p dist
+          for pair in "direct/debug/app-direct-debug.apk:direct-debug" "direct/release/app-direct-release.apk:direct-release" "myket/release/app-myket-release.apk:myket-release"; do
+            apk="app/build/outputs/apk/${pair%%:*}"; kind="${pair##*:}"
             ls -la "$apk"
             "$BT/apksigner" verify --verbose "$apk" | head -5
-            "$BT/aapt" dump badging "$apk" | grep -E "package:|sdkVersion|targetSdkVersion|application-label|native-code|densities" || true
+            CERT=$("$BT/apksigner" verify --print-certs "$apk" | sed -n 's/.*certificate SHA-256 digest: *//p' | head -1)
+            "$BT/aapt" dump badging "$apk" | grep -E "package:|sdkVersion|targetSdkVersion|application-label:|uses-permission" || true
+            if [ "${kind#*-}" = "release" ]; then
+              if [ "$CERT" = "$DEBUG_CERT" ]; then
+                echo "::warning title=Release signing::$kind is signed with the DEBUG key (cert SHA-256 $CERT). Add AMIN_KEYSTORE_BASE64 / AMIN_KEYSTORE_PASSWORD secrets before uploading to Myket."
+              else
+                echo "::notice title=Release signing::$kind signed with release key, cert SHA-256 $CERT"
+              fi
+            fi
+            if [ "$kind" = "myket-release" ] && "$BT/aapt" dump permissions "$apk" | grep -q REQUEST_INSTALL_PACKAGES; then
+              echo "::error::Myket build must not request REQUEST_INSTALL_PACKAGES"; exit 1
+            fi
+            cp "$apk" "dist/AminRacing3D-${VERSION}-build${CODE}-${kind}.apk"
           done
-          mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk "dist/AminRacing3D-${VERSION}-debug.apk"
-          cp app/build/outputs/apk/release/app-release.apk "dist/AminRacing3D-${VERSION}-release.apk"
-          (cd dist && sha256sum *.apk | tee SHA256SUMS.txt)
-          if [ -n "$RELEASE_TAG" ] && [ "${RELEASE_TAG#amin-racing-v}" != "$VERSION" ]; then
-            echo "::warning::Release tag $RELEASE_TAG does not match versionName $VERSION"
+          TAG_FOR_URLS="${RELEASE_TAG:-amin-racing-v$INTERNAL}"
+          python3 tools/make-update-manifest.py dist "$TAG_FOR_URLS" "$GITHUB_REPOSITORY" "$CODE" "$VERSION" "$MINSDK"
+          (cd dist && sha256sum *.apk update-manifest.json | tee SHA256SUMS.txt)
+          if [ -n "$RELEASE_TAG" ] && [ "${RELEASE_TAG#amin-racing-v}" != "$INTERNAL" ]; then
+            echo "::warning::Release tag $RELEASE_TAG does not match internalVersion $INTERNAL"
           fi
 
       - uses: actions/upload-artifact@v4
@@ -130,10 +152,10 @@ jobs:
         run: |
           have=$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets -q '[.assets[].name] | join(" ")')
           echo "Existing assets: $have"
-          if [ "${{ github.event_name }}" = "release" ] && echo "$have" | grep -q "release.apk" && echo "$have" | grep -q "debug.apk"; then
-            echo "Release already has both APKs (attached before publishing) - keeping them."
+          if [ "${{ github.event_name }}" = "release" ] && echo "$have" | grep -q "release.apk" && echo "$have" | grep -q "debug.apk" && echo "$have" | grep -q "update-manifest.json"; then
+            echo "Release already has its APKs and manifest (attached before publishing) - keeping them."
           else
-            gh release upload "$RELEASE_TAG" dist/*.apk dist/SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --clobber
+            gh release upload "$RELEASE_TAG" dist/*.apk dist/SHA256SUMS.txt dist/update-manifest.json --repo "$GITHUB_REPOSITORY" --clobber
           fi
           gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets -q '.assets[] | "\(.name)  \(.size) bytes"'
 
@@ -156,6 +178,33 @@ jobs:
           sha256sum -c SHA256SUMS.txt
           BT="$ANDROID_HOME/build-tools/35.0.0"
           for apk in *.apk; do "$BT/apksigner" verify "$apk" && echo "$apk: signature OK"; done
+          # the manifest must describe exactly the attached files
+          python3 - <<'PY'
+          import json, hashlib, os
+          m = json.load(open('update-manifest.json'))
+          for k in ('apk', 'debugApk'):
+              a = m[k]; f = a['url'].rsplit('/', 1)[1]
+              assert os.path.getsize(f) == a['size'], (k, 'size')
+              assert hashlib.sha256(open(f, 'rb').read()).hexdigest() == a['sha256'], (k, 'sha256')
+              print(k, 'OK', f)
+          PY
+
+      - name: Publish update manifest (published releases only)
+        if: env.RELEASE_TAG != '' && github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd /tmp/rel
+          CH=amin-racing-update
+          if ! gh release view "$CH" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$CH" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
+              --title "AMIN RACING 3D - update channel" \
+              --notes "Holds update-manifest.json for the in-game updater (not a game release). The game reads https://github.com/$GITHUB_REPOSITORY/releases/download/$CH/update-manifest.json"
+          fi
+          gh release upload "$CH" update-manifest.json --repo "$GITHUB_REPOSITORY" --clobber
+          sleep 5
+          curl -fsSL "https://github.com/$GITHUB_REPOSITORY/releases/download/$CH/update-manifest.json" -o check.json
+          cmp check.json update-manifest.json && echo "::notice::update manifest published for $RELEASE_TAG"
 
   emulator:
     needs: build

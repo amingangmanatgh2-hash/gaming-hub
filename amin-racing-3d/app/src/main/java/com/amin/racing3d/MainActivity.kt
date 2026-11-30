@@ -30,7 +30,6 @@ import com.amin.racing3d.core.Lang
 import com.amin.racing3d.core.Progression
 import com.amin.racing3d.core.SaveManager
 import com.amin.racing3d.core.ScoreEntry
-import com.amin.racing3d.core.UpdateChecker
 import com.amin.racing3d.game.GameData
 import com.amin.racing3d.game.GameListener
 import com.amin.racing3d.game.RaceConfig
@@ -51,6 +50,7 @@ import kotlin.math.min
 import com.amin.racing3d.ui.Screen
 import com.amin.racing3d.ui.SettingsScreen
 import com.amin.racing3d.ui.Ui
+import com.amin.racing3d.ui.UpdateUi
 
 /**
  * Single activity hosting the OpenGL ES 3.0 view, the Canvas HUD and the view-based menus.
@@ -377,7 +377,7 @@ class MainActivity : Activity(), GameHost, GameListener, RendererCallbacks, HudV
         }
         dismissConfirm()
         dismissUpdateDialog()
-        updateDialogShown = true   // automated demo runs: never cover screenshots with the update dialog
+        com.amin.racing3d.core.update.UpdateService.dialogShown = true   // automated demo runs: never cover screenshots with the update dialog
         if (inRace) quitToMenu()
         applySettings()
         when (demo) {
@@ -445,6 +445,7 @@ class MainActivity : Activity(), GameHost, GameListener, RendererCallbacks, HudV
         hideSystemUi()
         handler.removeCallbacks(ticker)
         handler.post(ticker)
+        if (::root.isInitialized) updateUi.onResume()
     }
 
     override fun onPause() {
@@ -489,6 +490,7 @@ class MainActivity : Activity(), GameHost, GameListener, RendererCallbacks, HudV
     override fun onBackPressed() {
         if (confirmView != null) { dismissConfirm(); return }
         if (loadingView != null) return
+        if (updateUi.onBack()) return
         if (inRace && !racePaused) {
             if (world.hudState == World.STATE_COUNTDOWN || world.hudState == World.STATE_RACING) pauseRace()
             return
@@ -1124,43 +1126,17 @@ class MainActivity : Activity(), GameHost, GameListener, RendererCallbacks, HudV
         }
     }
 
-    // ================================================================= update check (GitHub releases)
-    private var updateResult: UpdateChecker.Result? = null
-    /** once per app process (survives recreate() on language change) */
-    private var updateDialogShown: Boolean
-        get() = UpdateChecker.dialogShown
-        set(v) { UpdateChecker.dialogShown = v }
+    // ================================================================= updates (HTTPS manifest, see UpdateUi)
     private var menuReady = false
-    private var updateView: View? = null
-    private var updateChecking = false
-
-    private fun startUpdateCheck(manual: Boolean) {
-        if (!manual && !save.autoUpdateCheck) {
-            setUpdateStatus(getString(R.string.upd_disabled), Ui.DIM)
-            return
-        }
-        if (updateChecking) return
-        updateChecking = true
-        setUpdateStatus(getString(R.string.upd_checking), Ui.DIM)
-        UpdateChecker.check(this) { r ->
-            updateChecking = false
-            updateResult = r
-            when (r.state) {
-                UpdateChecker.OFFLINE -> setUpdateStatus(getString(R.string.upd_offline), Ui.DIM)
-                UpdateChecker.FAILED -> setUpdateStatus(getString(R.string.upd_failed), Ui.YELLOW)
-                UpdateChecker.UP_TO_DATE -> setUpdateStatus(getString(R.string.upd_latest, Lang.digits(r.current)), Ui.GREEN)
-                UpdateChecker.AVAILABLE -> setUpdateStatus(getString(R.string.upd_available, Lang.digits(r.latest ?: "")), Ui.YELLOW)
-            }
-            if (manual) {
-                when (r.state) {
-                    UpdateChecker.AVAILABLE -> showUpdateDialog(r)
-                    UpdateChecker.OFFLINE -> toast(getString(R.string.upd_offline), Ui.YELLOW)
-                    UpdateChecker.FAILED -> toast(getString(R.string.upd_failed), Ui.YELLOW)
-                    else -> toast(getString(R.string.upd_latest, Lang.digits(r.current)), Ui.GREEN)
-                }
-            } else maybeShowUpdateDialog()
-        }
+    private val updateUi: UpdateUi by lazy {
+        UpdateUi(this, root, save,
+            toast = { m, c -> toast(m, c) },
+            canShowDialog = { menuReady && !inRace },
+            setLoadingStatus = { m, c -> setUpdateStatus(m, c) },
+            sfx = { audio.trigger(AudioEngine.SFX_CHECKPOINT) })
     }
+
+    private fun startUpdateCheck(manual: Boolean) = updateUi.startCheck(manual)
 
     private fun setUpdateStatus(msg: String, color: Int) {
         val t = loadingView?.findViewWithTag<TextView>("upd") ?: return
@@ -1169,75 +1145,12 @@ class MainActivity : Activity(), GameHost, GameListener, RendererCallbacks, HudV
     }
 
     override fun checkUpdatesNow() = startUpdateCheck(manual = true)
+    override val installedVersionLabel: String get() = updateUi.installedLabel
+    override fun openStorePage() = updateUi.openStore(false)
 
-    /** After loading, on the menu only (never interrupts a race); once per launch; respects "skip". */
-    private fun maybeShowUpdateDialog() {
-        val r = updateResult ?: return
-        if (r.state != UpdateChecker.AVAILABLE || !menuReady || inRace || updateDialogShown) return
-        if (save.skippedUpdate == r.latest) return
-        handler.postDelayed({ if (!inRace && updateView == null) showUpdateDialog(r) }, 700)
-    }
+    private fun maybeShowUpdateDialog() = updateUi.onMenuReady()
 
-    private fun showUpdateDialog(r: UpdateChecker.Result) {
-        dismissUpdateDialog()
-        updateDialogShown = true
-        val overlay = FrameLayout(this)
-        overlay.setBackgroundColor(0xB0000000.toInt())
-        overlay.isClickable = true
-        overlay.layoutDirection = Lang.layoutDirection
-        val p = Ui.panel(this, true, Ui.withAlpha(Ui.GREEN, 0xAA))
-        p.gravity = Gravity.CENTER_HORIZONTAL
-        p.isClickable = true
-        p.addView(Ui.glowTitle(this, getString(R.string.upd_dialog_title), 22f, Ui.GREEN), LinearLayout.LayoutParams(Ui.WRAP, Ui.WRAP))
-        val vers = Ui.text(this, getString(R.string.upd_versions, Lang.digits(r.current), Lang.digits(r.latest ?: "")), 14f, Ui.TEXT, Ui.bold)
-        vers.gravity = Gravity.CENTER
-        p.addView(vers, LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP).also { it.topMargin = Ui.dp(8f) })
-        val notes = r.notes
-        if (notes != null) {
-            val sv = ScrollView(this)
-            val nt = Ui.text(this, notes, 12f, Ui.DIM)
-            nt.textDirection = View.TEXT_DIRECTION_FIRST_STRONG
-            sv.addView(nt)
-            p.addView(sv, LinearLayout.LayoutParams(Ui.MATCH, Ui.dp(96f)).also { it.topMargin = Ui.dp(8f) })
-        }
-        p.addView(Ui.text(this, getString(R.string.upd_hint), 11f, Ui.DIM), LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP).also { it.topMargin = Ui.dp(8f) })
-        val row = Ui.hbox(this)
-        val lp1 = LinearLayout.LayoutParams(0, Ui.WRAP, 1f).also { it.marginEnd = Ui.dp(6f) }
-        val lp2 = LinearLayout.LayoutParams(0, Ui.WRAP, 1f).also { it.marginStart = Ui.dp(6f) }
-        row.addView(Ui.button(this, getString(R.string.upd_download), Ui.GREEN, true, 16f) {
-            dismissUpdateDialog()
-            openUrl(r.pageUrl ?: UpdateChecker.RELEASES_PAGE)
-        }, lp1)
-        row.addView(Ui.button(this, getString(R.string.upd_later), Ui.CYAN, false, 15f) { dismissUpdateDialog() }, lp2)
-        p.addView(row, LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP).also { it.topMargin = Ui.dp(12f) })
-        val skip = Ui.text(this, getString(R.string.upd_skip), 12f, Ui.DIM, Ui.bold)
-        skip.gravity = Gravity.CENTER
-        skip.setPadding(0, Ui.dp(10f), 0, Ui.dp(2f))
-        skip.setOnClickListener { save.skippedUpdate = r.latest ?: ""; dismissUpdateDialog() }
-        p.addView(skip, LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP))
-        overlay.addView(p, FrameLayout.LayoutParams(minOf(Ui.dp(400f), resources.displayMetrics.widthPixels - Ui.dp(40f)), Ui.WRAP, Gravity.CENTER))
-        overlay.setOnClickListener { dismissUpdateDialog() }
-        root.addView(overlay, FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH))
-        overlay.alpha = 0f
-        overlay.animate().alpha(1f).setDuration(180).start()
-        p.scaleX = 0.88f; p.scaleY = 0.88f
-        p.animate().scaleX(1f).scaleY(1f).setDuration(240).start()
-        updateView = overlay
-        audio.trigger(AudioEngine.SFX_CHECKPOINT)
-    }
-
-    private fun dismissUpdateDialog() {
-        updateView?.let { root.removeView(it) }
-        updateView = null
-    }
-
-    private fun openUrl(url: String) {
-        try {
-            startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        } catch (e: Exception) {
-            toast(getString(R.string.upd_no_browser), Ui.YELLOW)
-        }
-    }
+    private fun dismissUpdateDialog() = updateUi.dismiss()
 
     private fun showMenuAfterLoad() {
         menuReady = true

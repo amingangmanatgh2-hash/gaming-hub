@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- direct (GitHub) build only: in-app updater. The Myket build does not get these. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- lets the system installer ask the player to confirm the downloaded, SHA-256-verified update -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <application>
+        <receiver
+            android:name=".core.update.InstallResultReceiver"
+            android:exported="false" />
+    </application>
+</manifest>

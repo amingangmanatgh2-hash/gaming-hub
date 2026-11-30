@@ -28,6 +28,22 @@ val releaseStoreFile: File? = run {
     }
 }
 val hasReleaseKey = releaseStoreFile != null && signingValue("AMIN_KEYSTORE_PASSWORD", "storePassword") != null
+if (!hasReleaseKey) {
+    logger.warn("AMIN RACING 3D: no release keystore configured - the release APK is signed with the DEBUG key (not for store upload)")
+}
+
+// Internal release number (git tag amin-racing-v<internalVersion>); never shown to players.
+val internalVersion = "2.3.0"
+// HTTPS update manifest (direct build). Overridable with -PupdateManifestUrl=... for testing.
+val updateManifestUrl: String = (findProperty("updateManifestUrl") as String?)
+    ?: "https://github.com/amingangmanatgh2-hash/gaming-hub/releases/download/amin-racing-update/update-manifest.json"
+// Gift-code backend (Cloudflare Worker) base URL: -PgiftApiUrl=..., env AMIN_GIFT_API_URL or the
+// committed file gift-api-url.txt (written after the Worker is deployed). The update manifest can
+// also override it at runtime ("services.giftApi"), so a moved backend needs no new APK.
+val giftApiUrl: String = (findProperty("giftApiUrl") as String?)
+    ?: System.getenv("AMIN_GIFT_API_URL")?.takeIf { it.isNotBlank() }
+    ?: rootProject.file("gift-api-url.txt").takeIf { it.exists() }?.readText()?.trim()?.takeIf { it.startsWith("https://") }
+    ?: ""
 
 android {
     namespace = "com.amin.racing3d"
@@ -37,9 +53,36 @@ android {
         applicationId = "com.amin.racing3d"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "2.1.0"
+        // Public identity: the player always sees "1.0.0". The internal release number only
+        // lives in git tags (amin-racing-v<internalVersion>) and BuildConfig.INTERNAL_VERSION.
+        // versionCode must grow with every release and is what the updater compares.
+        versionCode = 4
+        versionName = "1.0.0"
         resourceConfigurations += listOf("fa", "en")
+        buildConfigField("String", "INTERNAL_VERSION", "\"$internalVersion\"")
+        buildConfigField("String", "UPDATE_MANIFEST_URL", "\"$updateManifestUrl\"")
+        buildConfigField("String", "GIFT_API_URL", "\"$giftApiUrl\"")
+    }
+
+    buildFeatures {
+        buildConfig = true
+    }
+
+    // Two store builds with the same applicationId and signing key:
+    //  - direct: GitHub releases. In-app updater downloads the APK from the HTTPS manifest,
+    //            verifies size + SHA-256 and hands it to the system PackageInstaller.
+    //  - myket:  Myket's rules forbid in-app APK downloads, so this build only redirects the
+    //            player to Myket (myket://check-update). No REQUEST_INSTALL_PACKAGES permission.
+    flavorDimensions += "store"
+    productFlavors {
+        create("direct") {
+            dimension = "store"
+            buildConfigField("String", "UPDATE_CHANNEL", "\"direct\"")
+        }
+        create("myket") {
+            dimension = "store"
+            buildConfigField("String", "UPDATE_CHANNEL", "\"myket\"")
+        }
     }
 
     signingConfigs {

@@ -60,7 +60,7 @@ class MainMenuScreen(host: GameHost) : Screen(host) {
         val title = Ui.glowTitle(ctx, "AMIN RACING", if (portrait) 20f else 24f, Ui.CYAN)
         title.letterSpacing = 0.08f
         logo.addView(title, Ui.lp(Ui.WRAP))
-        val t3 = Ui.glowTitle(ctx, "3D  ·  v2", 12f, Ui.PINK)
+        val t3 = Ui.glowTitle(ctx, "3D", 12f, Ui.PINK)
         t3.letterSpacing = 0.3f
         logo.addView(t3, Ui.lp(Ui.WRAP, topDp = -4f))
         top.addView(logo, LinearLayout.LayoutParams(0, Ui.WRAP, 1f))
