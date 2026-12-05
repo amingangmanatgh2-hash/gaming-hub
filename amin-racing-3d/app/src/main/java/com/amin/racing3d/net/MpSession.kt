@@ -80,6 +80,7 @@ class MpSession private constructor(
     }
     private val peers = ArrayList<Peer>()
     private val kicked = HashSet<Long>()
+    private val kickedAddrs = HashSet<InetAddress>()
     @Volatile private var lobbyDirty = true
     private var lastLobbySent = 0
     private var lastBeacon = 0
@@ -213,7 +214,7 @@ class MpSession private constructor(
     /** host: removes a player; it cannot rejoin this room */
     fun kick(playerId: Int) {
         if (!isHost || playerId == 0) return
-        val p = synchronized(lock) { peers.firstOrNull { it.id == playerId }?.also { peers.remove(it); kicked.add(it.token); lobbyDirty = true } } ?: return
+        val p = synchronized(lock) { peers.firstOrNull { it.id == playerId }?.also { peers.remove(it); kicked.add(it.token); it.addr?.let { a -> kickedAddrs.add(a) }; lobbyDirty = true } } ?: return
         val a = p.addr ?: return
         repeat(3) { send(writer.header(MpProto.T_KICK, roomId), a, p.port) }
         emit(MpEvent.PlayerLeft(p.name))
@@ -258,6 +259,12 @@ class MpSession private constructor(
 
     /** local player left the match screen but stays in the room (host returns everyone to the lobby) */
     fun leave() = close(MpProto.CLOSE_LOCAL)
+
+    /** test hook: the process dies without saying goodbye (no CLOSED / LEAVE packets) */
+    internal fun simulateCrash() {
+        closed = true; running = false
+        try { socket.close() } catch (_: Exception) {}
+    }
 
     fun close(reason: Int = MpProto.CLOSE_LOCAL) {
         if (closed) return
@@ -383,7 +390,7 @@ class MpSession private constructor(
             return
         }
         when {
-            kicked.contains(tok) -> answer(MpProto.J_KICKED, -1)
+            kicked.contains(tok) || kickedAddrs.contains(addr) -> answer(MpProto.J_KICKED, -1)
             vc != versionCode -> answer(MpProto.J_VERSION, -1)
             passHash.isNotEmpty() && !MessageDigest.isEqual(passHash, ph) -> answer(MpProto.J_BAD_PASS, -1)
             match != null -> answer(MpProto.J_STARTED, -1)
