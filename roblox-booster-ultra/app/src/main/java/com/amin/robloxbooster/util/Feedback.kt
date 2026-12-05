@@ -35,7 +35,7 @@ class Feedback(private val context: Context) {
             val tone = when (kind) {
                 Kind.CLICK -> ToneGenerator.TONE_PROP_ACK
                 Kind.SUCCESS -> ToneGenerator.TONE_PROP_NACK
-                Kind.ALERT -> ToneGenerator.TONE_ALERT_ERROR
+                Kind.ALERT -> ToneGenerator.TONE_SUP_ERROR
             }
             val gen = ToneGenerator(AudioManager.STREAM_MUSIC, 70)
             gen.startTone(tone, 70)

@@ -111,37 +111,39 @@ object Monitors {
      * Battery temperature is always available. On top of that, many SoCs expose
      * a CPU/SoC thermal zone under /sys/class/thermal — read it when readable.
      */
-    fun readCpuTemperatureC(): Double? = try {
-        val zones = File("/sys/class/thermal")
-        if (!zones.isDirectory) return null
-        val candidates = zones.listFiles()?.filter {
-            it.isDirectory && it.name.startsWith("thermal_zone")
-        } ?: return null
-        var best: Double? = null
-        for (zone in candidates) {
-            val type = try {
-                File(zone, "type").readText().trim()
-            } catch (_: Exception) {
-                continue
+    fun readCpuTemperatureC(): Double? {
+        return try {
+            val zones = File("/sys/class/thermal")
+            if (!zones.isDirectory) return null
+            val candidates = zones.listFiles()?.filter {
+                it.isDirectory && it.name.startsWith("thermal_zone")
+            } ?: return null
+            var best: Double? = null
+            for (zone in candidates) {
+                val type = try {
+                    File(zone, "type").readText().trim()
+                } catch (_: Exception) {
+                    continue
+                }
+                val isCpu = type.contains("cpu", ignoreCase = true) ||
+                    type.contains("soc", ignoreCase = true) ||
+                    type.contains("tsens_tz_sensor", ignoreCase = true)
+                if (!isCpu) continue
+                val raw = try {
+                    File(zone, "temp").readText().trim().toDoubleOrNull()
+                } catch (_: Exception) {
+                    null
+                } ?: continue
+                // Some kernels report milli-C, some deci-C.
+                val c = if (raw > 500) raw / 1000.0 else raw / 10.0
+                if (c in -30.0..130.0) {
+                    best = if (best == null) c else maxOf(best, c)
+                }
             }
-            val isCpu = type.contains("cpu", ignoreCase = true) ||
-                type.contains("soc", ignoreCase = true) ||
-                type.contains("tsens_tz_sensor", ignoreCase = true)
-            if (!isCpu) continue
-            val raw = try {
-                File(zone, "temp").readText().trim().toDoubleOrNull()
-            } catch (_: Exception) {
-                null
-            } ?: continue
-            // Some kernels report milli-C, some deci-C.
-            val c = if (raw > 500) raw / 1000.0 else raw / 10.0
-            if (c in -30.0..130.0) {
-                best = if (best == null) c else maxOf(best, c)
-            }
+            best
+        } catch (_: Exception) {
+            null
         }
-        best
-    } catch (_: Exception) {
-        null
     }
 
     fun readDevice(context: Context): DeviceInfo = DeviceInfo(
@@ -169,30 +171,34 @@ object Monitors {
         usage.roundToInt().coerceIn(0, 100)
     }
 
-    private fun readProcStat(): Pair<Long, Long>? = try {
-        val line = File("/proc/stat").useLines { seq ->
-            seq.firstOrNull { it.startsWith("cpu ") }
-        } ?: return null
-        val parts = line.trim().split(Regex("\\s+"))
-        if (parts.size < 5) return null
-        val nums = parts.drop(1).map { it.toLongOrNull() ?: 0L }
-        val idle = (nums.getOrNull(3) ?: 0L) + (nums.getOrNull(4) ?: 0L)
-        val total = nums.sum()
-        total to idle
-    } catch (_: Exception) {
-        null
+    private fun readProcStat(): Pair<Long, Long>? {
+        return try {
+            val line = File("/proc/stat").useLines { seq ->
+                seq.firstOrNull { it.startsWith("cpu ") }
+            } ?: return null
+            val parts = line.trim().split(Regex("\\s+"))
+            if (parts.size < 5) return null
+            val nums = parts.drop(1).map { it.toLongOrNull() ?: 0L }
+            val idle = (nums.getOrNull(3) ?: 0L) + (nums.getOrNull(4) ?: 0L)
+            val total = nums.sum()
+            total to idle
+        } catch (_: Exception) {
+            null
+        }
     }
 
-    fun usageAccessGranted(context: Context): Boolean = try {
-        val appOps = context.getSystemService(AppOpsManager::class.java) ?: return false
-        val mode = appOps.checkOpNoThrow(
-            AppOpsManager.OPSTR_GET_USAGE_STATS,
-            Process.myUid(),
-            context.packageName
-        )
-        mode == AppOpsManager.MODE_ALLOWED
-    } catch (_: Exception) {
-        false
+    fun usageAccessGranted(context: Context): Boolean {
+        return try {
+            val appOps = context.getSystemService(AppOpsManager::class.java) ?: return false
+            val mode = appOps.checkOpNoThrow(
+                AppOpsManager.OPSTR_GET_USAGE_STATS,
+                Process.myUid(),
+                context.packageName
+            )
+            mode == AppOpsManager.MODE_ALLOWED
+        } catch (_: Exception) {
+            false
+        }
     }
 
     /**

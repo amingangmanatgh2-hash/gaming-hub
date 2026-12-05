@@ -15,6 +15,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -213,8 +216,7 @@ fun GlowButton(
         color = if (primary) MaterialTheme.colorScheme.primary
         else MaterialTheme.colorScheme.surfaceVariant,
         contentColor = if (primary) Color.White
-        else MaterialTheme.colorScheme.onSurfaceVariant,
-        enabled = enabled
+        else MaterialTheme.colorScheme.onSurfaceVariant
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -245,11 +247,7 @@ fun InfoBanner(
     ) {
         Row(Modifier.padding(12.dp)) {
             Icon(
-                imageVector = if (tone == 1) {
-                    androidx.compose.material.icons.Icons.Filled.Warning
-                } else {
-                    androidx.compose.material.icons.Icons.Filled.Info
-                },
+                imageVector = if (tone == 1) Icons.Filled.Warning else Icons.Filled.Info,
                 contentDescription = null,
                 tint = color,
                 modifier = Modifier.size(18.dp)
