@@ -147,6 +147,12 @@ class CitySim {
         odometer += sqrt((x - ox) * (x - ox) + (z - oz) * (z - oz))
     }
 
+    // ---- local multiplayer: the other players' cars (written by World before update())
+    val remoteX = FloatArray(4); val remoteZ = FloatArray(4); val remoteYaw = FloatArray(4); val remoteLen = FloatArray(4)
+    var remoteCount = 0
+    /** players bump into each other (off in time trial / when the host disables it) */
+    var remoteSolid = false
+
     private fun collideCar(dt: Float) {
         contact = max(0f, contact - dt * 4f)
         val fx = -sin(yaw); val fz = -cos(yaw)
@@ -155,6 +161,23 @@ class CitySim {
             val off = (if (k == 0) 1f else -1f) * carLen * 0.27f
             City.collide(x + fx * off, z + fz * off, r, tmp)
             if (tmp[2] > 0f) resolve(tmp[0], tmp[1])
+        }
+        // other players: circle against circle, each side resolves half (both phones do the same)
+        if (remoteSolid) for (q in 0 until remoteCount) {
+            val dx0 = x - remoteX[q]; val dz0 = z - remoteZ[q]
+            if (dx0 * dx0 + dz0 * dz0 > 49f) continue
+            val rfx = -sin(remoteYaw[q]); val rfz = -cos(remoteYaw[q])
+            for (k in 0..1) for (m in 0..1) {
+                val o1 = (if (k == 0) 1f else -1f) * carLen * 0.27f
+                val o2 = (if (m == 0) 1f else -1f) * remoteLen[q] * 0.27f
+                val ex = x + fx * o1 - (remoteX[q] + rfx * o2); val ez = z + fz * o1 - (remoteZ[q] + rfz * o2)
+                val dd = ex * ex + ez * ez
+                val rr = r * 2f
+                if (dd < rr * rr && dd > 1e-5f) {
+                    val d = sqrt(dd); val push = (rr - d)
+                    resolve(ex / d * push * 0.5f, ez / d * push * 0.5f)
+                }
+            }
         }
         // traffic cars: circle against circle
         for (c in cars) {
@@ -451,21 +474,34 @@ class CitySim {
     }
 
     private fun playerAhead(c: Car): Float {
+        val rg = remoteAhead(c)
         val px = if (onFoot) footX else x; val pz = if (onFoot) footZ else z
         val dx = px - c.x; val dz = pz - c.z
         val along = dx * c.fx + dz * c.fz
         if (along <= 0f || along > 30f) {
             // also the parked car when walking
-            return 99f
+            return rg
         }
         val lat = abs(-dx * c.fz + dz * c.fx)
-        val gap = if (lat < 2.2f) along else 99f
+        val gap = min(rg, if (lat < 2.2f) along else 99f)
         if (onFoot) {
             val ex = x - c.x; val ez = z - c.z
             val a2 = ex * c.fx + ez * c.fz
             if (a2 > 0f && a2 < 30f && abs(-ex * c.fz + ez * c.fx) < 2.2f) return min(gap, a2)
         }
         return gap
+    }
+
+    /** traffic also brakes for the other players' cars (local multiplayer) */
+    private fun remoteAhead(c: Car): Float {
+        var best = 99f
+        for (q in 0 until remoteCount) {
+            val dx = remoteX[q] - c.x; val dz = remoteZ[q] - c.z
+            val along = dx * c.fx + dz * c.fz
+            if (along <= 0f || along > 30f) continue
+            if (abs(-dx * c.fz + dz * c.fx) < 2.2f) best = min(best, along)
+        }
+        return best
     }
 
     // ------------------------------------------------------------------ pedestrians

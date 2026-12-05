@@ -581,6 +581,7 @@ class HudView(context: Context, private val world: World, private val input: Inp
         drawModePanel(canvas, w, now)
         if (world.driftEnabled && !world.onFoot) drawDriftPanel(canvas, w, h, now)
         if (world.isCity) drawCity(canvas, w, h, now) else drawTaxi(canvas, w, now)
+        world.mp?.let { drawMp(canvas, it, w, h, now) }
         if (!world.onFoot) drawGauge(canvas)
         drawCombo(canvas, w, h, now)
         drawPopups(canvas, w, h, now, state)
@@ -624,7 +625,8 @@ class HudView(context: Context, private val world: World, private val input: Inp
 
     private fun scoreHidden(): Boolean {
         val m = world.mode
-        return m == GameData.MODE_STREET || m == GameData.MODE_TIME_TRIAL || m == GameData.MODE_POLICE || m == GameData.MODE_FREE
+        return m == GameData.MODE_STREET || m == GameData.MODE_TIME_TRIAL || m == GameData.MODE_POLICE || m == GameData.MODE_FREE ||
+            m == GameData.MODE_TAXI || world.mp != null
     }
 
     /** writes m:ss.t into [chars] at [start]; returns the new length */
@@ -1418,6 +1420,168 @@ class HudView(context: Context, private val world: World, private val input: Inp
         }
     }
 
+    // ================================================================= v2.3 local multiplayer HUD
+    private var mpStandAt = 0L
+    private var mpStand: List<com.amin.racing3d.net.MpMatch.Standing> = emptyList()
+    private val mpArrow = Path()
+
+    private fun mpClock(ms: Long): String {
+        val t = (ms / 1000).coerceAtLeast(0)
+        return Lang.digits("" + (t / 60) + ":" + (if (t % 60 < 10) "0" else "") + (t % 60))
+    }
+
+    private fun mpValue(m: com.amin.racing3d.net.MpMatch, s: com.amin.racing3d.net.MpMatch.Standing): String = when {
+        m.course.count > 0 -> if (s.finishMs > 0) "🏁 " + mpClock(s.finishMs.toLong()) + Lang.digits("." + (s.finishMs % 1000) / 100)
+            else Lang.digits("" + s.progress + "/" + m.course.count)
+        m.mode == com.amin.racing3d.net.MpProto.M_TAXI -> Lang.num(s.score.toInt()) + " 🪙"
+        m.mode == com.amin.racing3d.net.MpProto.M_DRIFT -> Lang.num(s.score.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+        else -> cityDist(s.score.toFloat())
+    }
+
+    /** countdown, timer, standings with ping, checkpoint guidance, name tags and connection warnings */
+    private fun drawMp(canvas: Canvas, m: com.amin.racing3d.net.MpMatch, w: Float, h: Float, now: Long) {
+        val fa = Lang.isFa
+        val top = paddingTop + margin
+        val el = m.elapsedMs()
+        // ---- name tags above the other cars
+        pSmall.textAlign = Paint.Align.CENTER
+        for (r in m.remotes) {
+            if (!r.present || !r.tagOn) continue
+            val x = r.tagX * w; val y = r.tagY * h
+            if (x < -40f || x > w + 40f || y < 0f || y > h) continue
+            val far = r.tagDist > 60f
+            pSmall.textSize = (if (far) 10.5f else 12f) * d
+            val label = r.name + (if (!r.connected) t2("  (قطع)", "  (lost)") else if (far) "  " + cityDist(r.tagDist) else "")
+            val tw = pSmall.measureText(label)
+            rect.set(x - tw / 2 - 7f * d, y - 15f * d, x + tw / 2 + 7f * d, y + 4f * d)
+            pFill.color = 0xB0070A14.toInt(); canvas.drawRoundRect(rect, 8f * d, 8f * d, pFill)
+            val col = if (r.connected) CityMapPainter.MP_COLORS[r.id % 4] else 0xFF888888.toInt()
+            pFill.color = col; canvas.drawRect(rect.left + 6f * d, rect.bottom - 2.5f * d, rect.right - 6f * d, rect.bottom - 1f * d, pFill)
+            pSmall.color = Ui.TEXT
+            canvas.drawText(label, x, y - 1.5f * d, pSmall)
+        }
+
+        // ---- countdown / GO
+        if (el < 0) {
+            val sec = ((-el + 999) / 1000).toInt()
+            pBig.textAlign = Paint.Align.CENTER
+            pBig.textSize = 84f * d
+            pBig.color = if (sec <= 1) Ui.YELLOW else Ui.TEXT
+            pBig.setShadowLayer(18f * d, 0f, 0f, Ui.CYAN)
+            canvas.drawText(Lang.digits(if (sec > 3) "…" else sec.toString()), w / 2, h * 0.42f, pBig)
+            pBig.clearShadowLayer()
+            pText.textAlign = Paint.Align.CENTER; pText.textSize = 14f * d; pText.color = Ui.DIM
+            canvas.drawText(t2("همه آماده‌اند — منتظر شروع…", "Everyone is on the grid…"), w / 2, h * 0.42f + 30f * d, pText)
+        } else if (el < 900) {
+            val a = (1f - el / 900f).coerceIn(0f, 1f)
+            pBig.textAlign = Paint.Align.CENTER; pBig.textSize = (70f + 30f * (1f - a)) * d
+            pBig.color = Ui.withAlpha(Ui.GREEN, (255 * a).toInt())
+            canvas.drawText(t2("حرکت!", "GO!"), w / 2, h * 0.42f, pBig)
+        }
+
+        // ---- timer + mode (top centre)
+        val modeName = when (m.mode) {
+            com.amin.racing3d.net.MpProto.M_RACE -> t2("مسابقه خیابانی", "Street race")
+            com.amin.racing3d.net.MpProto.M_TRIAL -> t2("تایم تریل", "Time trial")
+            com.amin.racing3d.net.MpProto.M_DRIFT -> t2("دریفت", "Drift")
+            com.amin.racing3d.net.MpProto.M_TAXI -> t2("تاکسی", "Taxi")
+            com.amin.racing3d.net.MpProto.M_CRUISE -> t2("کروز (کاروان)", "Cruise (convoy)")
+            else -> t2("گشت آزاد", "Free roam")
+        }
+        val left = m.timeLeftMs()
+        val clock = if (left >= 0) mpClock(left) else mpClock(el.coerceAtLeast(0))
+        pSmall.textAlign = Paint.Align.CENTER; pSmall.textSize = 11f * d; pSmall.color = Ui.CYAN
+        canvas.drawText("📶 " + modeName, w / 2, top + 12f * d, pSmall)
+        pBig.textAlign = Paint.Align.CENTER; pBig.textSize = 24f * d
+        pBig.color = if (left in 0..9999) Ui.withAlpha(Ui.RED, (180 + 75 * sin(now / 90.0)).toInt().coerceIn(0, 255)) else Ui.TEXT
+        canvas.drawText(clock, w / 2, top + 38f * d, pBig)
+
+        // ---- checkpoint guidance (race / time trial)
+        val cpD = m.nextCpDist()
+        if (cpD >= 0f && el >= 0) {
+            val k = m.lprogress
+            val tx = m.course.x[k]; val tz = m.course.z[k]
+            val dx = tx - m.lx; val dz = tz - m.lz
+            val want = kotlin.math.atan2(-dx.toDouble(), -dz.toDouble()).toFloat()
+            var turn = m.lyaw - want
+            while (turn > Math.PI) turn -= (2 * Math.PI).toFloat()
+            while (turn < -Math.PI) turn += (2 * Math.PI).toFloat()
+            val acx = w / 2; val acy = top + 64f * d
+            canvas.save(); canvas.translate(acx, acy); canvas.rotate(Math.toDegrees(-turn.toDouble()).toFloat())
+            val s = 15f * d
+            mpArrow.rewind(); mpArrow.moveTo(0f, -s); mpArrow.lineTo(s * 0.75f, s * 0.7f); mpArrow.lineTo(0f, s * 0.3f); mpArrow.lineTo(-s * 0.75f, s * 0.7f); mpArrow.close()
+            pFill.color = 0xCC000000.toInt(); canvas.drawCircle(0f, 0f, s * 1.35f, pFill)
+            pFill.color = if (k == m.course.count - 1) Ui.YELLOW else Ui.CYAN; canvas.drawPath(mpArrow, pFill)
+            canvas.restore()
+            pSmall.textAlign = Paint.Align.CENTER; pSmall.textSize = 11.5f * d; pSmall.color = Ui.TEXT
+            val lbl = (if (k == m.course.count - 1) t2("خط پایان ", "Finish ") else t2("ایست ", "Checkpoint ") + Lang.digits("" + (k + 1) + "/" + m.course.count) + "  ") + cityDist(cpD)
+            canvas.drawText(lbl, acx, acy + 30f * d, pSmall)
+        }
+
+        // ---- standings (left column under the pause button)
+        if (now - mpStandAt > 200) { mpStandAt = now; mpStand = m.standings() }
+        val pr = buttons[B_PAUSE].r
+        val pw = 196f * d
+        val x0 = paddingLeft + margin
+        var y = pr.bottom + (if (showFps) 34f else 10f) * d
+        val rowH = 19f * d
+        rect.set(x0, y, x0 + pw, y + 8f * d + rowH * mpStand.size)
+        pFill.color = 0x99070A14.toInt(); canvas.drawRoundRect(rect, 12f * d, 12f * d, pFill)
+        y += 4f * d
+        for ((i, st) in mpStand.withIndex()) {
+            val cy = y + rowH * i + rowH * 0.68f
+            if (st.local) { rect.set(x0 + 3f * d, y + rowH * i, x0 + pw - 3f * d, y + rowH * (i + 1)); pFill.color = Ui.withAlpha(Ui.CYAN, 0x30); canvas.drawRoundRect(rect, 7f * d, 7f * d, pFill) }
+            val col = if (st.connected) CityMapPainter.MP_COLORS[st.id % 4] else 0xFF777777.toInt()
+            val rankX = if (fa) x0 + pw - 12f * d else x0 + 12f * d
+            pSmall.textAlign = Paint.Align.CENTER; pSmall.textSize = 11.5f * d; pSmall.color = Ui.YELLOW
+            canvas.drawText(Lang.digits((i + 1).toString()), rankX, cy, pSmall)
+            pFill.color = col; canvas.drawCircle(if (fa) rankX - 13f * d else rankX + 13f * d, cy - 4f * d, 4f * d, pFill)
+            pSmall.textAlign = if (fa) Paint.Align.RIGHT else Paint.Align.LEFT
+            pSmall.color = if (st.connected) Ui.TEXT else Ui.DIM
+            val nameX = if (fa) rankX - 22f * d else rankX + 22f * d
+            val nm = if (st.name.length > 11) st.name.take(10) + "…" else st.name
+            canvas.drawText(nm, nameX, cy, pSmall)
+            // value + ping on the opposite side
+            pSmall.textAlign = if (fa) Paint.Align.LEFT else Paint.Align.RIGHT
+            val valX = if (fa) x0 + 26f * d else x0 + pw - 26f * d
+            pSmall.color = Ui.TEXT
+            canvas.drawText(if (st.connected) mpValue(m, st) else t2("قطع", "lost"), valX, cy, pSmall)
+            val pingCol = when { !st.connected -> 0xFF777777.toInt(); st.local && m.session.isHost -> Ui.GREEN; st.ping < 60 -> Ui.GREEN; st.ping < 150 -> Ui.YELLOW; else -> Ui.RED }
+            pFill.color = pingCol
+            val bxp = if (fa) x0 + 12f * d else x0 + pw - 12f * d
+            for (b in 0 until 3) {
+                val bh = (3f + b * 2.5f) * d
+                val bl = bxp - 5f * d + b * 3.5f * d
+                val on = when { !st.connected -> false; st.local && m.session.isHost -> true; st.ping < 60 -> true; st.ping < 150 -> b < 2; else -> b < 1 }
+                pFill.color = if (on) pingCol else 0x55FFFFFF
+                canvas.drawRect(bl, cy - bh, bl + 2.4f * d, cy, pFill)
+            }
+        }
+
+        // ---- finished / connection banners
+        if (m.lfinishMs > 0) {
+            val rank = mpStand.indexOfFirst { it.local } + 1
+            val msg = t2("🏁 رسیدی! رتبه ", "🏁 Finished! Place ") + Lang.digits(rank.toString()) + t2(" — منتظر بقیه…", " — waiting for the others…")
+            pText.textAlign = Paint.Align.CENTER; pText.textSize = 14f * d
+            val tw = pText.measureText(msg)
+            rect.set(w / 2 - tw / 2 - 14f * d, h * 0.2f - 18f * d, w / 2 + tw / 2 + 14f * d, h * 0.2f + 10f * d)
+            pFill.color = 0xCC0B0F1C.toInt(); canvas.drawRoundRect(rect, 12f * d, 12f * d, pFill)
+            pText.color = Ui.YELLOW; canvas.drawText(msg, w / 2, h * 0.2f + 1f * d, pText)
+        } else if (left == 0L) {
+            pText.textAlign = Paint.Align.CENTER; pText.textSize = 15f * d; pText.color = Ui.YELLOW
+            canvas.drawText(t2("⏱ وقت تمام شد — نتایج…", "⏱ Time's up — results…"), w / 2, h * 0.2f, pText)
+        }
+        val silence = m.session.hostSilenceMs
+        if (!m.session.isHost && silence > 2500) {
+            val msg = t2("⚠ اتصال به میزبان قطع شده… تلاش دوباره (", "⚠ Lost the host… retrying (") + Lang.digits(((12000 - silence).coerceAtLeast(0) / 1000).toString()) + ")"
+            pText.textAlign = Paint.Align.CENTER; pText.textSize = 14f * d
+            val tw = pText.measureText(msg)
+            rect.set(w / 2 - tw / 2 - 14f * d, h * 0.3f - 18f * d, w / 2 + tw / 2 + 14f * d, h * 0.3f + 10f * d)
+            pFill.color = 0xE0400A12.toInt(); canvas.drawRoundRect(rect, 12f * d, 12f * d, pFill)
+            pText.color = Ui.TEXT; canvas.drawText(msg, w / 2, h * 0.3f + 1f * d, pText)
+        }
+    }
+
     // ================================================================= v2.1 open city HUD
     private fun t2(fa: String, en: String) = if (Lang.isFa) fa else en
 
@@ -1595,7 +1759,7 @@ class HudView(context: Context, private val world: World, private val input: Inp
                 // route arrow (top centre)
                 val turn = mapPainter.routeTurn(sim)
                 if (turn != null && !sim.onFoot) {
-                    val acx = w / 2; val acy = top + (if (scoreHidden()) 34f else 92f) * d
+                    val acx = w / 2; val acy = top + (if (scoreHidden() && world.mp == null) 34f else 92f) * d
                     canvas.save(); canvas.translate(acx, acy); canvas.rotate(Math.toDegrees(-turn.toDouble()).toFloat())
                     val s = 16f * d
                     path.rewind()

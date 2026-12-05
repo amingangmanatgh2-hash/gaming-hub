@@ -519,4 +519,6 @@
     <string name="car_mythic_13">تیر</string>
     <string name="car_mythic_14">آرش</string>
     <string name="car_mythic_15">جمشید</string>
+    <string name="menu_multiplayer">چندنفره</string>
+    <string name="mp_no_phone">گوشی در بازی چندنفره در دسترس نیست</string>
 </resources>

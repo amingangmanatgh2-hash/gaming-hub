@@ -107,6 +107,17 @@ interface GameHost {
     // ---- v2.1
     /** applies the saved steering mode / button size, opacity, side and positions to a HUD */
     fun applyHudLayout(h: HudView)
+
+    // ---- v2.3 local multiplayer
+    val inMultiplayerMatch: Boolean
+    /** loads the city and drives the match (host and clients) */
+    fun startMultiplayerMatch(m: com.amin.racing3d.net.MpMatch)
+    /** host sent the final ranking: back to the lobby with the results */
+    fun finishMultiplayerMatch(r: com.amin.racing3d.net.MpResults)
+    /** session ended (host left, connection lost, kicked): message + back to the multiplayer menu */
+    fun multiplayerClosed(reason: Int)
+    /** this player leaves the room (host: closes it for everyone) */
+    fun leaveMultiplayer()
 }
 
 /** A full-screen UI page built from views. */

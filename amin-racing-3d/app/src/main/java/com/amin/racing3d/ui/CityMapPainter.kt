@@ -105,6 +105,22 @@ class CityMapPainter(private val density: Float) {
             pin(cv, sx(tx), sy(tz), col, headingUp, heading)
             if (ts == CitySim.TAXI_OFFER || ts == CitySim.TAXI_PICKUP) pin(cv, sx(sim.drop[3]), sy(sim.drop[4]), Ui.withAlpha(Ui.GREEN, 0x88), headingUp, heading)
         }
+        // local multiplayer: next checkpoints and the other players
+        val mpm = w.mp
+        if (mpm != null) {
+            val c = mpm.course
+            for (k in mpm.lprogress until minOf(c.count, mpm.lprogress + 2)) {
+                val col = if (k == c.count - 1) Ui.YELLOW else if (k == mpm.lprogress) Ui.CYAN else Ui.withAlpha(Ui.CYAN, 0x77)
+                pin(cv, sx(c.x[k]), sy(c.z[k]), col, headingUp, heading)
+            }
+            for (r in mpm.remotes) {
+                if (!r.present || !r.visible) continue
+                val qx = sx(r.x); val qz = sy(r.z)
+                p.color = 0xFF000000.toInt(); cv.drawCircle(qx, qz, 6f * density, p)
+                p.color = if (r.connected) MP_COLORS[r.id % MP_COLORS.size] else 0xFF777777.toInt()
+                cv.drawCircle(qx, qz, 4.6f * density, p)
+            }
+        }
         // points of interest
         if (labels) {
             for (poi in City.pois) {
@@ -187,6 +203,8 @@ class CityMapPainter(private val density: Float) {
     }
 
     companion object {
+        /** player colours (id 0..3) shared by the minimap, name tags and the lobby */
+        val MP_COLORS = intArrayOf(0xFFFF4FA3.toInt(), 0xFF3DDC84.toInt(), 0xFFFFB020.toInt(), 0xFF9B7BFF.toInt())
         val DISTRICT_COLORS = intArrayOf(
             0xFF5E6C86.toInt(),   // downtown
             0xFF7A6A86.toInt(),   // commercial

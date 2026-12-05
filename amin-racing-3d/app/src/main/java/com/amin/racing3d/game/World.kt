@@ -358,6 +358,7 @@ class World(private val input: InputState) {
         env = GameData.ENV_CITY
         todSetting = GameData.TOD_SUNSET
         taxiOn = false
+        mp = null
         resetRun()
         state = STATE_ATTRACT
         speed = 34f
@@ -1747,6 +1748,12 @@ class World(private val input: InputState) {
     @Volatile var hudCityDistrict = 0
     @Volatile var hudCityDistrictSeq = 0
 
+    /** local multiplayer match (set by the activity before startRace, null for single player) */
+    @Volatile var mp: com.amin.racing3d.net.MpMatch? = null
+    private var mpCountSec = 99
+    private var mpCpSeen = 0
+    private var mpLastOdo = 0f
+
     private fun citySetup() {
         val spec = carSpec
         city.maxV = effTopKmh / 3.6f
@@ -1760,7 +1767,16 @@ class World(private val input: InputState) {
         city.taxiEnabled = mode == GameData.MODE_TAXI
         city.careerRides = taxiCareerRides
         // start on Central Boulevard heading north into downtown
-        city.reset(City.lineCoord(City.AVENUE) + City.laneOffset(City.AVENUE, 0), City.lineCoord(7) - 24f, 0f)
+        val m = mp
+        if (m != null) {
+            // multiplayer: own grid slot, taxi only in the taxi mode, no phone taxi shift
+            city.reset(m.course.startX[m.slot], m.course.startZ[m.slot], m.course.startYaw)
+            city.remoteCount = 0
+            mpCountSec = 99; mpCpSeen = m.cpSeq; mpLastOdo = 0f
+        } else {
+            city.reset(City.lineCoord(City.AVENUE) + City.laneOffset(City.AVENUE, 0), City.lineCoord(7) - 24f, 0f)
+            city.remoteCount = 0
+        }
         taxiAnswer = 0; taxiToggle = 0
         cityHitSeen = 0; cityLineSeen = city.lineSeq; cityPaySeen = city.payoutSeq; cityDistrict = -1
         hudSubtitle = ""
@@ -1788,8 +1804,20 @@ class World(private val input: InputState) {
                 else if (city.canExit()) { city.exitCar(); audio?.trigger(AudioEngine.SFX_DOOR) }
             }
         }
-        if (!racing) { steerIn = 0f; gas = false; brake = true; hand = false }
-        if (racing) raceTime += dt
+        val m = mp
+        // multiplayer countdown: everyone waits on the grid until GO (host clock)
+        val mpWait = m != null && m.waiting()
+        if (m != null) {
+            val left = -m.elapsedMs()
+            val sec = if (left > 0) ((left + 999) / 1000).toInt() else 0
+            if (sec != mpCountSec) {
+                if (sec in 1..3) audio?.trigger(AudioEngine.SFX_COUNT) else if (sec == 0 && mpCountSec in 1..5) audio?.trigger(AudioEngine.SFX_GO)
+                mpCountSec = sec
+            }
+            if (mpWait && city.onFoot) city.enterCar()
+        }
+        if (!racing || mpWait) { steerIn = 0f; gas = false; brake = true; hand = false }
+        if (racing && !mpWait) raceTime += dt
         val ans = taxiAnswer
         if (ans != 0) { taxiAnswer = 0; if (racing) { if (ans > 0) city.acceptOffer() else city.declineOffer() } }
         val tog = taxiToggle
@@ -1801,8 +1829,21 @@ class World(private val input: InputState) {
         if (nitroActive) nitro = max(0f, nitro - GameData.nitroDrain(lvlNitro) * dt) else nitro = min(1f, nitro + 0.02f * dt)
         val boost = if (nitroActive) GameData.nitroPower(spec, lvlNitro) else 1f
         val wetGrip = 1f - wet * 0.22f
+        if (m != null) {
+            m.updateRemotes(dt)
+            var n = 0
+            for (r in m.remotes) {
+                if (!r.present || !r.visible || n >= city.remoteX.size) continue
+                city.remoteX[n] = r.x; city.remoteZ[n] = r.z; city.remoteYaw[n] = r.yaw
+                city.remoteLen[n] = GameData.cars[r.car.coerceIn(0, GameData.cars.size - 1)].length
+                n++
+            }
+            city.remoteCount = n
+            city.remoteSolid = m.collisions && !mpWait
+        }
+        val tScale = if (m != null) trafficScale * m.trafficMul else trafficScale
         city.update(dt, steerIn, if (city.onFoot) (if (gas) 1f else 0f) else throttle, if (city.onFoot) (if (brake) 1f else 0f) else brakePedal,
-            hand, boost, trafficScale, pedScale, wetGrip)
+            hand, boost, tScale, pedScale, wetGrip)
 
         // mirror into the fields the renderer, audio, HUD and drift scoring use (renderer: z = -s)
         px = city.x; ps = -city.z; yaw = city.yaw; vx = 0f
@@ -1833,8 +1874,24 @@ class World(private val input: InputState) {
             for (q in 0 until 10) particles.spawn(city.x + rand(-1f, 1f), rand(0.3f, 1f), city.z + rand(-1f, 1f), rand(-4f, 4f), rand(1f, 4f), rand(-4f, 4f),
                 rand(0.25f, 0.5f), 0.09f, 0.02f, 1f, 0.8f, 0.3f, 1f, true, -9f, 0.5f, 1f, 0.4f, 0.05f)
         }
-        if (racing) driftScoring(dt)
+        if (racing && !mpWait) driftScoring(dt)
         taxiCoins = city.earned
+        if (m != null) {
+            val odoD = (city.odometer - mpLastOdo).coerceIn(0f, 20f)
+            mpLastOdo = city.odometer
+            var fl = 0
+            if (nitroActive) fl = fl or com.amin.racing3d.net.MpProto.F_NITRO
+            if (city.braking) fl = fl or com.amin.racing3d.net.MpProto.F_BRAKE
+            if (city.onFoot) fl = fl or com.amin.racing3d.net.MpProto.F_FOOT
+            if (city.reversing) fl = fl or com.amin.racing3d.net.MpProto.F_REVERSE
+            val ms = when (m.mode) {
+                com.amin.racing3d.net.MpProto.M_DRIFT -> driftPoints
+                com.amin.racing3d.net.MpProto.M_TAXI -> city.earned.toLong()
+                else -> 0L
+            }
+            m.updateLocal(city.x, city.z, city.yaw, city.speed, city.steerVis * 2f, fl, ms, if (mpWait) 0f else odoD, dt)
+            if (m.cpSeq != mpCpSeen) { mpCpSeen = m.cpSeq; audio?.trigger(AudioEngine.SFX_CHECKPOINT) }
+        }
         if (mode == GameData.MODE_TAXI) score = city.earned.toDouble() + driftPoints * 0.0
         if (city.lineSeq != cityLineSeen) { cityLineSeen = city.lineSeq; hudSubtitle = city.line; hudSubtitleSpeaker = city.lineSpeaker; hudSubtitleSeq++ }
         if (city.payoutSeq != cityPaySeen) {

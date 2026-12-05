@@ -459,6 +459,7 @@ class MainActivity : Activity(), GameHost, GameListener, RendererCallbacks, HudV
     }
 
     override fun onDestroy() {
+        if (isFinishing) com.amin.racing3d.ui.MpHub.leave()
         handler.removeCallbacksAndMessages(null)
         world.listener = null
         audio.release()
@@ -630,6 +631,8 @@ class MainActivity : Activity(), GameHost, GameListener, RendererCallbacks, HudV
     // ================================================================= v2.0 phone
     private fun openPhone(app: Int = com.amin.racing3d.ui.PhoneScreen.APP_HOME) {
         if (!inRace || racePaused) return
+        // the phone pauses the simulation – not possible while other players keep driving
+        if (mpMatch != null) { toast(getString(R.string.mp_no_phone), Ui.YELLOW); return }
         if (world.hudState != World.STATE_RACING && world.hudState != World.STATE_CRASHED) return
         racePaused = true
         input.reset()
@@ -746,9 +749,10 @@ class MainActivity : Activity(), GameHost, GameListener, RendererCallbacks, HudV
         launchRace(GameData.defaultConfig(mode, env, save.selectedTod, save.selectedWeather))
     }
 
-    private fun launchRace(cfg: RaceConfig) {
+    private fun launchRace(cfg: RaceConfig, mp: com.amin.racing3d.net.MpMatch? = null, carOverride: Int = -1) {
         val mode = cfg.mode
-        val car = selectedOwnedCar()
+        val car = if (carOverride >= 0 && save.isCarOwned(carOverride)) carOverride else selectedOwnedCar()
+        mpMatch = mp
         val color = save.paintColor(car)
         val lv = save.upgradeLevels(car)
         val cus = save.customs(car)
@@ -768,15 +772,90 @@ class MainActivity : Activity(), GameHost, GameListener, RendererCallbacks, HudV
             world.flameStyle = cus[GameData.CUS_FLAME]
             world.taxiInEndless = save.prefInt("taxi_endless", 1) == 1
             world.taxiCareerRides = save.prefInt("stat_taxi_rides")
+            world.mp = mp
             world.startRace(cfg)
             renderer.resetTiming()
         }
+    }
+
+    // ================================================================= v2.3 local multiplayer
+    /** running multiplayer match (null in single player) */
+    private var mpMatch: com.amin.racing3d.net.MpMatch? = null
+    override val inMultiplayerMatch: Boolean get() = mpMatch != null && inRace
+
+    override fun startMultiplayerMatch(m: com.amin.racing3d.net.MpMatch) {
+        if (!glReady) return
+        currentMission = -1
+        val s = m.cfg.settings
+        val mode = if (s.mode == com.amin.racing3d.net.MpProto.M_TAXI) GameData.MODE_TAXI else GameData.MODE_FREE
+        val tod = when (s.tod) { 1 -> GameData.TOD_SUNSET; 2 -> GameData.TOD_NIGHT; else -> GameData.TOD_DAY }
+        dismissConfirm()
+        launchRace(RaceConfig(mode, GameData.ENV_CITY, tod, GameData.W_CLEAR), m, m.session.localCar)
+    }
+
+    override fun finishMultiplayerMatch(r: com.amin.racing3d.net.MpResults) {
+        val m = mpMatch
+        val played = m != null && m.cfg.matchId == r.matchId
+        val elapsed = m?.elapsedMs() ?: 0L
+        if (played) leaveMpRace()
+        // coins for this player's own save only (nothing is written for the other players)
+        var coins = 0
+        val me = r.entries.firstOrNull { it.id == (com.amin.racing3d.ui.MpHub.session?.localId ?: -1) }
+        if (played && me != null && r.entries.size >= 2 && elapsed >= 45_000) {
+            coins = when (me.rank) { 1 -> 400; 2 -> 250; 3 -> 150; else -> 100 }
+            if (me.rank == 1 && r.entries.size >= 3) coins += 100
+            save.addCoins(coins)
+        }
+        replaceAll(MainMenuScreen(this))
+        val sess = com.amin.racing3d.ui.MpHub.session
+        if (sess != null && !sess.closed) push(com.amin.racing3d.ui.MpLobbyScreen(this))
+        push(com.amin.racing3d.ui.MpResultsScreen(this, r, coins))
+    }
+
+    override fun multiplayerClosed(reason: Int) {
+        if (mpMatch != null && inRace) leaveMpRace()
+        mpMatch = null
+        replaceAll(MainMenuScreen(this))
+        push(com.amin.racing3d.ui.MultiplayerScreen(this))
+        push(com.amin.racing3d.ui.MpMessageScreen(this, reason))
+    }
+
+    /** leaves the 3D match without ending the session (results / host closed / player left) */
+    private fun leaveMpRace() {
+        mpMatch = null
+        inRace = false
+        racePaused = false
+        input.reset()
+        hud.visibility = View.GONE
+        updateTiltListening()
+        val car = selectedOwnedCar()
+        val color = save.paintColor(car)
+        glView.queueEvent {
+            world.mp = null
+            world.paused = false
+            world.configureCar(car, color, 0, 0, 0, 0)
+            world.startAttract()
+        }
+    }
+
+    override fun leaveMultiplayer() {
+        com.amin.racing3d.ui.MpHub.leave()
+        if (mpMatch != null && inRace) leaveMpRace()
+        mpMatch = null
+        replaceAll(MainMenuScreen(this))
+        push(com.amin.racing3d.ui.MultiplayerScreen(this))
     }
 
     private fun pauseRace() {
         if (!inRace || racePaused) return
         racePaused = true
         input.reset()
+        if (mpMatch != null) {
+            // multiplayer: the others keep driving, so the simulation never stops (the car just brakes)
+            updateTiltListening()
+            push(com.amin.racing3d.ui.MpPauseScreen(this))
+            return
+        }
         glView.queueEvent { world.paused = true }
         updateTiltListening()
         push(PauseScreen(this))
@@ -798,6 +877,7 @@ class MainActivity : Activity(), GameHost, GameListener, RendererCallbacks, HudV
     override fun restartRace() = if (currentMission >= 0) startMission(currentMission) else startRace()
 
     override fun quitToMenu() {
+        if (mpMatch != null) { leaveMultiplayer(); return }
         inRace = false
         racePaused = false
         input.reset()
@@ -819,7 +899,7 @@ class MainActivity : Activity(), GameHost, GameListener, RendererCallbacks, HudV
     }
 
     override fun swapCar(car: Int) {
-        if (!inRace || !save.isCarOwned(car)) return
+        if (!inRace || !save.isCarOwned(car) || mpMatch != null) return
         save.selectedCar = car
         val color = save.paintColor(car)
         val lv = save.upgradeLevels(car)

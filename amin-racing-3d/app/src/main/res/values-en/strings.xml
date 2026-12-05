@@ -516,4 +516,6 @@
     <string name="car_mythic_13">Tir</string>
     <string name="car_mythic_14">Arash</string>
     <string name="car_mythic_15">Jamshid</string>
+    <string name="menu_multiplayer">Multiplayer</string>
+    <string name="mp_no_phone">The phone is not available in multiplayer</string>
 </resources>

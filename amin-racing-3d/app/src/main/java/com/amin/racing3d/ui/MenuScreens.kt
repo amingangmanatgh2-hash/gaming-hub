@@ -280,7 +280,8 @@ class MainMenuScreen(host: GameHost) : Screen(host) {
         // v1.0.0 build 4: online gift codes and local (Wi-Fi / hotspot) multiplayer
         val icons2 = Ui.hbox(ctx)
         icons2.addView(iconTile("🎁", str(R.string.menu_gift), Ui.PINK, null) { host.push(GiftCodeScreen(host)) }, LinearLayout.LayoutParams(0, Ui.WRAP, 1f))
-        //MP_TILE
+        icons2.addView(iconTile("📶", str(R.string.menu_multiplayer), Ui.CYAN, null) { host.push(MultiplayerScreen(host)) },
+            LinearLayout.LayoutParams(0, Ui.WRAP, 1f).also { it.marginStart = Ui.dp(8f) })
         rail.addView(icons2, LinearLayout.LayoutParams(w, Ui.WRAP).also { it.topMargin = Ui.dp(8f) })
         return rail
     }

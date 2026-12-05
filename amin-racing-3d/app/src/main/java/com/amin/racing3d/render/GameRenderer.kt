@@ -1278,6 +1278,43 @@ class GameRenderer(
             addPerson(p.x, -p.z, p.yaw, p.phase, walk, 0f, 0f, PED_SHIRTS[p.shirt % PED_SHIRTS.size], PED_PANTS[p.pants % PED_PANTS.size], p.scale)
         }
 
+        // other players (local multiplayer), interpolated by MpMatch; name tags are projected for the HUD
+        val mpm = w.mp
+        if (mpm != null) {
+            for (r in mpm.remotes) {
+                if (!r.present || !r.visible) { r.tagOn = false; continue }
+                val dx = r.x - fx; val dz = r.z - fz
+                val d2 = dx * dx + dz * dz
+                val car = r.car.coerceIn(0, playerModels.size - 1)
+                val m = playerModels[car]
+                if (d2 < near2) {
+                    val rc = r.paint
+                    val rb = if ((r.flags and com.amin.racing3d.net.MpProto.F_BRAKE) != 0) 1f else 0f
+                    val rev = if ((r.flags and com.amin.racing3d.net.MpProto.F_REVERSE) != 0) 1f else 0f
+                    playerBatches[car].add(r.x, 0f, r.z, r.yaw, 0f, 0f, 1f, 1f, 1f,
+                        ((rc shr 16) and 0xFF) / 255f, ((rc shr 8) and 0xFF) / 255f, (rc and 0xFF) / 255f, 1f, rb, lightsOn, rev, rev)
+                    addWheels(m, r.x, r.z, r.yaw, r.steer * 0.5f, r.wheel, 1f)
+                    shadowBatch.add(r.x, 0f, r.z, r.yaw, 0f, 0f, m.width * 1.3f, 1f, m.length * 1.15f, 1f, 1f, 1f, 0.6f, 0f, 0f, 0f, 0f)
+                    addVehicleGlows(m, r.x, r.z, r.yaw, rb, false)
+                    if ((r.flags and com.amin.racing3d.net.MpProto.F_NITRO) != 0) {
+                        val back = m.length * 0.5f
+                        additive.add(r.x + sin(r.yaw) * back, 0.45f, r.z + cos(r.yaw) * back, 1.2f, 0.3f, 0.6f, 1f, 0.7f)
+                    }
+                }
+                // name tag ~1.2 m above the roof (also for far players, so they can be found)
+                if (d2 < 600f * 600f && project(r.x, 2.6f, r.z, projOut)) {
+                    r.tagX = projOut[0]; r.tagY = 1f - projOut[1]; r.tagDist = sqrt(d2); r.tagOn = true
+                } else r.tagOn = false
+            }
+            // next checkpoint gate
+            val cpN = mpm.lprogress
+            if (cpN < mpm.course.count) {
+                val last = cpN == mpm.course.count - 1
+                if (last) addCityMarker(mpm.course.x[cpN], mpm.course.z[cpN], 1f, 0.85f, 0.2f)
+                else addCityMarker(mpm.course.x[cpN], mpm.course.z[cpN], 0.25f, 0.9f, 1f)
+            }
+        }
+
         // player car
         val spec = w.carId
         val pm = playerModels[spec]
