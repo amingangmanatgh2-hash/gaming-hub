@@ -26,7 +26,9 @@ class CarSpec(
     /** how easily the rear steps out (drift angle gain) */
     val drift: Float = 1f,
     /** off-road capable: loses less grip on snow / wet surfaces */
-    val allTerrain: Boolean = false
+    val allTerrain: Boolean = false,
+    /** 1..15 for the mythic cars (gift codes only), 0 for regular cars */
+    val mythicLevel: Int = 0
 )
 
 class TrafficSpec(
@@ -85,6 +87,14 @@ object GameData {
     const val CAR_EV = 11
     const val CAR_TAXI = 12
     const val CAR_DRIFT = 13
+    /** regular (buyable) cars are ids 0 until NUM_REGULAR; mythic level N is car id MYTHIC_BASE + N - 1 */
+    const val NUM_REGULAR = 14
+    const val MYTHIC_BASE = 14
+    const val NUM_MYTHIC = 15
+    fun mythicCarId(level: Int) = MYTHIC_BASE + level.coerceIn(1, NUM_MYTHIC) - 1
+    fun isMythic(car: Int) = car >= MYTHIC_BASE
+    /** mythic levels whose model has a factory wing (keep in sync with render/MythicModels) */
+    private val MYTHIC_WING = booleanArrayOf(true, false, true, false, true, false, true, true, false, true, false, false, true, true, true)
 
     const val TR_SEDAN = 0
     const val TR_TAXI = 1
@@ -137,7 +147,18 @@ object GameData {
     const val UPG_HANDLING = 1
     const val UPG_BRAKES = 2
     const val UPG_NITRO = 3
+    // v1.0.0 build 4: four more categories (new save keys upg_<car>_4..7; old 0..3 are unchanged)
+    const val UPG_ENGINE = 4
+    const val UPG_ACCEL = 5
+    const val UPG_SUSPENSION = 6
+    const val UPG_TIRES = 7
+    const val NUM_UPG = 8
     const val MAX_UPGRADE = 5
+    /** order shown in the upgrade shop */
+    val UPG_ORDER = intArrayOf(UPG_ENGINE, UPG_ACCEL, UPG_SPEED, UPG_HANDLING, UPG_BRAKES, UPG_SUSPENSION, UPG_TIRES, UPG_NITRO)
+    /** gift-code category keys (server) -> upgrade type */
+    val UPG_KEYS = mapOf("engine" to UPG_ENGINE, "acceleration" to UPG_ACCEL, "top_speed" to UPG_SPEED, "handling" to UPG_HANDLING,
+        "braking" to UPG_BRAKES, "suspension" to UPG_SUSPENSION, "tires" to UPG_TIRES, "nitro" to UPG_NITRO)
 
     const val LANE_WIDTH = 3.6f
     const val ROAD_HALF = 7.2f          // four lanes
@@ -184,7 +205,24 @@ object GameData {
             R.string.cat_taxi, 1500, 0.95f, 0.9f),
         // drift coupe: high-revving rotary, light rear, the loosest tail in the garage
         CarSpec(CAR_DRIFT, R.string.car_drift, 24000, 252f, 9.0f, 9.6f, 14f, 1.32f, 4.45f, 1.94f, 0.34f, 1.7f, PAINT_PALETTE,
-            R.string.cat_jdm, 1290, 0.97f, 1.75f)
+            R.string.cat_jdm, 1290, 0.97f, 1.75f),
+        // ---- mythic cars (v1.0.0 build 4): gift codes only, level 1..15, each its own model and tuning
+        //  id   name                          top    acc    hand   brk    nitro  len    wid    wheel  upg    mass  grip   drift  4x4
+        CarSpec(14, R.string.car_mythic_1, 0, 300f, 10.8f, 10.0f, 16.5f, 1.38f, 4.62f, 2.04f, 0.36f, 2.6f, PAINT_PALETTE, R.string.cat_mythic, 1380, 1.10f, 1.00f, false, 1),
+        CarSpec(15, R.string.car_mythic_2, 0, 304f, 10.6f, 9.6f, 16.8f, 1.38f, 4.95f, 2.02f, 0.37f, 2.7f, PAINT_PALETTE, R.string.cat_mythic, 1560, 1.08f, 1.20f, false, 2),
+        CarSpec(16, R.string.car_mythic_3, 0, 312f, 11.2f, 10.2f, 17.0f, 1.39f, 5.05f, 2.08f, 0.37f, 2.8f, PAINT_PALETTE, R.string.cat_mythic, 1400, 1.12f, 0.90f, false, 3),
+        CarSpec(17, R.string.car_mythic_4, 0, 298f, 11.4f, 11.2f, 17.2f, 1.37f, 4.30f, 1.96f, 0.35f, 2.9f, PAINT_PALETTE, R.string.cat_mythic, 1150, 1.14f, 1.30f, false, 4),
+        CarSpec(18, R.string.car_mythic_5, 0, 318f, 11.6f, 10.6f, 17.4f, 1.40f, 4.75f, 2.06f, 0.36f, 3.0f, PAINT_PALETTE, R.string.cat_mythic, 1320, 1.13f, 0.95f, false, 5),
+        CarSpec(19, R.string.car_mythic_6, 0, 290f, 12.0f, 9.4f, 17.0f, 1.39f, 4.70f, 2.12f, 0.46f, 3.1f, PAINT_PALETTE, R.string.cat_mythic, 1900, 1.08f, 0.85f, true, 6),
+        CarSpec(20, R.string.car_mythic_7, 0, 322f, 11.8f, 10.8f, 17.6f, 1.41f, 4.70f, 2.06f, 0.36f, 3.2f, PAINT_PALETTE, R.string.cat_mythic, 1340, 1.15f, 1.15f, false, 7),
+        CarSpec(21, R.string.car_mythic_8, 0, 326f, 12.0f, 11.0f, 18.0f, 1.41f, 4.80f, 2.16f, 0.37f, 3.3f, PAINT_PALETTE, R.string.cat_mythic, 1360, 1.17f, 1.05f, false, 8),
+        CarSpec(22, R.string.car_mythic_9, 0, 330f, 12.2f, 10.6f, 18.0f, 1.42f, 5.20f, 2.06f, 0.37f, 3.4f, PAINT_PALETTE, R.string.cat_mythic, 1420, 1.16f, 1.25f, false, 9),
+        CarSpec(23, R.string.car_mythic_10, 0, 334f, 12.4f, 11.4f, 18.4f, 1.42f, 4.70f, 2.08f, 0.36f, 3.5f, PAINT_PALETTE, R.string.cat_mythic, 1300, 1.18f, 1.00f, false, 10),
+        CarSpec(24, R.string.car_mythic_11, 0, 328f, 13.0f, 10.2f, 18.0f, 1.44f, 5.00f, 2.12f, 0.38f, 3.6f, PAINT_PALETTE, R.string.cat_mythic, 1650, 1.12f, 1.55f, false, 11),
+        CarSpec(25, R.string.car_mythic_12, 0, 338f, 13.6f, 11.4f, 18.8f, 1.40f, 4.90f, 2.08f, 0.37f, 3.7f, PAINT_PALETTE, R.string.cat_mythic, 1900, 1.19f, 0.90f, false, 12),
+        CarSpec(26, R.string.car_mythic_13, 0, 344f, 13.2f, 12.0f, 19.2f, 1.43f, 5.10f, 2.04f, 0.36f, 3.8f, PAINT_PALETTE, R.string.cat_mythic, 1100, 1.22f, 0.95f, false, 13),
+        CarSpec(27, R.string.car_mythic_14, 0, 348f, 13.6f, 12.2f, 19.4f, 1.44f, 4.90f, 2.14f, 0.37f, 3.9f, PAINT_PALETTE, R.string.cat_mythic, 1250, 1.23f, 1.10f, false, 14),
+        CarSpec(28, R.string.car_mythic_15, 0, 352f, 14.0f, 12.6f, 20.0f, 1.45f, 5.00f, 2.12f, 0.37f, 4.0f, PAINT_PALETTE, R.string.cat_mythic, 1280, 1.25f, 1.20f, false, 15)
     )
 
     val traffic = arrayOf(
@@ -261,9 +299,10 @@ object GameData {
     )
 
     /** cars with a factory rear wing: aftermarket spoilers would clash with it */
-    fun hasFactoryWing(car: Int) = car == CAR_SPORTS || car == CAR_SUPER || car == CAR_RACE || car == CAR_HATCH || car == CAR_DRIFT
+    fun hasFactoryWing(car: Int) = car == CAR_SPORTS || car == CAR_SUPER || car == CAR_RACE || car == CAR_HATCH || car == CAR_DRIFT ||
+        (car >= MYTHIC_BASE && MYTHIC_WING.getOrElse(car - MYTHIC_BASE) { false })
     /** electric drivetrain: motor whine instead of combustion, no backfire */
-    fun isElectric(car: Int) = car == CAR_EV
+    fun isElectric(car: Int) = car == CAR_EV || car == mythicCarId(12)
 
     /** window tint level packed into the instance alpha (0..0.2) */
     val TINT_LEVELS = floatArrayOf(0f, 0.07f, 0.13f, 0.2f)
@@ -279,16 +318,20 @@ object GameData {
         else -> RaceConfig(mode, env, tod, weather)
     }
     val todNames = intArrayOf(R.string.tod_day, R.string.tod_sunset, R.string.tod_night, R.string.tod_cycle)
-    val upgradeNames = intArrayOf(R.string.stat_speed, R.string.stat_handling, R.string.stat_brakes, R.string.stat_nitro)
-    val upgradeDescs = intArrayOf(R.string.upg_speed_desc, R.string.upg_handling_desc, R.string.upg_brakes_desc, R.string.upg_nitro_desc)
+    val upgradeNames = intArrayOf(R.string.stat_speed, R.string.stat_handling, R.string.stat_brakes, R.string.stat_nitro,
+        R.string.upg_engine, R.string.upg_accel, R.string.upg_suspension, R.string.upg_tires)
+    val upgradeDescs = intArrayOf(R.string.upg_speed_desc, R.string.upg_handling_desc, R.string.upg_brakes_desc, R.string.upg_nitro_desc,
+        R.string.upg_engine_desc, R.string.upg_accel_desc, R.string.upg_suspension_desc, R.string.upg_tires_desc)
 
     fun upgradeCost(car: CarSpec, currentLevel: Int): Int =
         ((1200 + currentLevel * 1300) * car.upgradeCostFactor / 50f).toInt() * 50
 
     /** Effective stats including upgrades. */
-    fun topSpeedKmh(car: CarSpec, lvl: Int) = car.topSpeed * (1f + 0.055f * lvl)
-    fun handling(car: CarSpec, lvl: Int) = car.handling * (1f + 0.07f * lvl)
-    fun brake(car: CarSpec, lvl: Int) = car.brake * (1f + 0.09f * lvl)
+    fun topSpeedKmh(car: CarSpec, lvl: Int, engineLvl: Int = 0) = car.topSpeed * (1f + 0.055f * lvl + 0.025f * engineLvl)
+    fun handling(car: CarSpec, lvl: Int, suspLvl: Int = 0) = car.handling * (1f + 0.07f * lvl + 0.03f * suspLvl)
+    fun brake(car: CarSpec, lvl: Int, tiresLvl: Int = 0) = car.brake * (1f + 0.09f * lvl + 0.03f * tiresLvl)
+    fun accel(car: CarSpec, engineLvl: Int, accelLvl: Int) = car.accel * (1f + 0.04f * engineLvl + 0.06f * accelLvl)
+    fun grip(car: CarSpec, tiresLvl: Int, suspLvl: Int) = car.grip * (1f + 0.035f * tiresLvl + 0.015f * suspLvl)
     fun nitroPower(car: CarSpec, lvl: Int) = car.nitroPower + 0.035f * lvl
     fun nitroDrain(lvl: Int) = 0.22f * (1f - 0.08f * lvl)
 
@@ -298,18 +341,25 @@ object GameData {
      * Performance index 100..999 from top speed, launch, handling, braking and grip – the same
      * formulas the physics use, so a higher PI really is a faster car.
      */
-    fun performanceIndex(car: CarSpec, lvlSpeed: Int = 0, lvlHandling: Int = 0, lvlBrakes: Int = 0): Int {
-        val spd = (topSpeedKmh(car, lvlSpeed) - 180f) / 130f
-        val acc = (car.accel - 6f) / 5f
-        val han = (handling(car, lvlHandling) - 6f) / 5f
-        val brk = (brake(car, lvlBrakes) - 10f) / 8f
-        val grp = (car.grip - 0.85f) / 0.3f
+    fun performanceIndex(car: CarSpec, lvlSpeed: Int = 0, lvlHandling: Int = 0, lvlBrakes: Int = 0): Int =
+        performanceIndex(car, IntArray(NUM_UPG).also { it[UPG_SPEED] = lvlSpeed; it[UPG_HANDLING] = lvlHandling; it[UPG_BRAKES] = lvlBrakes })
+
+    /** all 8 upgrade levels (index = UPG_*); regular cars stay within 100..999, mythic cars may reach class X */
+    fun performanceIndex(car: CarSpec, lv: IntArray): Int {
+        fun l(i: Int) = lv.getOrElse(i) { 0 }
+        val spd = (topSpeedKmh(car, l(UPG_SPEED), l(UPG_ENGINE)) - 180f) / 130f
+        val acc = (accel(car, l(UPG_ENGINE), l(UPG_ACCEL)) - 6f) / 5f
+        val han = (handling(car, l(UPG_HANDLING), l(UPG_SUSPENSION)) - 6f) / 5f
+        val brk = (brake(car, l(UPG_BRAKES), l(UPG_TIRES)) - 10f) / 8f
+        val grp = (grip(car, l(UPG_TIRES), l(UPG_SUSPENSION)) - 0.85f) / 0.3f
         val v = 0.32f * spd + 0.28f * acc + 0.22f * han + 0.1f * brk + 0.08f * grp
-        return (100f + v.coerceIn(0f, 1.2f) * 750f).toInt().coerceIn(100, 999)
+        return if (car.mythicLevel > 0) (100f + v.coerceIn(0f, 2.5f) * 750f).toInt().coerceIn(100, 1999)
+        else (100f + v.coerceIn(0f, 1.2f) * 750f).toInt().coerceIn(100, 999)
     }
 
     /** PI class letter (D < 300 ≤ C < 450 ≤ B < 600 ≤ A < 750 ≤ S) */
     fun piClass(pi: Int): String = when {
+        pi >= 1000 -> "X"
         pi >= 750 -> "S"
         pi >= 600 -> "A"
         pi >= 450 -> "B"
@@ -318,13 +368,16 @@ object GameData {
     }
 
     /** 0–100 km/h time in seconds, integrated with the game's acceleration model (no nitro). */
-    fun zeroTo100(car: CarSpec, lvlSpeed: Int = 0): Float {
-        val maxV = topSpeedKmh(car, lvlSpeed) / 3.6f
+    fun zeroTo100(car: CarSpec, lvlSpeed: Int = 0): Float = zeroTo100(car, IntArray(NUM_UPG).also { it[UPG_SPEED] = lvlSpeed })
+
+    fun zeroTo100(car: CarSpec, lv: IntArray): Float {
+        val maxV = topSpeedKmh(car, lv.getOrElse(UPG_SPEED) { 0 }, lv.getOrElse(UPG_ENGINE) { 0 }) / 3.6f
+        val a = accel(car, lv.getOrElse(UPG_ENGINE) { 0 }, lv.getOrElse(UPG_ACCEL) { 0 })
         var v = 0f; var t = 0f
         val dt = 1f / 120f
         while (v < 27.78f && t < 30f) {
             val f = 1f - (v / maxV) * (v / maxV)
-            v += car.accel * kotlin.math.max(f, 0.06f) * dt
+            v += a * kotlin.math.max(f, 0.06f) * dt
             t += dt
         }
         return t
@@ -338,6 +391,18 @@ object GameData {
         car.price < 35000 -> 4
         car.price < 50000 -> 6
         else -> 8
+    }
+
+    /** garage bar with every relevant upgrade category applied (lv index = UPG_*) */
+    fun statBar(car: CarSpec, stat: Int, lv: IntArray): Float {
+        fun l(i: Int) = lv.getOrElse(i) { 0 }
+        return when (stat) {
+            0 -> (topSpeedKmh(car, l(UPG_SPEED), l(UPG_ENGINE)) - 180f) / 180f
+            1 -> (accel(car, l(UPG_ENGINE), l(UPG_ACCEL)) - 5f) / 7f
+            2 -> (handling(car, l(UPG_HANDLING), l(UPG_SUSPENSION)) - 5f) / 9f
+            3 -> (brake(car, l(UPG_BRAKES), l(UPG_TIRES)) - 9f) / 14f
+            else -> (nitroPower(car, l(UPG_NITRO)) - 1.1f) / 0.5f
+        }.coerceIn(0.05f, 1f)
     }
 
     fun statBar(car: CarSpec, stat: Int, lvl: Int): Float = when (stat) {

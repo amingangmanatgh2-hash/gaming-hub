@@ -379,6 +379,8 @@ class GameRenderer(
         st.add { pm[11] = Models.electricGT() }
         st.add { pm[12] = Models.taxiCar() }
         st.add { pm[13] = Models.driftCoupe() }
+        // mythic cars (gift codes): 15 distinct procedural models, built three per loading step
+        for (g in 0 until 5) st.add { for (k in 1..3) { val lvl = g * 3 + k; pm[GameData.mythicCarId(lvl)] = MythicModels.build(lvl) } }
         st.add {
             playerModels = pm.requireNoNulls()
             for (m in playerModels) m.sporty = true
@@ -1506,7 +1508,7 @@ class GameRenderer(
                         World.ZONE_DEALER -> {
                             dealerBatch.add(ox, 0f, oz, yaw, 0f, 0f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 0f, lightsOn, 0f, 0f)
                             for (k in 0 until 3) {
-                                val car = (z.seed + k * 3) % playerModels.size
+                                val car = (z.seed + k * 3) % GameData.NUM_REGULAR
                                 val lz = -9f + k * 9f
                                 val col = GameData.PAINT_PALETTE[(z.seed / 7 + k) % GameData.PAINT_PALETTE.size]
                                 addParked(playerModels[car], playerBatches[car], ox + sd * 5f, oz + sd * lz, yaw - 0.6f + k * 0.6f, col)

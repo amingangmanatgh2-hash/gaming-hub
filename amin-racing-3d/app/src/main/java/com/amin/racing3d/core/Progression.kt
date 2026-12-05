@@ -199,7 +199,7 @@ class Progression(private val save: SaveManager) {
         "story_ch2" -> storyChapterDone(1) to storyChapterSize(1)
         "story_all" -> StoryData.missions.indices.count { save.storyCompleted(it) }.toLong() to StoryData.missions.size.toLong()
         "garage_3" -> ownedCars().toLong() to 3L
-        "garage_all" -> ownedCars().toLong() to GameData.cars.size.toLong()
+        "garage_all" -> ownedRegularCars().toLong() to GameData.NUM_REGULAR.toLong()
         "stylist" -> customPartsOwned().toLong() to 5L
         "upgrade_max" -> (if (anyMaxUpgrade()) 1L else 0L) to 1L
         "level_10" -> save.level().toLong() to 10L
@@ -213,6 +213,7 @@ class Progression(private val save: SaveManager) {
     private fun storyChapterDone(ch: Int) = StoryData.missions.indices.count { StoryData.missions[it].chapter == ch && save.storyCompleted(it) }.toLong()
     private fun storyChapterSize(ch: Int) = StoryData.missions.count { it.chapter == ch }.toLong()
     private fun ownedCars() = GameData.cars.indices.count { save.isCarOwned(it) }
+    private fun ownedRegularCars() = (0 until GameData.NUM_REGULAR).count { save.isCarOwned(it) }
     private fun customPartsOwned(): Int {
         var n = 0
         for (c in GameData.cars.indices) for (cat in 0 until GameData.NUM_CUS)
@@ -220,7 +221,7 @@ class Progression(private val save: SaveManager) {
         return n
     }
     private fun anyMaxUpgrade(): Boolean {
-        for (c in GameData.cars.indices) for (u in 0 until 4) if (save.upgradeLevel(c, u) >= GameData.MAX_UPGRADE) return true
+        for (c in GameData.cars.indices) for (u in 0 until GameData.NUM_UPG) if (save.upgradeLevel(c, u) >= GameData.MAX_UPGRADE) return true
         return false
     }
 

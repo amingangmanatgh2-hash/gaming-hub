@@ -143,7 +143,9 @@ class ProgressScreen(host: GameHost, private var tab: Int = 0) : Screen(host) {
         stat(R.string.st_takedowns, Lang.num(prog.totalTakedowns))
         stat(R.string.st_golds, Lang.num(prog.goldMedals))
         stat(R.string.st_free, Lang.km(prog.freeRoamMeters.toFloat()) + " " + str(R.string.km))
-        stat(R.string.st_cars, Lang.num(GameData.cars.indices.count { save.isCarOwned(it) }) + " / " + Lang.num(GameData.cars.size))
+        stat(R.string.st_cars, Lang.num((0 until GameData.NUM_REGULAR).count { save.isCarOwned(it) }) + " / " + Lang.num(GameData.NUM_REGULAR))
+        val myth = (GameData.MYTHIC_BASE until GameData.cars.size).count { save.isCarOwned(it) }
+        if (myth > 0) stat(R.string.st_mythic, Lang.num(myth) + " / " + Lang.num(GameData.NUM_MYTHIC))
         stat(R.string.st_dailies, Lang.num(prog.dailiesDone))
         content.addView(Ui.button(ctx, str(R.string.menu_scores), Ui.YELLOW, false, 15f) { host.push(ScoresScreen(host)) }, Ui.lp(topDp = 14f))
     }

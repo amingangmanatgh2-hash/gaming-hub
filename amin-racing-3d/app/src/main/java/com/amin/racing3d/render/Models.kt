@@ -33,16 +33,16 @@ class VehicleModel(
  * All geometry is original and generated at startup — no external model files.
  */
 object Models {
-    private const val WHITE = 0xFFFFFFFF.toInt()
-    private const val GLASS = 0xFF0C1420.toInt()
-    private const val DARK = 0xFF16181D.toInt()
-    private const val TRIM = 0xFF2A2D33.toInt()
-    private const val CHROME = 0xFFCDD3DC.toInt()
-    private const val HEAD = 0xFFFFF4DA.toInt()
-    private const val TAIL = 0xFFFF1E1E.toInt()
-    private const val AMBER = 0xFFFFA012.toInt()
+    internal const val WHITE = 0xFFFFFFFF.toInt()
+    internal const val GLASS = 0xFF0C1420.toInt()
+    internal const val DARK = 0xFF16181D.toInt()
+    internal const val TRIM = 0xFF2A2D33.toInt()
+    internal const val CHROME = 0xFFCDD3DC.toInt()
+    internal const val HEAD = 0xFFFFF4DA.toInt()
+    internal const val TAIL = 0xFFFF1E1E.toInt()
+    internal const val AMBER = 0xFFFFA012.toInt()
 
-    private fun paint(b: MeshBuilder, spec: Float = 0.7f) = b.color(WHITE, 1f, 0, spec)
+    internal fun paint(b: MeshBuilder, spec: Float = 0.7f) = b.color(WHITE, 1f, 0, spec)
 
     // --------------------------------------------------------------------------------------
     // Lofted body shell (v2.1): rounded plan-view ends, crowned hood/deck, tumblehome shoulders,
@@ -70,7 +70,7 @@ object Models {
         val detail: Float = 1f
     )
 
-    private fun shell(b: MeshBuilder, s: Shell) {
+    internal fun shell(b: MeshBuilder, s: Shell) {
         val hw = s.w / 2
         val z0 = -s.l / 2; val z1 = s.l / 2
         // stations: fine near the ends and around the wheel arches, coarser elsewhere
@@ -132,7 +132,7 @@ object Models {
     // --------------------------------------------------------------------------------------
     // Shared car details
     // --------------------------------------------------------------------------------------
-    private fun archesAndUnder(b: MeshBuilder, w: Float, l: Float, zs: FloatArray, r: Float, yUnder: Float, decals: Boolean = false) {
+    internal fun archesAndUnder(b: MeshBuilder, w: Float, l: Float, zs: FloatArray, r: Float, yUnder: Float, decals: Boolean = false) {
         val hw = w / 2
         b.color(0xFF050608.toInt(), 0f, 0, 0f)
         if (decals) for (z in zs) {
@@ -143,7 +143,7 @@ object Models {
         b.box(0f, yUnder, 0f, w - 0.3f, 0.06f, l - 0.6f)
     }
 
-    private fun blinkers(b: MeshBuilder, hw: Float, yF: Float, zF: Float, yR: Float, zR: Float) {
+    internal fun blinkers(b: MeshBuilder, hw: Float, yF: Float, zF: Float, yR: Float, zR: Float) {
         b.color(AMBER, 0f, 3, 0.6f)
         b.box(-(hw - 0.07f), yF, zF, 0.12f, 0.05f, 0.05f)
         b.box(-(hw - 0.07f), yR, zR, 0.1f, 0.06f, 0.04f)
@@ -160,7 +160,7 @@ object Models {
      * cabins) and door handles. Parameters come from the glasshouse: lower edge (z0..z1 at
      * height ya) and roof edge (zt0..zt1 at height yb). Left-hand drive (driver on -X).
      */
-    private fun interior(b: MeshBuilder, hwIn: Float, z0: Float, z1: Float, ya: Float, zt0: Float, zt1: Float, yb: Float, hwBody: Float) {
+    internal fun interior(b: MeshBuilder, hwIn: Float, z0: Float, z1: Float, ya: Float, zt0: Float, zt1: Float, yb: Float, hwBody: Float) {
         val hc = yb - ya
         val iw = hwIn * 2f - 0.12f
         // dashboard + binnacle + centre screen
@@ -212,7 +212,7 @@ object Models {
         }
     }
 
-    private fun mirrors(b: MeshBuilder, hw: Float, y: Float, z: Float) {
+    internal fun mirrors(b: MeshBuilder, hw: Float, y: Float, z: Float) {
         paint(b)
         b.box(-(hw + 0.07f), y, z, 0.14f, 0.08f, 0.16f)
         b.box(hw + 0.07f, y, z, 0.14f, 0.08f, 0.16f)

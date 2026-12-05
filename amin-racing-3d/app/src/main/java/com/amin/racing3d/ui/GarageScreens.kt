@@ -125,6 +125,7 @@ class GarageScreen(host: GameHost, startCar: Int = -1) : Screen(host) {
         val spec = GameData.cars[id]
         return when {
             save.isCarOwned(id) -> if (id == save.selectedCar) ST_SELECTED else ST_OWNED
+            spec.mythicLevel > 0 -> ST_GIFT
             save.level() < GameData.carLevelReq(spec) -> ST_LOCKED
             save.coins < spec.price -> ST_SHORT
             else -> ST_AVAILABLE
@@ -136,6 +137,7 @@ class GarageScreen(host: GameHost, startCar: Int = -1) : Screen(host) {
         ST_OWNED -> Ui.GREEN
         ST_AVAILABLE -> Ui.YELLOW
         ST_SHORT -> 0xFFFF8A3D.toInt()
+        ST_GIFT -> 0xFFE8B4FF.toInt()
         else -> 0xFF6B7385.toInt()
     }
 
@@ -181,6 +183,7 @@ class GarageScreen(host: GameHost, startCar: Int = -1) : Screen(host) {
             ST_SELECTED -> "✓ " + str(R.string.selected)
             ST_OWNED -> "✓ " + str(R.string.shop_owned)
             ST_LOCKED -> "🔒 " + str(R.string.shop_level, Lang.num(GameData.carLevelReq(spec)))
+            ST_GIFT -> "🎁 " + str(R.string.mythic_gift_only)
             else -> "● " + Lang.num(spec.price)
         }
     }
@@ -219,6 +222,7 @@ class GarageScreen(host: GameHost, startCar: Int = -1) : Screen(host) {
             ST_SELECTED -> "✓ " + str(R.string.selected)
             ST_OWNED -> "✓ " + str(R.string.shop_owned)
             ST_LOCKED -> "🔒 " + Lang.num(spec.price) + " " + str(R.string.coins) + "  ·  " + str(R.string.shop_level, Lang.num(GameData.carLevelReq(spec)))
+            ST_GIFT -> "🎁 " + str(R.string.mythic_level_fmt, Lang.num(spec.mythicLevel)) + "  ·  " + str(R.string.mythic_gift_only)
             ST_SHORT -> "● " + Lang.num(spec.price) + " " + str(R.string.coins) + "  ·  " + str(R.string.shop_short, Lang.num(spec.price - save.coins))
             else -> "● " + Lang.num(spec.price) + " " + str(R.string.coins)
         }
@@ -227,21 +231,19 @@ class GarageScreen(host: GameHost, startCar: Int = -1) : Screen(host) {
         panel.removeAllViews()
         // ---- stats
         val statNames = intArrayOf(R.string.stat_speed, R.string.stat_accel, R.string.stat_handling, R.string.stat_brakes, R.string.stat_nitro)
-        val statUpg = intArrayOf(GameData.UPG_SPEED, -1, GameData.UPG_HANDLING, GameData.UPG_BRAKES, GameData.UPG_NITRO)
         val statColors = intArrayOf(Ui.CYAN, Ui.YELLOW, Ui.PINK, Ui.RED, 0xFFB57BFF.toInt())
         for (i in 0..4) {
             val row = Ui.hbox(ctx)
             row.setPadding(0, Ui.dp(3f), 0, Ui.dp(3f))
             val label = Ui.text(ctx, str(statNames[i]), 13f, Ui.TEXT, Ui.bold)
             row.addView(label, LinearLayout.LayoutParams(Ui.dp(92f), Ui.WRAP))
-            val lvl = if (statUpg[i] >= 0) save.upgradeLevel(car, statUpg[i]) else 0
-            val base = GameData.statBar(spec, i, 0)
-            val withUpg = GameData.statBar(spec, i, lvl)
+            val base = GameData.statBar(spec, i, IntArray(GameData.NUM_UPG))
+            val withUpg = GameData.statBar(spec, i, save.upgradeLevels(car))
             row.addView(Ui.statBar(ctx, base, statColors[i], withUpg - base), LinearLayout.LayoutParams(0, Ui.dp(9f), 1f))
             panel.addView(row, Ui.lp())
         }
         val speedLine = Ui.text(ctx, str(R.string.top_speed) + ": " +
-            Lang.num(GameData.topSpeedKmh(spec, save.upgradeLevel(car, GameData.UPG_SPEED)).toInt()) + " " + str(R.string.kmh), 12f, Ui.DIM)
+            Lang.num(GameData.topSpeedKmh(spec, save.effectiveUpgradeLevel(car, GameData.UPG_SPEED), save.effectiveUpgradeLevel(car, GameData.UPG_ENGINE)).toInt()) + " " + str(R.string.kmh), 12f, Ui.DIM)
         panel.addView(speedLine, Ui.lp(topDp = 4f))
         // class, kerb weight and tyre grip (they change how the car handles, not only the bars above)
         val info = StringBuilder()
@@ -251,11 +253,9 @@ class GarageScreen(host: GameHost, startCar: Int = -1) : Screen(host) {
         if (spec.allTerrain) info.append("  •  4×4")
         panel.addView(Ui.text(ctx, info.toString(), 12f, Ui.CYAN, Ui.bold), Ui.lp(topDp = 2f))
         // v2.1: full spec sheet (also before purchase) and a comparison with the car you drive now
-        val lvS = save.upgradeLevel(car, GameData.UPG_SPEED)
-        val lvH = save.upgradeLevel(car, GameData.UPG_HANDLING)
-        val lvB = save.upgradeLevel(car, GameData.UPG_BRAKES)
-        val pi = GameData.performanceIndex(spec, lvS, lvH, lvB)
-        val z100 = GameData.zeroTo100(spec, lvS)
+        val lvAll = save.upgradeLevels(car)
+        val pi = GameData.performanceIndex(spec, lvAll)
+        val z100 = GameData.zeroTo100(spec, lvAll)
         val sheet = StringBuilder()
         sheet.append(str(R.string.shop_pi)).append(": ").append(GameData.piClass(pi)).append(' ').append(pi)
         sheet.append("   ").append(str(R.string.shop_0100)).append(": ").append(String.format(java.util.Locale.US, "%.1f", z100)).append(' ').append(str(R.string.unit_s))
@@ -266,8 +266,9 @@ class GarageScreen(host: GameHost, startCar: Int = -1) : Screen(host) {
         val cur = save.selectedCar
         if (cur != car) {
             val cs = GameData.cars[cur]
-            val dPi = pi - GameData.performanceIndex(cs, save.upgradeLevel(cur, GameData.UPG_SPEED), save.upgradeLevel(cur, GameData.UPG_HANDLING), save.upgradeLevel(cur, GameData.UPG_BRAKES))
-            val dZ = z100 - GameData.zeroTo100(cs, save.upgradeLevel(cur, GameData.UPG_SPEED))
+            val curLv = save.upgradeLevels(cur)
+            val dPi = pi - GameData.performanceIndex(cs, curLv)
+            val dZ = z100 - GameData.zeroTo100(cs, curLv)
             val cmp = str(R.string.shop_vs, str(cs.nameRes)) + ": PI " + (if (dPi >= 0) "+" else "") + dPi +
                 "  ·  0-100 " + (if (dZ <= 0) "" else "+") + String.format(java.util.Locale.US, "%.1f", dZ) + str(R.string.unit_s)
             panel.addView(Ui.text(ctx, Lang.digits(cmp), 11.5f, if (dPi >= 0) Ui.GREEN else 0xFFFF8A3D.toInt(), Ui.bold), Ui.lp(topDp = 2f))
@@ -325,6 +326,13 @@ class GarageScreen(host: GameHost, startCar: Int = -1) : Screen(host) {
             panel.addView(Ui.button(ctx, str(R.string.upgrade_shop), Ui.YELLOW, false, 16f) {
                 host.push(UpgradeScreen(host, car))
             }, Ui.lp(topDp = 8f))
+        } else if (st == ST_GIFT) {
+            val t = Ui.text(ctx, "🎁 " + str(R.string.mythic_gift_info), 13f, 0xFFE8B4FF.toInt(), Ui.bold)
+            t.gravity = Gravity.CENTER
+            t.background = Ui.bg(0x22E8B4FF, 0x66E8B4FF, 16f, 1.2f)
+            t.setPadding(Ui.dp(8f), Ui.dp(11f), Ui.dp(8f), Ui.dp(11f))
+            panel.addView(t, Ui.lp(topDp = 14f))
+            panel.addView(Ui.button(ctx, str(R.string.gift_title), Ui.PINK, false, 15f) { host.push(GiftCodeScreen(host)) }, Ui.lp(topDp = 8f))
         } else if (st == ST_LOCKED) {
             val t = Ui.text(ctx, "🔒 " + str(R.string.shop_locked_info, Lang.num(GameData.carLevelReq(spec)), Lang.num(save.level())), 13f, Ui.DIM, Ui.bold)
             t.gravity = Gravity.CENTER
@@ -378,11 +386,20 @@ class GarageScreen(host: GameHost, startCar: Int = -1) : Screen(host) {
         const val ST_AVAILABLE = 2
         const val ST_SHORT = 3
         const val ST_LOCKED = 4
+        /** mythic cars: only from gift codes */
+        const val ST_GIFT = 5
         private val CAT_RANK = intArrayOf(2, 2, 3, 4, 1, 1, 3, 3, 4, 4, 1, 4, 1, 2)
+
+        /** regular cars first (by the chosen order), mythic cars always last by level */
 
         /** 0 cheapest, 1 most expensive, 2 highest performance, 3 category (then price) */
         fun sortedCars(mode: Int): List<Int> {
-            val ids = GameData.cars.indices.toList()
+            val ids = (0 until GameData.NUM_REGULAR).toList()
+            val mythic = (GameData.MYTHIC_BASE until GameData.cars.size).toList()
+            return mythic.let { m -> regularSorted(ids, mode) + m }
+        }
+
+        private fun regularSorted(ids: List<Int>, mode: Int): List<Int> {
             return when (mode) {
                 1 -> ids.sortedByDescending { GameData.cars[it].price }
                 2 -> ids.sortedWith(compareByDescending<Int> { GameData.performanceIndex(GameData.cars[it]) }.thenBy { GameData.cars[it].price })
@@ -640,9 +657,10 @@ class UpgradeScreen(host: GameHost, private val car: Int) : Screen(host) {
     private fun fill() {
         list.removeAllViews()
         val spec = GameData.cars[car]
-        val colors = intArrayOf(Ui.CYAN, Ui.PINK, Ui.RED, 0xFFB57BFF.toInt())
-        for (u in 0..3) {
+        val colors = intArrayOf(Ui.CYAN, Ui.PINK, Ui.RED, 0xFFB57BFF.toInt(), 0xFFFF8A3D.toInt(), Ui.YELLOW, Ui.GREEN, 0xFF7FB2FF.toInt())
+        for (u in GameData.UPG_ORDER) {
             val lvl = save.upgradeLevel(car, u)
+            val boosted = save.effectiveUpgradeLevel(car, u)
             val card = Ui.vbox(ctx, Gravity.START)
             card.background = Ui.bg(Ui.PANEL, Ui.withAlpha(colors[u], 0x66), 16f, 1.2f)
             card.setPadding(Ui.dp(14f), Ui.dp(12f), Ui.dp(14f), Ui.dp(12f))
@@ -653,6 +671,7 @@ class UpgradeScreen(host: GameHost, private val car: Int) : Screen(host) {
             top.addView(nameCol, LinearLayout.LayoutParams(0, Ui.WRAP, 1f))
             top.addView(Ui.text(ctx, str(R.string.level_fmt, Lang.num(lvl), Lang.num(GameData.MAX_UPGRADE)), 12f, Ui.TEXT, Ui.bold))
             card.addView(top, Ui.lp())
+            if (boosted > lvl) card.addView(Ui.text(ctx, "🎁 " + str(R.string.upg_temp_boost, Lang.num(boosted), save.tempUpgradeHoursLeft(car, u).let { Lang.num(it) }), 11.5f, Ui.GREEN, Ui.bold), Ui.lp(topDp = 2f))
 
             val pips = Ui.hbox(ctx)
             for (k in 0 until GameData.MAX_UPGRADE) {

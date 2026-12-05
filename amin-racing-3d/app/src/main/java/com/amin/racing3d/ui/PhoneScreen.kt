@@ -750,6 +750,7 @@ class PhoneScreen(host: GameHost, private val startApp: Int = APP_HOME) : Screen
         for (c in GameData.cars.indices) {
             val spec = GameData.cars[c]
             val owned = save.isCarOwned(c)
+            if (spec.mythicLevel > 0 && !owned) continue
             val cur = c == save.selectedCar
             val row = Ui.hbox(ctx)
             row.background = Ui.bg(if (cur) 0xFF1E1530.toInt() else 0xFF121A2E.toInt(), if (cur) Ui.PINK else 0x22FFFFFF, 16f, 1.2f)

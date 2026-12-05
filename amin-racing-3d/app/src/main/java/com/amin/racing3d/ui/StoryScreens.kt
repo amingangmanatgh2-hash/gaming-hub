@@ -40,7 +40,7 @@ class StoryScreen(host: GameHost) : Screen(host) {
         // ---- chapters
         for ((ci, ch) in StoryData.chapters.withIndex()) {
             val first = StoryData.missions.indexOfFirst { it.chapter == ci }
-            val chapterOpen = first <= progress
+            val chapterOpen = StoryData.missions.indices.any { StoryData.missions[it].chapter == ci && save.isMissionUnlocked(it) }
             val title = Ui.text(ctx, (if (chapterOpen) "" else "🔒 ") + (if (Lang.isFa) ch.titleFa else ch.titleEn), 17f,
                 if (chapterOpen) Ui.YELLOW else Ui.DIM, Ui.black)
             title.setPadding(Ui.dp(4f), Ui.dp(18f), Ui.dp(4f), 0)
@@ -48,7 +48,7 @@ class StoryScreen(host: GameHost) : Screen(host) {
             col.addView(Ui.text(ctx, if (Lang.isFa) ch.subFa else ch.subEn, 12f, Ui.DIM), Ui.lp(bottomDp = 6f))
             for ((mi, m) in StoryData.missions.withIndex()) {
                 if (m.chapter != ci) continue
-                col.addView(missionCard(mi, m, mi <= progress, save.storyCompleted(mi)), Ui.lp(topDp = 6f))
+                col.addView(missionCard(mi, m, save.isMissionUnlocked(mi), save.storyCompleted(mi)), Ui.lp(topDp = 6f))
             }
         }
         if (done == total) {

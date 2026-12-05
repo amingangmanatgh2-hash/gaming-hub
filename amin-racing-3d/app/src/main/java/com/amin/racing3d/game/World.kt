@@ -139,6 +139,10 @@ class World(private val input: InputState) {
     private var lvlHandling = 0
     private var lvlBrakes = 0
     private var lvlNitro = 0
+    private var lvlEngine = 0
+    private var lvlAccel = 0
+    private var lvlSusp = 0
+    private var lvlTires = 0
     var paused = false
     var sceneryDensity = 1f
         private set
@@ -325,10 +329,23 @@ class World(private val input: InputState) {
     private fun rand(a: Float, b: Float) = a + (b - a) * rand()
 
     // ------------------------------------------------------------------------ public control
-    fun configureCar(id: Int, color: Int, speedLvl: Int, handlingLvl: Int, brakeLvl: Int, nitroLvl: Int) {
-        carId = id; carColor = color
-        lvlSpeed = speedLvl; lvlHandling = handlingLvl; lvlBrakes = brakeLvl; lvlNitro = nitroLvl
+    fun configureCar(id: Int, color: Int, speedLvl: Int, handlingLvl: Int, brakeLvl: Int, nitroLvl: Int) =
+        configureCar(id, color, intArrayOf(speedLvl, handlingLvl, brakeLvl, nitroLvl, 0, 0, 0, 0))
+
+    /** [lv] = upgrade levels indexed by GameData.UPG_* (8 categories) */
+    fun configureCar(id: Int, color: Int, lv: IntArray) {
+        carId = id.coerceIn(0, GameData.cars.size - 1); carColor = color
+        fun l(i: Int) = if (i < lv.size) lv[i].coerceIn(0, GameData.MAX_UPGRADE) else 0
+        lvlSpeed = l(GameData.UPG_SPEED); lvlHandling = l(GameData.UPG_HANDLING); lvlBrakes = l(GameData.UPG_BRAKES); lvlNitro = l(GameData.UPG_NITRO)
+        lvlEngine = l(GameData.UPG_ENGINE); lvlAccel = l(GameData.UPG_ACCEL); lvlSusp = l(GameData.UPG_SUSPENSION); lvlTires = l(GameData.UPG_TIRES)
     }
+
+    // effective stats of the player's car including all upgrade categories
+    private val effTopKmh: Float get() = GameData.topSpeedKmh(carSpec, lvlSpeed, lvlEngine)
+    private val effAccel: Float get() = GameData.accel(carSpec, lvlEngine, lvlAccel)
+    private val effHandling: Float get() = GameData.handling(carSpec, lvlHandling, lvlSusp)
+    private val effBrake: Float get() = GameData.brake(carSpec, lvlBrakes, lvlTires)
+    private val effGrip: Float get() = GameData.grip(carSpec, lvlTires, lvlSusp)
 
     fun setSceneryDensity(d: Float) {
         sceneryDensity = d
@@ -1041,7 +1058,7 @@ class World(private val input: InputState) {
 
         // ---------------- longitudinal physics
         val spec = carSpec
-        val baseMax = GameData.topSpeedKmh(spec, lvlSpeed) / 3.6f
+        val baseMax = effTopKmh / 3.6f
         val canNitro = wantNitro && nitro > 0.02f && speed > 8f && !brake
         nitroActive = canNitro
         if (nitroActive) {
@@ -1070,7 +1087,7 @@ class World(private val input: InputState) {
             speed = max(0f, speed - brakeDecel(spec) * force * max(0.25f, brakePedal) * dt)
         } else if (gas || nitroActive) {
             val f = 1f - (speed / maxV) * (speed / maxV)
-            val acc = spec.accel * (if (nitroActive) 2.0f else max(0.2f, throttle))
+            val acc = effAccel * (if (nitroActive) 2.0f else max(0.2f, throttle))
             if (speed < maxV) speed += acc * max(f, 0.06f) * dt
             else speed -= (speed - maxV) * 1.2f * dt
         } else {
@@ -1086,7 +1103,7 @@ class World(private val input: InputState) {
         // tilt input is already filtered by the sensor: follow it almost directly; buttons ramp in
         val steerRate = if (state == STATE_ATTRACT) 11f else input.steerRate()
         steerSmooth += (steerIn - steerSmooth) * min(1f, steerRate * dt)
-        val handling = GameData.handling(spec, lvlHandling)
+        val handling = effHandling
         val speedFactor = (0.35f + speed / 22f).coerceAtMost(1f)
         val targetVx = steerSmooth * handling * speedFactor
         if (driftEnabled && !crashed) {
@@ -1362,7 +1379,7 @@ class World(private val input: InputState) {
             return
         }
         val pspec = carSpec
-        val playerTop = GameData.topSpeedKmh(pspec, lvlSpeed) / 3.6f
+        val playerTop = effTopKmh / 3.6f
         var nearestCop = 1e9f
         for (r in rivals) {
             if (!r.active) continue
@@ -1732,12 +1749,12 @@ class World(private val input: InputState) {
 
     private fun citySetup() {
         val spec = carSpec
-        city.maxV = GameData.topSpeedKmh(spec, lvlSpeed) / 3.6f
-        city.accel = spec.accel
-        city.brakeDec = GameData.brake(spec, lvlBrakes) * 1.85f
-        city.handling = ((GameData.handling(spec, lvlHandling) - 6f) / 5f).coerceIn(0f, 1.3f)
+        city.maxV = effTopKmh / 3.6f
+        city.accel = effAccel
+        city.brakeDec = effBrake * 1.85f
+        city.handling = ((effHandling - 6f) / 5f).coerceIn(0f, 1.3f)
         city.driftK = spec.drift
-        city.grip = spec.grip
+        city.grip = effGrip
         city.carLen = spec.length; city.carWid = spec.width
         city.fareMul = if (carId == GameData.CAR_TAXI) 1.5f else 1f
         city.taxiEnabled = mode == GameData.MODE_TAXI
@@ -1854,9 +1871,9 @@ class World(private val input: InputState) {
     }
 
     /** Free roam: swap the car without leaving the road. */
-    fun swapCar(id: Int, color: Int, speedLvl: Int, handlingLvl: Int, brakeLvl: Int, nitroLvl: Int) {
-        configureCar(id, color, speedLvl, handlingLvl, brakeLvl, nitroLvl)
-        speed = min(speed, GameData.topSpeedKmh(carSpec, speedLvl) / 3.6f)
+    fun swapCar(id: Int, color: Int, lv: IntArray) {
+        configureCar(id, color, lv)
+        speed = min(speed, effTopKmh / 3.6f)
         for (k in 0 until 24) {
             particles.spawn(px + rand(-1.2f, 1.2f), rand(0.2f, 1.4f), -ps + rand(-2f, 2f), rand(-1f, 1f), rand(0.5f, 2f), rand(-1f, 1f) - speed * 0.5f,
                 rand(0.5f, 0.9f), 0.3f, 0.05f, 0.4f, 0.9f, 1f, 0.9f, true, 0f, 0.5f)
@@ -2364,7 +2381,7 @@ class World(private val input: InputState) {
      * plus aerodynamic drag at high speed; wet/snow roads lengthen the stopping distance.
      */
     private fun brakeDecel(spec: CarSpec): Float {
-        val base = GameData.brake(spec, lvlBrakes) * 1.85f
+        val base = effBrake * 1.85f
         val massMul = (1.12f - spec.massKg / 9000f).coerceIn(0.82f, 1.05f)
         val aero = speed * 0.075f
         val bite = 0.7f + 0.3f * brakeHold
@@ -2376,7 +2393,7 @@ class World(private val input: InputState) {
         val spec = carSpec
         var surf = GameData.envs[env].grip * weatherGrip()
         if (spec.allTerrain) surf = 1f - (1f - surf) * 0.45f
-        return spec.grip * surf
+        return effGrip * surf
     }
 
     private fun spawnCarEffects(dt: Float, brake: Boolean) {
@@ -2596,7 +2613,7 @@ class World(private val input: InputState) {
     private fun updateEngineAudio(throttle: Float) {
         val a = audio ?: return
         val spec = carSpec
-        val maxV = GameData.topSpeedKmh(spec, lvlSpeed) / 3.6f
+        val maxV = effTopKmh / 3.6f
         val ratio = (speed / maxV).coerceIn(0f, 1.3f)
         // simple 6-gear model
         val gears = 6

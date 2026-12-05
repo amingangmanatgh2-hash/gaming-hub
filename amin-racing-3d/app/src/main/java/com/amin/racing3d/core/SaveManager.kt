@@ -36,18 +36,31 @@ class SaveManager(context: Context) {
     fun customs(car: Int): IntArray = IntArray(GameData.NUM_CUS) { custom(car, it) }
 
     // ----- Economy -------------------------------------------------------------------------
+    /**
+     * Coins. With the gift-code "unlimited money" reward the balance shows [MAX_COINS] and spending
+     * never reduces it. Every write is clamped to 0..[MAX_COINS], so additions can never overflow.
+     */
     var coins: Int
-        get() = prefs.getInt(K_COINS, START_COINS)
-        set(v) = prefs.edit().putInt(K_COINS, v.coerceAtLeast(0)).apply()
+        get() = if (unlimitedMoney) MAX_COINS else prefs.getInt(K_COINS, START_COINS).coerceIn(0, MAX_COINS)
+        set(v) { if (!unlimitedMoney) prefs.edit().putInt(K_COINS, v.coerceIn(0, MAX_COINS)).apply() }
 
+    /** gift-code reward: money never runs out */
+    val unlimitedMoney: Boolean get() = prefs.getBoolean(K_UNLIMITED, false)
+
+    @Synchronized
     fun spend(amount: Int): Boolean {
-        if (coins < amount) return false
-        coins -= amount
+        if (amount < 0) return false
+        if (unlimitedMoney) return true
+        val c = coins
+        if (c < amount) return false
+        coins = c - amount
         return true
     }
 
+    @Synchronized
     fun addCoins(amount: Int) {
-        coins += amount
+        if (amount <= 0 || unlimitedMoney) return
+        coins = (coins.toLong() + amount).coerceAtMost(MAX_COINS.toLong()).toInt()
     }
 
     // ----- Garage --------------------------------------------------------------------------
@@ -63,13 +76,13 @@ class SaveManager(context: Context) {
      */
     @Synchronized
     fun buyCar(id: Int): Int {
-        if (id !in GameData.cars.indices) return BUY_INVALID
+        if (id !in GameData.cars.indices || GameData.cars[id].mythicLevel > 0) return BUY_INVALID
         if (isCarOwned(id)) return BUY_OWNED
         val price = GameData.cars[id].price
         val c = coins
         if (c < price) return BUY_NO_MONEY
         prefs.edit()
-            .putInt(K_COINS, c - price)
+            .putInt(K_COINS, if (unlimitedMoney) prefs.getInt(K_COINS, 0) else c - price)
             .putInt(K_OWNED, prefs.getInt(K_OWNED, 1) or (1 shl id))
             .putInt(K_SELECTED_CAR, id)
             .commit()
@@ -91,6 +104,22 @@ class SaveManager(context: Context) {
         prefs.edit().putInt("upg_${car}_$type", level.coerceIn(0, GameData.MAX_UPGRADE)).apply()
     }
 
+    /** permanent level, raised by a still-running temporary gift-code boost */
+    fun effectiveUpgradeLevel(car: Int, type: Int): Int {
+        val base = upgradeLevel(car, type)
+        val until = prefs.getLong("tupg_until_${car}_$type", 0L)
+        if (until <= System.currentTimeMillis()) return base
+        return maxOf(base, prefs.getInt("tupg_${car}_$type", 0)).coerceIn(0, GameData.MAX_UPGRADE)
+    }
+
+    fun tempUpgradeHoursLeft(car: Int, type: Int): Int {
+        val left = prefs.getLong("tupg_until_${car}_$type", 0L) - System.currentTimeMillis()
+        return if (left <= 0) 0 else ((left + 3_599_999L) / 3_600_000L).toInt()
+    }
+
+    /** all 8 categories (GameData.UPG_*) with temporary boosts applied – what the physics use */
+    fun upgradeLevels(car: Int): IntArray = IntArray(GameData.NUM_UPG) { effectiveUpgradeLevel(car, it) }
+
     fun paintIndex(car: Int): Int = prefs.getInt("paint_$car", defaultPaint(car))
 
     fun setPaintIndex(car: Int, idx: Int) {
@@ -111,7 +140,7 @@ class SaveManager(context: Context) {
         GameData.CAR_EV -> 6
         GameData.CAR_TAXI -> 2
         GameData.CAR_DRIFT -> 5
-        else -> 1
+        else -> if (car >= GameData.MYTHIC_BASE) (car * 7) % GameData.PAINT_PALETTE.size else 1
     }
 
     fun paintColor(car: Int): Int {
@@ -160,6 +189,10 @@ class SaveManager(context: Context) {
         set(v) = prefs.edit().putInt("story_progress", v).apply()
 
     fun storyCompleted(mission: Int): Boolean = prefs.getBoolean("story_done_$mission", false)
+
+    /** unlocked in order, or opened early by a gift code (bitmask "story_unlocked") */
+    fun isMissionUnlocked(mission: Int): Boolean =
+        mission <= storyProgress || (mission in 0..30 && (prefs.getInt(K_STORY_UNLOCKED, 0) and (1 shl mission)) != 0)
 
     /** Records a passed mission. Returns true the first time (reward is paid only once). */
     fun completeStoryMission(mission: Int): Boolean {
@@ -365,6 +398,10 @@ class SaveManager(context: Context) {
         val v = prefs.getInt(K_SCHEMA, 0)
         if (v >= SCHEMA) return
         val e = prefs.edit()
+        // v1.0.0 build 4 (schema 4): new keys only (upg_<car>_4..7, mythic cars 14..28 in the same
+        // owned bitmask, gift-code data, story_unlocked). Old coins / cars / upgrades stay as they are.
+        val rawCoins = prefs.getInt(K_COINS, START_COINS)
+        if (rawCoins < 0) e.putInt(K_COINS, 0)
         // the default car is always owned; never leave a car selected that is not owned
         val owned = prefs.getInt(K_OWNED, 1) or 1
         e.putInt(K_OWNED, owned)
@@ -384,12 +421,26 @@ class SaveManager(context: Context) {
         val control = controlMode
         val sens = sensitivity
         val gfx = graphics
+        // the online identity is kept so gift codes stay "already redeemed" on the server
+        val pid = prefs.getString("gift_player_id", null)
+        val tok = prefs.getString("gift_player_token", null)
+        val applied = prefs.getStringSet("gift_applied", null)?.toSet()
+        val hist = prefs.getString("gift_history", null)
         prefs.edit().clear().apply()
         language = lang
         controlMode = control
         sensitivity = sens
         graphics = gfx
+        val e = prefs.edit()
+        if (pid != null && tok != null) e.putString("gift_player_id", pid).putString("gift_player_token", tok)
+        // redeemed codes stay redeemed (the server knows them), so their history is kept too
+        if (applied != null) e.putStringSet("gift_applied", applied)
+        if (hist != null) e.putString("gift_history", hist)
+        e.apply()
     }
+
+    /** raw editor for multi-key atomic updates (gift rewards); always committed synchronously */
+    internal val raw: SharedPreferences get() = prefs
 
     companion object {
         const val START_COINS = 2500
@@ -400,8 +451,12 @@ class SaveManager(context: Context) {
         const val BUY_OWNED = 1
         const val BUY_NO_MONEY = 2
         const val BUY_INVALID = 3
-        /** v2.1 save schema */
-        const val SCHEMA = 3
+        /** v1.0.0 build 4 save schema (v2.1 was 3) */
+        const val SCHEMA = 4
+        /** coin cap: no Int overflow anywhere (2,000,000,000 < Int.MAX_VALUE) */
+        const val MAX_COINS = 2_000_000_000
+        const val K_UNLIMITED = "money_unlimited"
+        const val K_STORY_UNLOCKED = "story_unlocked"
         private const val K_SCHEMA = "save_schema"
 
         private const val K_COINS = "coins"

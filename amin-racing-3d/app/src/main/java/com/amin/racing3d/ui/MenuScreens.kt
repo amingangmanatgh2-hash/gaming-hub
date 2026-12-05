@@ -214,20 +214,19 @@ class MainMenuScreen(host: GameHost) : Screen(host) {
         nameRow.addView(name, LinearLayout.LayoutParams(0, Ui.WRAP, 1f).also { it.marginStart = Ui.dp(8f) })
         card.addView(nameRow, Ui.lp(topDp = 2f))
         val statNames = intArrayOf(R.string.stat_speed, R.string.stat_accel, R.string.stat_handling)
-        val statUpg = intArrayOf(GameData.UPG_SPEED, -1, GameData.UPG_HANDLING)
         val statColors = intArrayOf(Ui.CYAN, Ui.YELLOW, Ui.PINK)
+        val lvAll = save.upgradeLevels(car)
         for (i in 0..2) {
             val r = Ui.hbox(ctx)
             r.addView(Ui.text(ctx, str(statNames[i]), 10.5f, Ui.withAlpha(Ui.TEXT, 0xCC), Ui.bold), LinearLayout.LayoutParams(Ui.dp(74f), Ui.WRAP))
-            val lvl = if (statUpg[i] >= 0) save.upgradeLevel(car, statUpg[i]) else 0
-            r.addView(Ui.statBar(ctx, GameData.statBar(spec, i, lvl), statColors[i]), LinearLayout.LayoutParams(0, Ui.dp(6f), 1f))
+            r.addView(Ui.statBar(ctx, GameData.statBar(spec, i, lvAll), statColors[i]), LinearLayout.LayoutParams(0, Ui.dp(6f), 1f))
             card.addView(r, Ui.lp(topDp = if (i == 0) 5f else 3f))
         }
         val bottom = Ui.hbox(ctx)
-        val kmh = Ui.text(ctx, Lang.num(GameData.topSpeedKmh(spec, save.upgradeLevel(car, GameData.UPG_SPEED)).toInt()) + " " + str(R.string.kmh), 12f, Ui.CYAN, Ui.black)
+        val kmh = Ui.text(ctx, Lang.num(GameData.topSpeedKmh(spec, lvAll[GameData.UPG_SPEED], lvAll[GameData.UPG_ENGINE]).toInt()) + " " + str(R.string.kmh), 12f, Ui.CYAN, Ui.black)
         bottom.addView(kmh, LinearLayout.LayoutParams(0, Ui.WRAP, 1f))
-        val owned = GameData.cars.indices.count { save.isCarOwned(it) }
-        bottom.addView(Ui.text(ctx, "🏎 " + Lang.num(owned) + "/" + Lang.num(GameData.cars.size) + "   ›", 11.5f, Ui.withAlpha(Ui.TEXT, 0xCC), Ui.bold))
+        val owned = (0 until GameData.NUM_REGULAR).count { save.isCarOwned(it) }
+        bottom.addView(Ui.text(ctx, "🏎 " + Lang.num(owned) + "/" + Lang.num(GameData.NUM_REGULAR) + "   ›", 11.5f, Ui.withAlpha(Ui.TEXT, 0xCC), Ui.bold))
         card.addView(bottom, Ui.lp(topDp = 5f))
         card.isClickable = true
         card.setOnClickListener { Ui.onClickSound?.invoke(); host.push(GarageScreen(host)) }
@@ -278,6 +277,11 @@ class MainMenuScreen(host: GameHost) : Screen(host) {
         icons.addView(iconTile("⚙", str(R.string.menu_settings), Ui.GREEN, null) { host.push(SettingsScreen(host)) },
             LinearLayout.LayoutParams(0, Ui.WRAP, 1f).also { it.marginStart = Ui.dp(8f) })
         rail.addView(icons, LinearLayout.LayoutParams(w, Ui.WRAP).also { it.topMargin = Ui.dp(10f) })
+        // v1.0.0 build 4: online gift codes and local (Wi-Fi / hotspot) multiplayer
+        val icons2 = Ui.hbox(ctx)
+        icons2.addView(iconTile("🎁", str(R.string.menu_gift), Ui.PINK, null) { host.push(GiftCodeScreen(host)) }, LinearLayout.LayoutParams(0, Ui.WRAP, 1f))
+        //MP_TILE
+        rail.addView(icons2, LinearLayout.LayoutParams(w, Ui.WRAP).also { it.topMargin = Ui.dp(8f) })
         return rail
     }
 

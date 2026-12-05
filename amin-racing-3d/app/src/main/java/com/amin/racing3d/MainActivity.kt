@@ -750,10 +750,7 @@ class MainActivity : Activity(), GameHost, GameListener, RendererCallbacks, HudV
         val mode = cfg.mode
         val car = selectedOwnedCar()
         val color = save.paintColor(car)
-        val lSpeed = save.upgradeLevel(car, GameData.UPG_SPEED)
-        val lHandling = save.upgradeLevel(car, GameData.UPG_HANDLING)
-        val lBrakes = save.upgradeLevel(car, GameData.UPG_BRAKES)
-        val lNitro = save.upgradeLevel(car, GameData.UPG_NITRO)
+        val lv = save.upgradeLevels(car)
         val cus = save.customs(car)
         renderer.playerCustom = cus
         inRace = true
@@ -767,7 +764,7 @@ class MainActivity : Activity(), GameHost, GameListener, RendererCallbacks, HudV
         applySettings()
         glView.queueEvent {
             world.paused = false
-            world.configureCar(car, color, lSpeed, lHandling, lBrakes, lNitro)
+            world.configureCar(car, color, lv)
             world.flameStyle = cus[GameData.CUS_FLAME]
             world.taxiInEndless = save.prefInt("taxi_endless", 1) == 1
             world.taxiCareerRides = save.prefInt("stat_taxi_rides")
@@ -825,13 +822,10 @@ class MainActivity : Activity(), GameHost, GameListener, RendererCallbacks, HudV
         if (!inRace || !save.isCarOwned(car)) return
         save.selectedCar = car
         val color = save.paintColor(car)
-        val lS = save.upgradeLevel(car, GameData.UPG_SPEED)
-        val lH = save.upgradeLevel(car, GameData.UPG_HANDLING)
-        val lB = save.upgradeLevel(car, GameData.UPG_BRAKES)
-        val lN = save.upgradeLevel(car, GameData.UPG_NITRO)
+        val lv = save.upgradeLevels(car)
         val cus = save.customs(car)
         renderer.playerCustom = cus
-        glView.queueEvent { world.swapCar(car, color, lS, lH, lB, lN); world.flameStyle = cus[GameData.CUS_FLAME] }
+        glView.queueEvent { world.swapCar(car, color, lv); world.flameStyle = cus[GameData.CUS_FLAME] }
         resumeRace()
     }
 
