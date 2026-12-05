@@ -1,0 +1,20 @@
+*.iml
+.gradle/
+local.properties
+.idea/
+.DS_Store
+build/
+captures/
+.externalNativeBuild
+.cxx
+*.apk
+*.ap_
+*.aab
+keystore.properties
+*.jks
+*.p12
+*.keystore
+secrets.properties
+# CI signing material is intentionally committed (self-signed, no secrets API access).
+!ci/rbu_release.p12
+!ci/keystore.properties

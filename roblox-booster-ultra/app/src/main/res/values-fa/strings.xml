@@ -1,0 +1,263 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">روبلاکس بوستر اولترا</string>
+
+    <!-- Navigation -->
+    <string name="tab_dashboard">خانه</string>
+    <string name="tab_performance">بوست</string>
+    <string name="tab_fps">فریم</string>
+    <string name="tab_network">شبکه</string>
+    <string name="tab_more">ابزارها</string>
+    <string name="action_back">بازگشت</string>
+    <string name="action_settings">تنظیمات</string>
+
+    <!-- Dashboard -->
+    <string name="dashboard_title">داشبورد گیمینگ</string>
+    <string name="dashboard_device">دستگاه</string>
+    <string name="dashboard_ram">حافظه</string>
+    <string name="dashboard_cpu">پردازنده</string>
+    <string name="dashboard_battery">باتری</string>
+    <string name="dashboard_temperature">دما</string>
+    <string name="dashboard_network">شبکه</string>
+    <string name="dashboard_status">وضعیت عملکرد</string>
+    <string name="dashboard_session">سشن بازی</string>
+    <string name="session_start">شروع سشن</string>
+    <string name="session_stop">توقف</string>
+    <string name="session_running">سشن در حال اجرا</string>
+    <string name="quick_actions">اقدامات سریع</string>
+    <string name="open_panel">پنل شناور</string>
+    <string name="clean_now">پاک‌سازی الآن</string>
+    <string name="open_roblox">باز کردن روبلاکس</string>
+    <string name="view_fps_center">باز کردن مرکز فریم</string>
+    <string name="cores">%1$d هسته</string>
+    <string name="used_of">%1$s از %2$s</string>
+    <string name="not_measured">هنوز اندازه‌گیری نشده</string>
+
+    <!-- Status levels -->
+    <string name="status_optimal">ایده‌آل</string>
+    <string name="status_good">خوب</string>
+    <string name="status_strained">فشارناک</string>
+    <string name="status_low_ram">فشار حافظه</string>
+    <string name="status_high_cpu">پردازنده شلوغ</string>
+    <string name="status_thermal">خطر گرمای بیش از حد</string>
+    <string name="status_unknown">نامشخص</string>
+    <string name="advice_optimal">دستگاه شما هم‌اکنون در بهترین شرایط بازی است.</string>
+    <string name="advice_good">شرایط خوب است. برای فضای بیشتر چند برنامه پس‌زمینه را ببندید.</string>
+    <string name="advice_strained">عملکرد محدود است. حافظه را آزاد کنید و هنگام بازی شارژ نکنید.</string>
+    <string name="advice_low_ram">حافظه آزاد کم است. از پاک‌سازی یک‌لمسی استفاده کنید و برنامه‌های سنگین پس‌زمینه را ببندید.</string>
+    <string name="advice_high_cpu">بار پردازنده بالاست. قبل از سشن طولانی اجازه دهید کارهای پس‌زمینه تمام شوند.</string>
+    <string name="advice_thermal">دستگاه در حال گرم شدن است. کمی استراحت دهید یا روشنایی را کم کنید.</string>
+
+    <!-- Performance center -->
+    <string name="perf_title">مرکز عملکرد</string>
+    <string name="perf_live_memory">حافظه زنده</string>
+    <string name="perf_available">در دسترس</string>
+    <string name="perf_used">استفاده‌شده</string>
+    <string name="perf_total">کل</string>
+    <string name="perf_cpu_usage">مصرف پردازنده</string>
+    <string name="perf_cpu_hint">از /proc/stat در یک بازه کوتاه نمونه‌برداری می‌شود. اگر سیستم دسترسی را مسدود کند N/A نمایش داده می‌شود.</string>
+    <string name="perf_battery_section">باتری</string>
+    <string name="perf_level">سطح شارژ</string>
+    <string name="perf_batt_temp">دمای باتری</string>
+    <string name="perf_charging">در حال شارژ</string>
+    <string name="perf_not_charging">در حال شارژ نیست</string>
+    <string name="perf_device_info">اطلاعات دستگاه</string>
+    <string name="perf_background">فعالیت پس‌زمینه</string>
+    <string name="perf_bg_hint">جابه‌جایی‌های اخیر برنامه‌ها که این برنامه اجازه دیدنشان را دارد.</string>
+    <string name="perf_bg_none">در ۳۰ دقیقه اخیر چیزی دیده نشد.</string>
+    <string name="perf_bg_limited">اندروید دسترسی دیدن فرایندهای دیگر برنامه‌ها را محدود می‌کند. برای نمای واقعی، دسترسی مصرف را بدهید.</string>
+    <string name="grant_usage_access">دادن دسترسی مصرف</string>
+    <string name="perf_cleanup">پاک‌سازی یک‌لمسی</string>
+    <string name="perf_cleanup_desc">فقط فایل‌های موقت و کش همین برنامه را پاک می‌کند. هرگز به داده خصوصی برنامه‌های دیگر دست نمی‌زند.</string>
+    <string name="perf_cleanup_run">پاک کردن کش من</string>
+    <string name="perf_cleanup_result">%1$s از روبلاکس بوستر اولترا آزاد شد</string>
+    <string name="perf_cleanup_none">الان چیزی برای پاک کردن نیست</string>
+    <string name="perf_cleanup_running">در حال پاک‌سازی…</string>
+    <string name="perf_safe_note">این برنامه اندازه‌گیری واقعی گزارش می‌کند و فقط فایل‌های خودش را پاک می‌کند. پردازنده/پردازشگر گرافیکی را فراتر از محدودیت دستگاه مجبور نمی‌کند و حافظه خصوصی برنامه‌های دیگر را خالی نمی‌کند.</string>
+
+    <!-- FPS center -->
+    <string name="fps_title">مرکز فریم</string>
+    <string name="fps_current">FPS رابط بوستر</string>
+    <string name="fps_avg">میانگین</string>
+    <string name="fps_min">۱٪ کمینه</string>
+    <string name="fps_jank">فریم‌های لرزش</string>
+    <string name="fps_frame_time">زمان فریم</string>
+    <string name="fps_history">تاریخچه عملکرد</string>
+    <string name="fps_stability">پایداری فریم</string>
+    <string name="fps_stable">پایدار</string>
+    <string name="fps_ok">قابل قبول</string>
+    <string name="fps_unstable">ناپایدار</string>
+    <string name="fps_start">شروع اندازه‌گیری</string>
+    <string name="fps_stop">توقف</string>
+    <string name="fps_explain_title">درباره FPS روبلاکس</string>
+    <string name="fps_explain_body">APIهای عمومی اندروید نمی‌توانند حلقه رندر برنامه دیگری را بخوانند؛ به همین دلیل این مرکز خودِ رابط بوستر را با Choreographer اندازه‌گیری می‌کند — عددی واقعی، اما نه FPS روبلاکس. روبلاکس نرخ فریم خودش را داخل بازی نشان می‌دهد (Menu → Settings → Statistics در پلتفرم‌های پشتیبانی‌شده). برای پایش سطح سیستم از GPUWatch / Game Dashboard اندروید یا گیم‌بواستر گوشی خود استفاده کنید.</string>
+    <string name="fps_system_tools">ابزارهای بازی سیستم</string>
+    <string name="fps_tools_none">ابزار بازی سازنده‌ای روی این دستگاه دیده نشد.</string>
+    <string name="fps_open_tool">باز کردن</string>
+    <string name="fps_units_ms">میلی‌ثانیه</string>
+
+    <!-- Network center -->
+    <string name="net_title">مرکز شبکه</string>
+    <string name="net_status">وضعیت اتصال</string>
+    <string name="net_connected">متصل</string>
+    <string name="net_disconnected">قطع</string>
+    <string name="net_type_wifi">وای‌فای</string>
+    <string name="net_type_mobile">داده سیار</string>
+    <string name="net_type_ethernet">اترنت</string>
+    <string name="net_type_other">سایر</string>
+    <string name="net_validated">اینترنت تأیید شد</string>
+    <string name="net_not_validated">تأیید اینترنت ندارد</string>
+    <string name="net_ping">پینگ</string>
+    <string name="net_ping_internet">پینگ اینترنت (8.8.8.8)</string>
+    <string name="net_ping_cloudflare">پینگ کلادفلر (1.1.1.1)</string>
+    <string name="net_ping_roblox">پینگ وب روبلاکس (roblox.com)</string>
+    <string name="net_ping_run">آزمایش الآن</string>
+    <string name="net_ping_running">در حال آزمایش…</string>
+    <string name="net_loss">اتلاف بسته</string>
+    <string name="net_latency_graph">پایداری اتصال</string>
+    <string name="net_speed">سرعت‌سنج</string>
+    <string name="net_download">دانلود</string>
+    <string name="net_upload">آپلود</string>
+    <string name="net_speed_run">اجرای سرعت‌سنج</string>
+    <string name="net_speed_running">در حال آزمایش… برنامه را باز نگه دارید.</string>
+    <string name="net_speed_result">%1$s در %2$s</string>
+    <string name="net_dns">تشخیص DNS</string>
+    <string name="net_dns_run">حل دامنه‌های آزمایشی</string>
+    <string name="net_dns_running">در حال حل…</string>
+    <string name="net_dns_time">حل شد در %1$s میلی‌ثانیه</string>
+    <string name="net_disclaimer_title">پینگ اینترنت در برابر پینگ سرور روبلاکس</string>
+    <string name="net_disclaimer">پینگ اینترنت زمان رفت و برگشت تا یک میزبان عمومی را می‌سنجد (اندازه‌گیری ICMP/TCP واقعی). پینگ روبلاکس یعنی تأخیر بین دستگاه شما و سرور بازی‌ای که وارد شده‌اید — روبلاکس داخل بازی گزارش می‌کند (Settings → Network Debug / Statistics). این برنامه به اتصال‌های خصوصی سرور بازی روبلاکس دسترسی ندارد؛ بنابراین هرگز پینگ اینترنت را «پینگ روبلاکس» معرفی نمی‌کند.</string>
+
+    <!-- Graphics center -->
+    <string name="gfx_title">مرکز گرافیک</string>
+    <string name="gfx_profiles">پروفایل‌ها</string>
+    <string name="gfx_low">کم</string>
+    <string name="gfx_medium">متوسط</string>
+    <string name="gfx_high">زیاد</string>
+    <string name="gfx_ultra">اولترا</string>
+    <string name="gfx_profile_saved">پروفایل ذخیره شد: %1$s</string>
+    <string name="gfx_save_profile">ذخیره به‌عنوان پروفایل من</string>
+    <string name="gfx_my_profile">پروفایل من: %1$s</string>
+    <string name="gfx_copy">کپی چک‌لیست</string>
+    <string name="gfx_copied">چک‌لیست کپی شد</string>
+    <string name="gfx_low_desc">بیشترین پایداری فریم روی GPUهای ضعیف. هدف ۳۰ تا ۶۰ فریم با کمترین تفاوت کیفیت بین فریم‌ها.</string>
+    <string name="gfx_med_desc">تعادل ظاهر و دما. بهترین انتخاب برای گوشی‌های میان‌رده در سشن‌های طولانی.</string>
+    <string name="gfx_high_desc">تصاویر شفاف‌تر وقتی دستگاه خنک است و باتری بالای ۴۰٪ است.</string>
+    <string name="gfx_ultra_desc">بهترین ظاهر روی پرچم‌دارها. گرمای بیشتر، مصرف باتری سریع‌تر و احتمال افت فریم.</string>
+    <string name="gfx_stability_section">توصیه‌های پایداری FPS</string>
+    <string name="gfx_stability_body">یک سطح کیفیت انتخاب کنید و همان را نگه دارید — پرش بین تنظیمات زمان‌بندی فریم را بدتر می‌کند. برنامه‌های پس‌زمینه را ببندید، هنگام بازی قاب گوشی را درآورید و فقط در صورت نیاز شارژ کنید (گرما عملکرد پیوسته را می‌کشد).</string>
+    <string name="gfx_resolution_section">وضوح و نمایشگر</string>
+    <string name="gfx_resolution_body">روبلاکس با وضوح صفحه شما رندر می‌کند. وضوح نمایشگر پایین‌تر (جایی که گوشی اجازه می‌دهد) بار GPU را کم می‌کند. فیلترهای اضافی نمایشگر و پوشش‌های همیشه‌فعال را هنگام بازی خاموش کنید.</string>
+    <string name="gfx_battery_section">صرفه‌جویی باتری</string>
+    <string name="gfx_battery_body">روشنایی صفحه را کم کنید، Battery Saver را روشن کنید، شارژ را تا ۸۰–۹۰٪ نگه دارید و تایمر سشن را موقع تمام شدن بازی ببندید. حالت صرفه‌جویی ممکن است نرخ تازه‌سازی را محدود کند — این طبیعی است.</string>
+    <string name="gfx_refresh_section">نرخ تازه‌سازی</string>
+    <string name="gfx_refresh_body">۶۰ هرتز سازگارترین و کم‌مصرف‌ترین نرخ است. ۹۰/۱۲۰ هرتز روان‌تر است اما فقط وقتی مهم است که بازی واقعاً به همان تعداد فریم برسد — و باتری را سریع‌تر مصرف می‌کند. در صورت امکان نرخ تازه‌سازی را برای هر بازی جدا تنظیم کنید.</string>
+    <string name="gfx_ingame_section">گرافیک داخل روبلاکس</string>
+    <string name="gfx_ingame_body">در روبلاکس: روی آیکون Roblox بزنید → Settings → Graphics Mode را روی Manual بگذارید → کیفیت گرافیک را با نوارها تنظیم کنید (نوار کمتر = سریع‌تر). سایه/نور پردازش‌های اختیاری را در تنظیمات خود تجربه‌ها خاموش کنید. این مراحل از رابط خودِ روبلاکس خوانده می‌شود؛ این برنامه هرگز به فایل‌های خصوصی روبلاکس دست نمی‌زند.</string>
+    <string name="gfx_disclaimer">این مرکز یک راهنمای حرفه‌ای است. فایل‌های گرافیکی خصوصی روبلاکس را تغییر نمی‌دهد، تنظیمات را تزریق نمی‌کند و گزینه‌های پشتیبانی‌نشده را مجبور نمی‌کند — روبلاکس تعیین می‌کند دستگاه شما چه چیزی را می‌تواند عوض کند.</string>
+
+    <!-- Game launcher -->
+    <string name="launch_title">لانچر بازی</string>
+    <string name="launch_installed">روبلاکس نصب است</string>
+    <string name="launch_missing">روبلاکس روی این دستگاه پیدا نشد</string>
+    <string name="launch_version">نسخه</string>
+    <string name="launch_last">آخرین اجرا</string>
+    <string name="launch_last_never">هرگز (از این برنامه)</string>
+    <string name="launch_last_usage">آخرین استفاده (سیستم)</string>
+    <string name="launch_play">اجرا کردن روبلاکس</string>
+    <string name="launch_store">دریافت روبلاکس</string>
+    <string name="launch_app_settings">تنظیمات برنامه روبلاکس</string>
+    <string name="launch_panel">بازگشت به پنل شناور</string>
+    <string name="launch_refresh">تازه‌سازی وضعیت</string>
+    <string name="launch_hint">اجرا، روبلاکس را مستقیم باز می‌کند. پنل شناور حین بازی روی آن باقی می‌ماند (کافی است یک بار مجوز overlay بدهید).</string>
+
+    <!-- More hub -->
+    <string name="more_title">ابزارها</string>
+    <string name="more_graphics">مرکز گرافیک</string>
+    <string name="more_graphics_desc">پروفایل کم تا اولترا و راهنمای صادقانه</string>
+    <string name="more_launcher">لانچر بازی</string>
+    <string name="more_launcher_desc">شناسایی، اجرا و مدیریت روبلاکس</string>
+    <string name="more_settings">تنظیمات</string>
+    <string name="more_settings_desc">زبان، ظاهر، پنل، پشتیبان</string>
+    <string name="more_security">امنیت و سازگاری</string>
+    <string name="more_security_desc">مجوزها، حریم خصوصی، کارهایی که هرگز انجام نمی‌شود</string>
+
+    <!-- Settings -->
+    <string name="set_title">تنظیمات</string>
+    <string name="set_language">زبان</string>
+    <string name="set_lang_system">پیش‌فرض سیستم</string>
+    <string name="set_lang_en">English</string>
+    <string name="set_lang_fa">فارسی</string>
+    <string name="set_theme">پوسته</string>
+    <string name="set_theme_system">پیروی از سیستم</string>
+    <string name="set_theme_dark">همیشه تاریک</string>
+    <string name="set_theme_light">همیشه روشن</string>
+    <string name="set_accent">رنگ تأکیدی</string>
+    <string name="set_accent_red">قرمز نئونی</string>
+    <string name="set_accent_crimson">زرشکی</string>
+    <string name="set_accent_orange">نارنجی</string>
+    <string name="set_accent_green">سبز</string>
+    <string name="set_accent_blue">آبی</string>
+    <string name="set_accent_violet">بنفش</string>
+    <string name="set_haptics">بازخورد لمسی</string>
+    <string name="set_haptics_test">تست لرزش</string>
+    <string name="set_sounds">افکت‌های صوتی</string>
+    <string name="set_sounds_test">تست صدا</string>
+    <string name="set_panel">پنل شناور</string>
+    <string name="set_panel_size">اندازه پنل</string>
+    <string name="set_size_small">کوچک</string>
+    <string name="set_size_medium">متوسط</string>
+    <string name="set_size_large">بزرگ</string>
+    <string name="set_panel_opacity">شفافیت پنل</string>
+    <string name="set_panel_fps_badge">نمایش نشان FPS روی دکمه</string>
+    <string name="set_notifications">اعلان‌ها</string>
+    <string name="set_notif_session">یادآوری‌های سشن</string>
+    <string name="set_notif_session_hint">اعلان foreground پنل تا وقتی پنل فعال است همیشه دیده می‌شود — الزام اندروید است، پس چیزی پنهان اجرا نمی‌شود.</string>
+    <string name="set_backup">پشتیبان و بازیابی</string>
+    <string name="set_backup_export">برون‌بری تنظیمات</string>
+    <string name="set_backup_import">درون‌ریزی تنظیمات</string>
+    <string name="set_backup_done">پشتیبان نوشته شد</string>
+    <string name="set_backup_loaded">تنظیمات بازیابی شد</string>
+    <string name="set_backup_error">خواندن این فایل ممکن نشد</string>
+    <string name="set_about">درباره</string>
+    <string name="set_version">نسخه ۱.۰.۰</string>
+    <string name="set_battery_opt">زنده نگه داشتن پنل</string>
+    <string name="set_battery_opt_desc">از اندروید بخواهید بهینه‌سازی باتری را برای overlay نادیده بگیرد (اختیاری).</string>
+
+    <!-- Overlay permission -->
+    <string name="overlay_need_title">مجوز overlay لازم است</string>
+    <string name="overlay_need_body">پنل گیمینگ شناور از سیستم رسمی overlay اندروید استفاده می‌کند. «نمایش روی برنامه‌های دیگر» را برای روبلاکس بوستر اولترا بدهید.</string>
+    <string name="overlay_grant">دادن مجوز</string>
+    <string name="overlay_ready">مجوز overlay داده شد</string>
+    <string name="notif_channel_panel">پنل بازی</string>
+    <string name="notif_channel_panel_desc">کنترل‌های دیده‌شده برای پنل بازی شناور</string>
+    <string name="notif_channel_session">یادآوری سشن</string>
+    <string name="notif_channel_session_desc">یادآوری‌های زمان سشن هنگام اجرای سشن بازی</string>
+    <string name="notif_panel_text">پنل فعال است — برای باز کردن روبلاکس بوستر اولترا بزنید</string>
+    <string name="notif_action_stop">توقف پنل</string>
+
+    <!-- Security -->
+    <string name="sec_title">امنیت و سازگاری</string>
+    <string name="sec_native">۱۰۰٪ کاتلین بومی — بدون WebView</string>
+    <string name="sec_root">هرگز نیاز به روت ندارد</string>
+    <string name="sec_no_inject">بدون تزریق حافظه، بدون اکسپلویت، بدون دور زدن ضدتقلب</string>
+    <string name="sec_no_hidden">بدون سرویس پس‌زمینه پنهان — پنل به‌صورت foreground service دیده‌شده اجرا می‌شود</string>
+    <string name="sec_permissions">فقط مجوزهای ضروری، همراه با توضیح</string>
+    <string name="sec_privacy">بدون حساب، بدون ردیابی؛ هیچ داده‌ای از گوشی خارج نمی‌شود مگر میزبان‌هایی که خودتان پینگ/سرعت‌سنجی می‌کنید</string>
+    <string name="sec_minos">پشتیبانی از اندروید ۸ به بالا و بهینه برای گوشی‌های ضعیف (مثل گلکسی A13)</string>
+
+    <!-- Common -->
+    <string name="common_enable">فعال‌سازی</string>
+    <string name="common_grant">اجازه</string>
+    <string name="common_retry">تلاش دوباره</string>
+    <string name="common_error">مشکلی پیش آمد: %1$s</string>
+    <string name="common_na">ناموجود</string>
+    <string name="common_on">روشن</string>
+    <string name="common_off">خاموش</string>
+    <string name="common_copy">کپی</string>
+    <string name="common_done">انجام شد</string>
+    <string name="common_permission_needed">مجوز لازم است</string>
+    <string name="unit_percent">%1$d٪</string>
+    <string name="unit_ms">%1$s میلی‌ثانیه</string>
+    <string name="unit_mbps">%1$s مگابیت</string>
+</resources>

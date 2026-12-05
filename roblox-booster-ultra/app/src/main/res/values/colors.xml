@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="black">#0A0A0C</color>
+    <color name="panel_black">#E60D0D10</color>
+    <color name="neon_red">#FF2E4D</color>
+    <color name="neon_red_dim">#B3FF2E4D</color>
+    <color name="white">#FFFFFFFF</color>
+    <color name="ic_launcher_background">#0A0A0C</color>
+</resources>
