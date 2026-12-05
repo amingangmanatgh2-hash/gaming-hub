@@ -1,3 +1,6 @@
+import java.io.File
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -20,7 +23,7 @@ android {
         create("release") {
             // 1) Environment variables (GitHub Actions secrets) take priority.
             val envPath = System.getenv("RELEASE_KEYSTORE_PATH")
-                ?.takeIf { it.isNotBlank() && java.io.File(it).exists() }
+                ?.takeIf { it.isNotBlank() && File(it).exists() }
             // 2) Fallback: committed CI keystore properties (self-signed).
             val propsFile = rootProject.file("ci/keystore.properties")
             when {
@@ -31,7 +34,7 @@ android {
                     keyPassword = System.getenv("RELEASE_KEY_PASSWORD")
                 }
                 propsFile.exists() -> {
-                    val props = java.util.Properties()
+                    val props = Properties()
                     propsFile.inputStream().use { props.load(it) }
                     storeFile = rootProject.file(props.getProperty("path", "ci/rbu_release.p12"))
                     storePassword = props.getProperty("storePassword")
