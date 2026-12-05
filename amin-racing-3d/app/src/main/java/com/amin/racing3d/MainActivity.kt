@@ -344,6 +344,13 @@ class MainActivity : Activity(), GameHost, GameListener, RendererCallbacks, HudV
             return
         }
         i.removeExtra(EXTRA_DEMO)
+        // v2.3 multiplayer test steps that act on the running session (must not quit the match first)
+        when (demo) {
+            "mpstart" -> { com.amin.racing3d.ui.MpHub.session?.startMatch(); return }
+            "mpend" -> { com.amin.racing3d.ui.MpHub.session?.endMatchNow(); return }
+            "mppause" -> { pauseRace(); return }
+            "mpresume" -> { resumeRace(); return }
+        }
         if (i.hasExtra("gfx")) {
             save.graphics = i.getIntExtra("gfx", save.graphics)
             save.autoQuality = false
@@ -430,7 +437,36 @@ class MainActivity : Activity(), GameHost, GameListener, RendererCallbacks, HudV
                     replaceTop(com.amin.racing3d.ui.PhotoModeScreen(this, 2.55f, 0.18f, 6.5f))
                 }
             }
+            // v2.3 local multiplayer: screens, and a room with a scripted loopback second player
+            "mp" -> { leaveMultiplayer() }
+            "mpbrowse" -> { leaveMultiplayer(); push(com.amin.racing3d.ui.MpBrowserScreen(this)) }
+            "mphost" -> debugMpHost(i)
             else -> replaceAll(MainMenuScreen(this))
+        }
+    }
+
+    private var mpBot: com.amin.racing3d.net.MpDebugBot? = null
+
+    /** debug: opens a room with the given settings; "bot" adds a scripted player over 127.0.0.1 */
+    private fun debugMpHost(i: Intent) {
+        mpBot?.stop(); mpBot = null
+        com.amin.racing3d.ui.MpHub.leave()
+        val st = com.amin.racing3d.net.RoomSettings(
+            name = i.getStringExtra("room") ?: "CI room", maxPlayers = 4,
+            mode = i.getIntExtra("mpmode", 0).coerceIn(0, com.amin.racing3d.net.MpProto.NUM_MODES - 1),
+            timeLimit = i.getIntExtra("mptime", 0), checkpoints = i.getIntExtra("mpcps", 6), startPoint = i.getIntExtra("mpstartpt", 0),
+            collisions = true, traffic = i.getIntExtra("mptraffic", 1), tod = i.getIntExtra("mptod", 0))
+        val car = selectedOwnedCar()
+        try {
+            val sess = com.amin.racing3d.net.MpSession.host(BuildConfig.VERSION_CODE, com.amin.racing3d.ui.MpHub.playerName(save), car, save.paintColor(car),
+                GameData.cars.size, st, i.getStringExtra("pass") ?: "")
+            com.amin.racing3d.ui.MpHub.attach(this, sess)
+            replaceAll(MainMenuScreen(this))
+            push(com.amin.racing3d.ui.MultiplayerScreen(this))
+            push(com.amin.racing3d.ui.MpLobbyScreen(this))
+            if (i.getBooleanExtra("bot", false)) mpBot = com.amin.racing3d.net.MpDebugBot(BuildConfig.VERSION_CODE, sess, GameData.cars.size)
+        } catch (e: Exception) {
+            toast("MP host failed: " + e.message, Ui.RED)
         }
     }
 
@@ -839,6 +875,7 @@ class MainActivity : Activity(), GameHost, GameListener, RendererCallbacks, HudV
     }
 
     override fun leaveMultiplayer() {
+        mpBot?.stop(); mpBot = null
         com.amin.racing3d.ui.MpHub.leave()
         if (mpMatch != null && inRace) leaveMpRace()
         mpMatch = null

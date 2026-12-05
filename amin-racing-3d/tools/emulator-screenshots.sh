@@ -221,6 +221,37 @@ demo 30 --es demo race --ei mode 8 --ei env 0 --ei tod 2 --ei weather 1 --ei car
 shot 60-city-night-rain
 alive city || exit 1
 
+# ---------------------------------------------------------------- v2.3: local multiplayer
+# One emulator: the app hosts a room and a scripted second player (debug only) joins it through the
+# real UDP stack on 127.0.0.1. This checks the app-side flow; real two-phone play is on the device checklist.
+demo 8 --es demo mp
+shot 61-mp-home
+demo 10 --es demo mpbrowse
+shot 62-mp-room-browser
+demo 10 --es demo mphost --ei mpmode 0 --ez bot true --ei car 0 --ei gfx 1 --ez autogas false --ei control 1 --ez fps false
+shot 63-mp-lobby-host-and-bot
+demo 3 --es demo mpstart
+shot 64-mp-countdown
+sleep 9
+shot 65-mp-free-roam-remote-car
+sleep 3
+shot 66-mp-free-roam-later
+demo 3 --es demo mppause
+shot 67-mp-pause-menu
+demo 2 --es demo mpresume
+demo 6 --es demo mpend
+shot 68-mp-results-free-roam
+alive mp-free || exit 1
+demo 10 --es demo mphost --ei mpmode 2 --ei mpcps 4 --ei mptime 600 --ei mptraffic 0 --ez bot true --ei car 3 --ei gfx 1
+demo 12 --es demo mpstart
+shot 69-mp-street-race-hud
+sleep 25
+shot 70-mp-street-race-later
+demo 6 --es demo mpend
+shot 71-mp-results-race
+alive mp-race || exit 1
+demo 4 --es demo mp
+
 # ---------------------------------------------------------------- English UI (fresh launch)
 adb shell am force-stop "$PKG"
 sleep 1
