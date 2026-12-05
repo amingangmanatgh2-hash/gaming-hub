@@ -1,98 +1,63 @@
-name: Roblox Booster Ultra — Build & Release APK
+name: Roblox Booster Ultra Build and Release
 
 on:
   push:
-    branches: [ Main, main, master, 'arena/**' ]
-    paths: [ 'roblox-booster-ultra/**' ]
-    tags: [ 'rbu-v*' ]
+    branches: ['Main', 'main', 'master', 'arena/**']
+    paths:
+      - 'roblox-booster-ultra/**'
+      - '.github/workflows/roblox-booster-ultra.yml'
   workflow_dispatch:
-
-permissions:
-  contents: write
 
 jobs:
   build:
+    name: Build signed release APK
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: roblox-booster-ultra
-
+    timeout-minutes: 45
+    permissions:
+      contents: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install SDK packages
-        run: sdkmanager "platforms;android-34" "build-tools;34.0.0" "platform-tools"
-
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v3
+        uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Decode release keystore
-        env:
-          KEYSTORE_BASE64: ${{ secrets.RBU_KEYSTORE_BASE64 }}
+      - name: Android SDK (download only if absent)
         run: |
-          if [ -n "$KEYSTORE_BASE64" ]; then
-            printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/rbu_release.p12"
-            echo "KEYSTORE_READY=1" >> "$GITHUB_ENV"
-            echo "Release keystore decoded."
-          else
-            echo "KEYSTORE_READY=0" >> "$GITHUB_ENV"
-            echo "::warning::RBU_KEYSTORE_BASE64 secret missing - APK will be unsigned."
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          if [ ! -d "$ANDROID_HOME/platforms/android-34" ] || [ ! -d "$ANDROID_HOME/build-tools/34.0.0" ]; then
+            sdkmanager 'platforms;android-34' 'build-tools;34.0.0'
           fi
 
       - name: Build release APK
-        env:
-          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RBU_KEYSTORE_PASSWORD }}
-          RELEASE_KEY_ALIAS: ${{ secrets.RBU_KEY_ALIAS }}
-          RELEASE_KEY_PASSWORD: ${{ secrets.RBU_KEY_PASSWORD }}
+        working-directory: roblox-booster-ultra
         run: |
-          if [ "$KEYSTORE_READY" = "1" ]; then
-            export RELEASE_KEYSTORE_PATH="$RUNNER_TEMP/rbu_release.p12"
-          else
-            export RELEASE_KEYSTORE_PATH=""
-          fi
-          gradle :app:assembleRelease --no-daemon --stacktrace
+          set -o pipefail
+          gradle :app:assembleRelease --no-daemon 2>&1 | tee /tmp/rbu-gradle.log || {
+            echo "::error::$(tail -n 30 /tmp/rbu-gradle.log | tr '\n' ' ')"
+            exit 1
+          }
 
-      - name: Package APK
+      - name: Package and verify APK
         run: |
-          APK=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          APK=$(find roblox-booster-ultra/app/build/outputs/apk/release -name '*.apk' | head -n 1)
           test -n "$APK"
           cp "$APK" RobloxBoosterUltra-v1.0.0.apk
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose RobloxBoosterUltra-v1.0.0.apk
           ls -la RobloxBoosterUltra-v1.0.0.apk
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
           name: RobloxBoosterUltra-v1.0.0
-          path: roblox-booster-ultra/RobloxBoosterUltra-v1.0.0.apk
+          path: RobloxBoosterUltra-v1.0.0.apk
           if-no-files-found: error
-
-      - name: Create GitHub Release (tags only)
-        if: startsWith(github.ref, 'refs/tags/rbu-v')
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" RobloxBoosterUltra-v1.0.0.apk --clobber
-          else
-            gh release create "$GITHUB_REF_NAME" RobloxBoosterUltra-v1.0.0.apk \
-              --title "Roblox Booster Ultra v1.0.0" \
-              --notes "Native Android performance companion for Roblox — version 1.0.0.
-
-**Install:** download the APK, open it, allow 'Install unknown apps' for your browser/file manager if prompted.
-
-**Requirements:** Android 8.0+ (API 26), no root required.
-
-Every metric in this build comes from real system APIs (ActivityManager, BatteryManager, /proc/stat, Choreographer, ConnectivityManager, sockets). The floating panel uses the official SYSTEM_ALERT_WINDOW overlay permission. Persian (RTL) + English UI."
-          fi
+          retention-days: 30
