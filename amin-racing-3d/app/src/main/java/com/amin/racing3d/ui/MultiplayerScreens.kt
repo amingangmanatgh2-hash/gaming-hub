@@ -548,7 +548,7 @@ class MpLobbyScreen(host: GameHost) : Screen(host) {
             if (sess?.isHost == true) {
                 val ips = MpNet.localIpv4s()
                 ip.addView(Ui.text(ctx, "📡 " + tx("IP این گوشی (برای ورود دستی): ", "This phone's IP (manual join): ") +
-                    (if (ips.isEmpty()) tx("شبکه‌ای نیست", "no network") else ips.joinToString("  ") { mpIp(it) }), 12f, Ui.YELLOW), Ui.lp(topDp = 6f))
+                    (if (ips.isEmpty()) tx("شبکه‌ای نیست", "no network") else ips.joinToString("  ") { mpIp(it) }), 12f, Ui.YELLOW).uiDir(), Ui.lp(topDp = 6f))
                 ip.addView(Ui.button(ctx, "⚙  " + tx("تنظیمات اتاق", "Room settings"), Ui.CYAN, false, 14f) { host.push(MpCreateScreen(host, true)) }, Ui.lp(topDp = 10f))
             }
             right.addView(ip, Ui.lp())
