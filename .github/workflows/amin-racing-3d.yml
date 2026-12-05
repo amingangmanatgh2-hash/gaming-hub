@@ -252,6 +252,21 @@ jobs:
           done
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add ci-output/amin-racing-3d amin-racing-3d/docs/screenshots
-          git commit -m "ci(amin-racing-3d): emulator screenshots and logcat [skip ci]" || exit 0
-          for i in 1 2 3; do git pull --rebase origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && break; sleep 5; done
+          # Commit on top of the latest branch head. A rebase could hit binary conflicts on the
+          # screenshots (for example with a report from a cancelled run), which silently lost reports.
+          tmp=$(mktemp -d)
+          cp -r ci-output/amin-racing-3d "$tmp/ci"
+          cp -r amin-racing-3d/docs/screenshots "$tmp/shots"
+          for i in 1 2 3; do
+            git fetch -q origin "${GITHUB_REF_NAME}" && git reset -q --hard FETCH_HEAD || { sleep 5; continue; }
+            rm -rf ci-output/amin-racing-3d && mkdir -p ci-output amin-racing-3d/docs/screenshots
+            cp -r "$tmp/ci" ci-output/amin-racing-3d
+            cp -r "$tmp/shots/." amin-racing-3d/docs/screenshots/
+            git add -A ci-output/amin-racing-3d amin-racing-3d/docs/screenshots
+            if git diff --cached --quiet; then echo "nothing to commit"; exit 0; fi
+            git commit -q -m "ci(amin-racing-3d): emulator screenshots and logcat [skip ci]"
+            git push origin "HEAD:${GITHUB_REF_NAME}" && exit 0
+            sleep 5
+          done
+          echo "::error::could not push the emulator report"
+          exit 1
