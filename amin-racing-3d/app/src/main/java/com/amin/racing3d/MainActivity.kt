@@ -438,6 +438,7 @@ class MainActivity : Activity(), GameHost, GameListener, RendererCallbacks, HudV
                 }
             }
             // v2.3 local multiplayer: screens, and a room with a scripted loopback second player
+            "gift" -> { replaceAll(MainMenuScreen(this)); push(com.amin.racing3d.ui.GiftCodeScreen(this)) }
             "mp" -> { leaveMultiplayer() }
             "mpbrowse" -> { leaveMultiplayer(); push(com.amin.racing3d.ui.MpBrowserScreen(this)) }
             "mphost" -> debugMpHost(i)
@@ -789,6 +790,7 @@ class MainActivity : Activity(), GameHost, GameListener, RendererCallbacks, HudV
         val mode = cfg.mode
         val car = if (carOverride >= 0 && save.isCarOwned(carOverride)) carOverride else selectedOwnedCar()
         mpMatch = mp
+        world.mpHold = false
         val color = save.paintColor(car)
         val lv = save.upgradeLevels(car)
         val cus = save.customs(car)
@@ -861,6 +863,7 @@ class MainActivity : Activity(), GameHost, GameListener, RendererCallbacks, HudV
         mpMatch = null
         inRace = false
         racePaused = false
+        world.mpHold = false
         input.reset()
         hud.visibility = View.GONE
         updateTiltListening()
@@ -889,6 +892,7 @@ class MainActivity : Activity(), GameHost, GameListener, RendererCallbacks, HudV
         input.reset()
         if (mpMatch != null) {
             // multiplayer: the others keep driving, so the simulation never stops (the car just brakes)
+            world.mpHold = true
             updateTiltListening()
             push(com.amin.racing3d.ui.MpPauseScreen(this))
             return
@@ -902,6 +906,7 @@ class MainActivity : Activity(), GameHost, GameListener, RendererCallbacks, HudV
         if (!inRace) return
         racePaused = false
         input.reset()
+        world.mpHold = false
         clearScreens()
         dimView.animate().alpha(0f).setDuration(200).start()
         applySettings()

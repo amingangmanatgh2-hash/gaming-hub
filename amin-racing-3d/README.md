@@ -2,11 +2,11 @@
 
 # AMIN RACING 3D
 
-**A Persian 3D endless highway racing game for Android**
-**بازی مسابقه‌ای سه‌بعدی بزرگراه بی‌پایان، به زبان فارسی**
+**A Persian 3D racing game for Android: highway, open city, taxi career and local multiplayer**
+**بازی مسابقه‌ای سه‌بعدی فارسی: بزرگراه، شهر باز، تاکسی و بازی چندنفرهٔ محلی**
 
 [![Build APK](https://github.com/amingangmanatgh2-hash/gaming-hub/actions/workflows/amin-racing-3d.yml/badge.svg?branch=arena%2Fc01e8093-gaming-hub)](https://github.com/amingangmanatgh2-hash/gaming-hub/actions/workflows/amin-racing-3d.yml)
-[![Release](https://img.shields.io/badge/release-amin--racing--v2.1.0-ff3fa4)](https://github.com/amingangmanatgh2-hash/gaming-hub/releases/tag/amin-racing-v2.1.0)
+[![Release](https://img.shields.io/badge/version-1.0.0_(build_4)-ff3fa4)](https://github.com/amingangmanatgh2-hash/gaming-hub/releases/tag/amin-racing-v2.3.0)
 ![minSdk 26](https://img.shields.io/badge/minSdk-26-3ddc84)
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.0-7f52ff)
 ![OpenGL ES 3.0](https://img.shields.io/badge/OpenGL_ES-3.0-5586a4)
@@ -37,6 +37,38 @@ The yellow digit in some race shots is the start countdown, which runs slowly at
 | <img src="docs/screenshots/03-upgrade-shop.jpg" width="240"> | <img src="docs/screenshots/10-game-over.jpg" width="240"> | <img src="docs/screenshots/14-settings-english.jpg" width="240"> |
 
 <img src="docs/screenshots/12-landscape-city-night.jpg" width="740" alt="Landscape – city at night">
+
+## What's new in 1.0.0 (build 4)
+
+The game's public name and version are now **AMIN RACING 3D 1.0.0** everywhere. Releases are told apart
+by `versionCode` (this is build 4, git tag `amin-racing-v2.3.0`). Full list: [CHANGELOG.md](CHANGELOG.md).
+
+| Multiplayer lobby | Multiplayer free roam | Multiplayer results |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/63-mp-lobby-host-and-bot.jpg" width="240"> | <img src="docs/screenshots/65-mp-free-roam-remote-car.jpg" width="240"> | <img src="docs/screenshots/71-mp-results-race.jpg" width="240"> |
+| **Gift codes** | **Mythic car (level 15)** | **8 upgrade categories** |
+| <img src="docs/screenshots/72-gift-code-screen.jpg" width="240"> | <img src="docs/screenshots/75-garage-mythic-15-jamshid.jpg" width="240"> | <img src="docs/screenshots/76-upgrades-8-categories.jpg" width="240"> |
+
+The multiplayer screenshots come from the CI emulator. In them, a debug-only scripted player joins over
+UDP on the same device.
+
+- **Local multiplayer «چندنفره».** Two to four phones on the same Wi-Fi or a phone hotspot, with no
+  internet.
+  - Players find rooms automatically or join by IP. Rooms can have a password; the lobby has ready
+    states and kick.
+  - Six modes in the open city: free roam, street race, time trial, drift, taxi and cruise.
+  - The host runs and checks the match. Other cars move smoothly and show name tags. The game reconnects
+    after short drops.
+  - Guide and design: [docs/MULTIPLAYER.md](docs/MULTIPLAYER.md).
+- **Online gift codes.** Codes are checked on the server, and the APK contains no code list.
+  - Possible rewards: coins (including unlimited money), story unlocks, 15 mythic cars, other cars,
+    upgrades, a custom upgrade builder and *EVERYTHING MAX*.
+  - Backend and admin dashboard: [`../amin-racing-gift-codes`](../amin-racing-gift-codes/README.md).
+- **15 mythic cars** with their own models, and **8 upgrade categories**.
+- **Secure in-game updater** for the GitHub build: SHA-256 check and the official Android installer.
+  The Myket build updates only through Myket. See [docs/UPDATER.md](docs/UPDATER.md) and
+  [docs/MYKET.md](docs/MYKET.md).
+- **Before publishing:** go through [docs/TEST-CHECKLIST.md](docs/TEST-CHECKLIST.md) on real phones.
 
 ## What's new in 2.1 — World & Gameplay Overhaul
 
@@ -155,14 +187,23 @@ The yellow digit in some race shots is the start countdown, which runs slowly at
 
 ## Install
 
-1. Download **`AminRacing3D-2.0.0-release.apk`** from the release
-   [amin-racing-v2.0.0](https://github.com/amingangmanatgh2-hash/gaming-hub/releases/tag/amin-racing-v2.0.0).
-   `SHA256SUMS.txt` in the same release lets you check the download.
+1. Open the latest release
+   [amin-racing-v2.3.0](https://github.com/amingangmanatgh2-hash/gaming-hub/releases/tag/amin-racing-v2.3.0)
+   and download **`AminRacing3D-1.0.0-build4-direct-release.apk`**. `SHA256SUMS.txt` in the same release
+   lets you check the download.
 2. On your phone, allow installs from unknown sources for your browser or file manager.
 3. Open the APK and install it. You need Android 8.0 (API 26) or newer with OpenGL ES 3.0.
+   - The new APK installs over 2.0 and 2.1 because they use the same package and key, and your progress
+     is kept.
+   - Later updates are offered inside the game.
 
-The release also contains `AminRacing3D-2.0.0-debug.apk`. It is a debuggable build with the package
-name `com.amin.racing3d.debug`, so you can install it alongside the release build.
+Other files in the release:
+
+| File | For |
+|---|---|
+| `…-myket-release.apk` | Uploading to Myket (no in-app APK download; see [docs/MYKET.md](docs/MYKET.md)) |
+| `…-direct-debug.apk` | Testing: package `com.amin.racing3d.debug`, installs next to the normal game |
+| `update-manifest.json` | What the in-game updater reads (also mirrored to the `amin-racing-update` release) |
 
 ## Build from source
 
@@ -172,8 +213,9 @@ Ladybug or newer includes both.
 ```bash
 git clone https://github.com/amingangmanatgh2-hash/gaming-hub.git
 cd gaming-hub/amin-racing-3d
-./gradlew assembleDebug      # app/build/outputs/apk/debug/app-debug.apk
-./gradlew assembleRelease    # app/build/outputs/apk/release/app-release.apk
+./gradlew assembleDirectDebug     # app/build/outputs/apk/direct/debug/app-direct-debug.apk
+./gradlew assembleDirectRelease   # app/build/outputs/apk/direct/release/app-direct-release.apk
+./gradlew assembleMyketRelease    # app/build/outputs/apk/myket/release/app-myket-release.apk
 ```
 
 You can also open the `amin-racing-3d` folder (not the repository root) in Android Studio and press **Run**.
@@ -206,8 +248,11 @@ The game is built by `.github/workflows/amin-racing-3d.yml` at the root of this 
 
 To publish a new version:
 
-1. Raise `versionCode` and `versionName` in `app/build.gradle.kts`.
-2. Publish a release tagged `amin-racing-v<versionName>`.
+1. In `app/build.gradle.kts`, raise `versionCode` and `internalVersion`. Keep `versionName = "1.0.0"`.
+2. Edit the notes in `update/update-config.json`.
+3. Publish a release tagged `amin-racing-v<internalVersion>`. CI attaches the three APKs,
+   `SHA256SUMS.txt` and `update-manifest.json`, and updates the in-game update channel. See
+   [docs/UPDATER.md](docs/UPDATER.md).
 
 ## Project structure
 
@@ -218,8 +263,12 @@ app/src/main/java/com/amin/racing3d/
 ├── render/                GL helpers, instancing, mesh builder, procedural models/textures, shaders, renderer
 ├── audio/AudioEngine.kt   real-time synthesizer (engine, SFX, music) on an AudioTrack thread
 ├── input/                 touch state + tilt controller
-├── ui/                    Canvas HUD + view-based neon menus
-└── core/                  save system, language/RTL helpers
+├── net/                   local multiplayer: UDP protocol, host/client sessions, match logic
+├── ui/                    Canvas HUD + view-based neon menus (incl. gift codes, multiplayer, updater)
+└── core/                  save system, language/RTL helpers, gift-code client, updater
+app/src/direct/, app/src/myket/   store-specific updater code (GitHub download vs. Myket)
+tools/mp-test/             multiplayer test over real UDP (bash tools/mp-test/run.sh)
+docs/                      MULTIPLAYER, UPDATER, MYKET, TEST-CHECKLIST, screenshots
 ```
 
 ## License

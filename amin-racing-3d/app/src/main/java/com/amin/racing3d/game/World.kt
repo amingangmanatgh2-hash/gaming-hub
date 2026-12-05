@@ -144,6 +144,8 @@ class World(private val input: InputState) {
     private var lvlSusp = 0
     private var lvlTires = 0
     var paused = false
+    /** multiplayer: the in-match menu is open, so the car brakes and ignores all input (UI thread writes) */
+    @Volatile var mpHold = false
     var sceneryDensity = 1f
         private set
 
@@ -1816,7 +1818,8 @@ class World(private val input: InputState) {
             }
             if (mpWait && city.onFoot) city.enterCar()
         }
-        if (!racing || mpWait) { steerIn = 0f; gas = false; brake = true; hand = false }
+        // mpHold: this player opened the in-match menu (the match keeps running) – park the car, ignore tilt
+        if (!racing || mpWait || (m != null && mpHold)) { steerIn = 0f; gas = false; brake = true; hand = false }
         if (racing && !mpWait) raceTime += dt
         val ans = taxiAnswer
         if (ans != 0) { taxiAnswer = 0; if (racing) { if (ans > 0) city.acceptOffer() else city.declineOffer() } }

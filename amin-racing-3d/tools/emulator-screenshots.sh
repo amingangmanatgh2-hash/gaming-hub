@@ -221,6 +221,19 @@ demo 30 --es demo race --ei mode 8 --ei env 0 --ei tod 2 --ei weather 1 --ei car
 shot 60-city-night-rain
 alive city || exit 1
 
+# ---------------------------------------------------------------- v2.3: gift codes, mythic cars, 8 upgrade categories
+demo 6 --es demo gift
+shot 72-gift-code-screen
+demo 8 --es demo garage --ei view 14
+shot 73-garage-mythic-1-simorgh
+demo 8 --es demo garage --ei view 21
+shot 74-garage-mythic-8-homa
+demo 8 --es demo garage --ei view 28
+shot 75-garage-mythic-15-jamshid
+demo 6 --es demo upgrades
+shot 76-upgrades-8-categories
+alive v23-ui || exit 1
+
 # ---------------------------------------------------------------- v2.3: local multiplayer
 # One emulator: the app hosts a room and a scripted second player (debug only) joins it through the
 # real UDP stack on 127.0.0.1. This checks the app-side flow; real two-phone play is on the device checklist.
