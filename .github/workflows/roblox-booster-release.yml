@@ -1,0 +1,78 @@
+name: Roblox Booster Ultra Release
+
+on:
+  push:
+    tags: ['rbu-v*']
+
+jobs:
+  release:
+    name: Build and publish signed APK release
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Android SDK (download only if absent)
+        run: |
+          if [ ! -d "$ANDROID_HOME/platforms/android-34" ] || [ ! -d "$ANDROID_HOME/build-tools/34.0.0" ]; then
+            sdkmanager 'platforms;android-34' 'build-tools;34.0.0'
+          fi
+
+      - name: Build release APK
+        working-directory: roblox-booster-ultra
+        run: |
+          set -o pipefail
+          gradle :app:assembleRelease --no-daemon 2>&1 | tee /tmp/rbu-gradle.log || {
+            echo "::error::$(tail -n 30 /tmp/rbu-gradle.log | tr '\n' ' ')"
+            exit 1
+          }
+
+      - name: Package and verify APK
+        run: |
+          APK=$(find roblox-booster-ultra/app/build/outputs/apk/release -name '*.apk' | head -n 1)
+          test -n "$APK"
+          cp "$APK" RobloxBoosterUltra-v1.0.0.apk
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose RobloxBoosterUltra-v1.0.0.apk
+          ls -la RobloxBoosterUltra-v1.0.0.apk
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > /tmp/release-notes.md <<'NOTES'
+          Native Android performance companion for Roblox — version 1.0.0.
+
+          **Install:** download the APK, open it on your phone, allow "Install unknown apps" for your file manager or browser if prompted. Then grant "Display over other apps" once so the floating gaming panel can appear over Roblox.
+
+          **Requirements:** Android 8.0+ (API 26), no root. 100% native Kotlin + Jetpack Compose, no WebView.
+
+          **Every metric is real:**
+          - RAM / CPU / battery / temperature from ActivityManager, /proc/stat, BatteryManager
+          - FPS Center measures this app's own UI with Choreographer and honestly explains why Roblox's FPS is not readable through public Android APIs
+          - Ping, packet loss, speed test and DNS are live socket measurements; internet ping is clearly separated from Roblox server ping
+          - Floating panel uses the official SYSTEM_ALERT_WINDOW overlay as a visible foreground service (nothing hidden)
+          - One-tap cleanup only deletes this app's own cache files
+
+          Persian (RTL) + English UI. Package: com.amin.robloxbooster
+          NOTES
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" RobloxBoosterUltra-v1.0.0.apk --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" RobloxBoosterUltra-v1.0.0.apk \
+              --title "Roblox Booster Ultra v1.0.0" \
+              --notes-file /tmp/release-notes.md
+          fi
