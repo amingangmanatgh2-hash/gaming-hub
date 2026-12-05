@@ -257,7 +257,7 @@ class GarageScreen(host: GameHost, startCar: Int = -1) : Screen(host) {
         val pi = GameData.performanceIndex(spec, lvAll)
         val z100 = GameData.zeroTo100(spec, lvAll)
         val sheet = StringBuilder()
-        sheet.append(str(R.string.shop_pi)).append(": ").append(GameData.piClass(pi)).append(' ').append(pi)
+        sheet.append(str(R.string.shop_pi)).append(": ").append("\u2066").append(GameData.piClass(pi)).append(' ').append(pi).append("\u2069")
         sheet.append("   ").append(str(R.string.shop_0100)).append(": ").append(String.format(java.util.Locale.US, "%.1f", z100)).append(' ').append(str(R.string.unit_s))
         sheet.append("\n").append(str(R.string.shop_drift)).append(": ").append(stars(spec.drift / 1.75f))
         sheet.append("   ").append(str(R.string.shop_drive)).append(": ").append(if (spec.allTerrain) "4×4" else str(R.string.shop_rwd))
@@ -269,8 +269,9 @@ class GarageScreen(host: GameHost, startCar: Int = -1) : Screen(host) {
             val curLv = save.upgradeLevels(cur)
             val dPi = pi - GameData.performanceIndex(cs, curLv)
             val dZ = z100 - GameData.zeroTo100(cs, curLv)
-            val cmp = str(R.string.shop_vs, str(cs.nameRes)) + ": PI " + (if (dPi >= 0) "+" else "") + dPi +
-                "  ·  0-100 " + (if (dZ <= 0) "" else "+") + String.format(java.util.Locale.US, "%.1f", dZ) + str(R.string.unit_s)
+            // LTR fragments are isolated so they keep their order inside the Persian (RTL) line
+            val cmp = str(R.string.shop_vs, str(cs.nameRes)) + ": \u2066PI " + (if (dPi >= 0) "+" else "") + dPi + "\u2069" +
+                "  ·  " + str(R.string.shop_0100) + " \u2066" + (if (dZ <= 0) "" else "+") + String.format(java.util.Locale.US, "%.1f", dZ) + "\u2069" + str(R.string.unit_s)
             panel.addView(Ui.text(ctx, Lang.digits(cmp), 11.5f, if (dPi >= 0) Ui.GREEN else 0xFFFF8A3D.toInt(), Ui.bold), Ui.lp(topDp = 2f))
         }
 

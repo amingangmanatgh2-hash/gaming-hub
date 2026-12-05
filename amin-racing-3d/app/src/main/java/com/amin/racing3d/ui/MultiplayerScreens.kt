@@ -195,7 +195,7 @@ class MultiplayerScreen(host: GameHost) : Screen(host) {
         card.addView(Ui.button(ctx, "🔎  " + tx("پیدا کردن اتاق‌ها", "Find rooms"), Ui.CYAN, false, 17f) { saveName(); host.push(MpBrowserScreen(host)) }, Ui.lp(topDp = 10f))
         val ips = MpNet.localIpv4s()
         val net = Ui.text(ctx, if (ips.isEmpty()) "⚠ " + tx("این گوشی به هیچ شبکه محلی وصل نیست. وای‌فای یا هات‌اسپات را روشن کنید.", "This phone is not on a local network. Turn on Wi-Fi or the hotspot.")
-            else "✓ " + tx("شبکه محلی: ", "Local network: ") + ips.joinToString("  ") { Lang.digits(it) }, 12f, if (ips.isEmpty()) 0xFFFF8A3D.toInt() else Ui.GREEN)
+            else "✓ " + tx("شبکه محلی: ", "Local network: ") + ips.joinToString("  ") { mpIp(it) }, 12f, if (ips.isEmpty()) 0xFFFF8A3D.toInt() else Ui.GREEN)
         card.addView(net, Ui.lp(topDp = 10f))
         left.addView(card, Ui.lp())
 
@@ -389,7 +389,7 @@ class MpBrowserScreen(host: GameHost) : Screen(host) {
         shown = rooms
         list.removeAllViews()
         val ips = MpNet.localIpv4s()
-        status.text = if (ips.isEmpty()) "⚠ " + tx("به شبکه محلی وصل نیستید", "Not on a local network") else tx("در حال جستجو… ", "Searching… ") + "(" + ips.joinToString(" ") { Lang.digits(it) } + ")"
+        status.text = if (ips.isEmpty()) "⚠ " + tx("به شبکه محلی وصل نیستید", "Not on a local network") else tx("در حال جستجو… ", "Searching… ") + "(" + ips.joinToString(" ") { mpIp(it) } + ")"
         if (rooms.isEmpty()) {
             val e = Ui.panel(ctx, true, Ui.withAlpha(Ui.DIM, 0x55))
             val pb = ProgressBar(ctx, null, android.R.attr.progressBarStyleSmall)
@@ -410,7 +410,7 @@ class MpBrowserScreen(host: GameHost) : Screen(host) {
         row.background = Ui.bg(Ui.PANEL, Ui.withAlpha(if (r.inGame) Ui.DIM else Ui.CYAN, 0x77), 16f, 1.2f)
         row.setPadding(Ui.dp(14f), Ui.dp(10f), Ui.dp(14f), Ui.dp(10f))
         val info = Ui.vbox(ctx, Gravity.START)
-        info.addView(Ui.text(ctx, (if (r.hasPassword) "🔒 " else "") + r.name, 15f, Ui.TEXT, Ui.bold), Ui.lp())
+        info.addView(Ui.text(ctx, (if (r.hasPassword) "🔒 " else "") + r.name, 15f, Ui.TEXT, Ui.bold).uiDir(), Ui.lp())
         val sub = tx("میزبان: ", "Host: ") + r.host + "  •  " + mpModeName(r.mode) + "  •  " +
             (if (r.inGame) tx("در حال بازی", "playing") else tx("در لابی", "in lobby"))
         info.addView(Ui.text(ctx, sub, 12f, Ui.DIM), Ui.lp(topDp = 2f))
@@ -438,7 +438,7 @@ class MpBrowserScreen(host: GameHost) : Screen(host) {
     })
 
     private fun askIp() = host.push(MpTextPromptScreen(host, tx("اتصال با IP", "Join by IP"), "192.168.43.1", false) { ip ->
-        val t = ip.trim()
+        val t = mpAsciiDigits(ip.trim())
         val valid = t.matches(Regex("^\\d{1,3}(\\.\\d{1,3}){3}$"))
         val addr = if (valid) try { java.net.InetAddress.getByName(t) } catch (_: Exception) { null } else null
         if (addr == null) host.toast(tx("آدرس نامعتبر است (مثال: 192.168.43.1)", "Invalid address (e.g. 192.168.43.1)"), Ui.RED)
@@ -548,7 +548,7 @@ class MpLobbyScreen(host: GameHost) : Screen(host) {
             if (sess?.isHost == true) {
                 val ips = MpNet.localIpv4s()
                 ip.addView(Ui.text(ctx, "📡 " + tx("IP این گوشی (برای ورود دستی): ", "This phone's IP (manual join): ") +
-                    (if (ips.isEmpty()) tx("شبکه‌ای نیست", "no network") else ips.joinToString("  ") { Lang.digits(it) }), 12f, Ui.YELLOW), Ui.lp(topDp = 6f))
+                    (if (ips.isEmpty()) tx("شبکه‌ای نیست", "no network") else ips.joinToString("  ") { mpIp(it) }), 12f, Ui.YELLOW), Ui.lp(topDp = 6f))
                 ip.addView(Ui.button(ctx, "⚙  " + tx("تنظیمات اتاق", "Room settings"), Ui.CYAN, false, 14f) { host.push(MpCreateScreen(host, true)) }, Ui.lp(topDp = 10f))
             }
             right.addView(ip, Ui.lp())
@@ -625,7 +625,7 @@ class MpLobbyScreen(host: GameHost) : Screen(host) {
             dot.background = Ui.bg(if (p.connected) CityMapPainter.MP_COLORS[p.id % 4] else 0xFF777777.toInt(), 0, 6f)
             row.addView(dot, LinearLayout.LayoutParams(Ui.dp(12f), Ui.dp(12f)).also { it.marginEnd = Ui.dp(8f) })
             val col = Ui.vbox(ctx, Gravity.START)
-            col.addView(Ui.text(ctx, (if (p.isHost) "👑 " else "") + p.name + (if (p.id == st.localId) tx(" (شما)", " (you)") else ""), 14f, Ui.TEXT, Ui.bold), Ui.lp())
+            col.addView(Ui.text(ctx, (if (p.isHost) "👑 " else "") + p.name + (if (p.id == st.localId) tx(" (شما)", " (you)") else ""), 14f, Ui.TEXT, Ui.bold).uiDir(), Ui.lp())
             col.addView(Ui.text(ctx, str(GameData.cars[p.car.coerceIn(0, GameData.cars.size - 1)].nameRes) +
                 (if (!p.isHost) "  •  " + Lang.digits(p.pingMs.toString()) + " ms" else ""), 11.5f, Ui.DIM), Ui.lp())
             row.addView(col, LinearLayout.LayoutParams(0, Ui.WRAP, 1f))
@@ -692,7 +692,7 @@ class MpPauseScreen(host: GameHost) : Screen(host) {
         if (m != null) {
             for ((i, s) in m.standings().withIndex()) {
                 p.addView(Ui.text(ctx, Lang.digits((i + 1).toString()) + ".  " + s.name + (if (s.local) tx(" (شما)", " (you)") else "") +
-                    (if (!s.connected) tx("  — قطع", "  — lost") else "  —  " + Lang.digits(s.ping.toString()) + " ms"), 13f, if (s.local) Ui.CYAN else Ui.TEXT), Ui.lp(topDp = 4f))
+                    (if (!s.connected) tx("  — قطع", "  — lost") else "  —  " + Lang.digits(s.ping.toString()) + " ms"), 13f, if (s.local) Ui.CYAN else Ui.TEXT).uiDir(), Ui.lp(topDp = 4f))
             }
         }
         p.addView(Ui.button(ctx, str(R.string.resume), Ui.GREEN, true, 18f) { host.resumeRace() }, Ui.lp(topDp = 12f))
@@ -731,7 +731,7 @@ class MpResultsScreen(host: GameHost, private val r: MpResults, private val coin
             val medal = when (e.rank) { 1 -> "🥇"; 2 -> "🥈"; 3 -> "🥉"; else -> Lang.digits(e.rank.toString()) + "." }
             row.addView(Ui.text(ctx, medal, 20f), LinearLayout.LayoutParams(Ui.dp(40f), Ui.WRAP))
             val c = Ui.vbox(ctx, Gravity.START)
-            c.addView(Ui.text(ctx, e.name + (if (e.id == myId) tx(" (شما)", " (you)") else ""), 15f, Ui.TEXT, Ui.bold), Ui.lp())
+            c.addView(Ui.text(ctx, e.name + (if (e.id == myId) tx(" (شما)", " (you)") else ""), 15f, Ui.TEXT, Ui.bold).uiDir(), Ui.lp())
             c.addView(Ui.text(ctx, str(GameData.cars[e.car.coerceIn(0, GameData.cars.size - 1)].nameRes) + (if (!e.connected) tx("  •  قطع شد", "  •  disconnected") else ""), 11.5f, Ui.DIM), Ui.lp())
             row.addView(c, LinearLayout.LayoutParams(0, Ui.WRAP, 1f))
             val v = when {
@@ -770,4 +770,23 @@ class MpMessageScreen(host: GameHost, private val reason: Int) : Screen(host) {
         host.sfx(AudioEngine.SFX_HIT)
         return root
     }
+}
+
+/** text follows the UI direction (RTL in Persian) even when it starts with a Latin name */
+internal fun TextView.uiDir(): TextView = apply {
+    textDirection = if (Lang.isFa) View.TEXT_DIRECTION_RTL else View.TEXT_DIRECTION_LTR
+    textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+}
+
+/** an IPv4 address shown as an isolated left-to-right run with Latin digits */
+internal fun mpIp(ip: String): String = "\u2066" + ip + "\u2069"
+
+/** Persian / Arabic-Indic digits and separators typed on a Persian keyboard → ASCII */
+internal fun mpAsciiDigits(s: String): String = buildString(s.length) {
+    for (c in s) append(when (c) {
+        in '\u06F0'..'\u06F9' -> '0' + (c - '\u06F0')
+        in '\u0660'..'\u0669' -> '0' + (c - '\u0660')
+        '\u066B', '\u066C', '\u060C', ',' -> '.'
+        else -> c
+    })
 }
