@@ -22,6 +22,8 @@ import com.amin.racing3d.core.gift.GiftRewards
  * "کد هدیه": enter a code, the server validates it, the returned rewards are applied to the save.
  * Native views only, RTL in Persian, landscape-friendly two-column layout on wide screens.
  */
+private fun tx(fa: String, en: String) = if (Lang.isFa) fa else en
+
 class GiftCodeScreen(host: GameHost) : Screen(host) {
     override val dim = 0.5f
     private val client = GiftClient(save)
@@ -83,9 +85,14 @@ class GiftCodeScreen(host: GameHost) : Screen(host) {
         status.gravity = Gravity.CENTER
         stRow.addView(status, LinearLayout.LayoutParams(0, Ui.WRAP, 1f))
         card.addView(stRow, Ui.lp(topDp = 10f))
+        client.appCtx = ctx.applicationContext
         if (!client.configured) {
-            status.text = str(R.string.gift_not_configured)
-            status.setTextColor(0xFFFF8A3D.toInt())
+            // the server may have been set up after this build: ask the update manifest first
+            status.text = str(R.string.gift_checking)
+            client.resolve(ctx) { ok ->
+                if (ok) { status.text = ""; syncHistory(false) }
+                else { status.text = str(R.string.gift_not_configured); status.setTextColor(0xFFFF8A3D.toInt()) }
+            }
         }
         left.addView(card, Ui.lp())
 
@@ -105,6 +112,31 @@ class GiftCodeScreen(host: GameHost) : Screen(host) {
         historyBox = Ui.vbox(ctx, Gravity.START)
         right.addView(historyBox, Ui.lp(topDp = 4f))
         fillHistory(GiftRewards.history(save))
+
+        // player id: needed when the admin issues a code to one player ("player restriction")
+        val idLine = Ui.text(ctx, "", 11.5f, Ui.DIM)
+        fun showId(id: String?) {
+            idLine.text = if (id != null) tx("شناسهٔ بازیکن شما: ", "Your player id: ") + "\u2066" + id + "\u2069" + tx("  (برای کپی لمس کنید)", "  (tap to copy)")
+                else tx("🆔 دریافت شناسهٔ بازیکن (برای کدهای اختصاصی)", "🆔 Get my player id (for personal codes)")
+            idLine.setTextColor(if (id != null) Ui.DIM else Ui.CYAN)
+        }
+        showId(client.playerId)
+        idLine.setPadding(0, Ui.dp(12f), 0, Ui.dp(4f))
+        idLine.setOnClickListener {
+            val id = client.playerId
+            if (id != null) {
+                val cm = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("player id", id))
+                host.toast(tx("شناسه کپی شد", "Player id copied"), Ui.GREEN)
+            } else {
+                idLine.text = str(R.string.gift_checking)
+                client.obtainPlayerId { got ->
+                    showId(got)
+                    if (got == null) host.toast(if (client.configured) str(R.string.gift_err_network) else str(R.string.gift_not_configured), Ui.RED)
+                }
+            }
+        }
+        right.addView(idLine, Ui.lp())
 
         if (wide) {
             row.addView(left, LinearLayout.LayoutParams(0, Ui.WRAP, 1.05f))

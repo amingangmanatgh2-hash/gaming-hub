@@ -91,6 +91,22 @@ object UpdateService {
         }, "update-check").start()
     }
 
+    /**
+     * Fetches and parses the manifest only to read its settings (e.g. the gift-code server URL),
+     * independent of the "check for updates" setting. Blocking: call off the main thread.
+     */
+    fun refreshManifestBlocking(ctx: Context): UpdateManifest? {
+        lastManifest?.let { return it }
+        for (url in manifestUrls()) {
+            val (text, _, _) = fetch(url)
+            if (text == null) continue
+            val m = try { UpdateManifest.parse(text, ctx.packageName) } catch (e: Exception) { continue }
+            lastManifest = m
+            return m
+        }
+        return null
+    }
+
     private fun runCheck(ctx: Context, installed: Long): Result {
         var last = Result(FAILED, installed, error = ERR_IO)
         for (url in manifestUrls()) {

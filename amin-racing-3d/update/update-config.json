@@ -3,8 +3,8 @@
   "mandatory": false,
   "minSupportedVersionCode": 0,
   "notes": {
-    "fa": "• کد هدیه (آنلاین)\n• بازی چندنفرهٔ محلی روی وای‌فای/هات‌اسپات\n• به‌روزرسانی امن درون‌بازی\n• رفع اشکال‌ها و بهبود پایداری",
-    "en": "• Online gift codes\n• Local multiplayer over Wi-Fi / hotspot\n• Secure in-game updater\n• Bug fixes and stability improvements"
+    "fa": "• بازی چندنفرهٔ محلی روی وای‌فای/هات‌اسپات\n• کد هدیه (آنلاین) و نمایش شناسهٔ بازیکن\n• ۱۵ ماشین افسانه‌ای و ۸ دسته ارتقا\n• به‌روزرسانی امن درون‌بازی\n• رفع اشکال‌های راست‌به‌چپ و آیکون",
+    "en": "• Local multiplayer over Wi-Fi / hotspot\n• Online gift codes, player id shown\n• 15 mythic cars and 8 upgrade categories\n• Secure in-game updater\n• RTL and icon fixes"
   },
   "myket": {
     "_comment": "Set versionCode to the build that is LIVE on Myket (after Myket approved it). 0 = do not announce anything to Myket players.",

@@ -48,15 +48,32 @@ class GiftClient(private val save: SaveManager) {
 
     val configured: Boolean get() = baseUrl() != null
 
+    /**
+     * The server URL may be published after this APK was built (update manifest "services.giftApi"),
+     * so when it is still unknown, read the manifest once before giving up. [done] runs on the main thread.
+     */
+    fun resolve(ctx: android.content.Context, done: (Boolean) -> Unit) {
+        if (configured) { done(true); return }
+        val app = ctx.applicationContext
+        EXEC.execute {
+            try { UpdateService.refreshManifestBlocking(app) } catch (_: Exception) {}
+            main.post { done(configured) }
+        }
+    }
+
     fun redeem(rawCode: String, done: (Outcome) -> Unit) {
-        val base = baseUrl()
-        if (base == null) { main.post { done(Outcome.NotConfigured) }; return }
         val code = normalize(rawCode)
         EXEC.execute {
-            val r = try { redeemBlocking(base, code) } catch (e: Exception) { Outcome.NetworkError(classify(e)) }
+            if (baseUrl() == null && appCtx != null) try { UpdateService.refreshManifestBlocking(appCtx!!) } catch (_: Exception) {}
+            val base = baseUrl()
+            val r = if (base == null) Outcome.NotConfigured
+                else try { redeemBlocking(base, code) } catch (e: Exception) { Outcome.NetworkError(classify(e)) }
             main.post { done(r) }
         }
     }
+
+    /** set by the gift screen so a redeem can look up a server URL published after the build */
+    var appCtx: android.content.Context? = null
 
     /** Server history + recovery: applies any confirmed redemption that never reached the save. */
     fun syncHistory(done: (RemoteHistory) -> Unit) {
@@ -84,6 +101,19 @@ class GiftClient(private val save: SaveManager) {
             } catch (_: Exception) { false }
             val h = GiftRewards.history(save)
             main.post { done(RemoteHistory(ok, h, recovered)) }
+        }
+    }
+
+    /** this phone's anonymous gift-code player id (null until registered) */
+    val playerId: String? get() = save.raw.getString(K_PID, null)
+
+    /** registers this phone with the gift server if needed (for codes issued to one player). Main-thread callback. */
+    fun obtainPlayerId(done: (String?) -> Unit) {
+        EXEC.execute {
+            if (baseUrl() == null && appCtx != null) try { UpdateService.refreshManifestBlocking(appCtx!!) } catch (_: Exception) {}
+            val base = baseUrl()
+            val id = if (base == null) null else try { ensurePlayer(base).substringBefore('.') } catch (_: Exception) { null }
+            main.post { done(id) }
         }
     }
 

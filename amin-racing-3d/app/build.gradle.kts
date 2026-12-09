@@ -18,7 +18,10 @@ fun signingValue(env: String, prop: String): String? =
 
 val releaseStoreFile: File? = run {
     val b64 = System.getenv("AMIN_KEYSTORE_BASE64")
-    if (!b64.isNullOrBlank()) {
+    val file = System.getenv("AMIN_KEYSTORE_FILE")?.takeIf { it.isNotBlank() }?.let { File(it) }?.takeIf { it.exists() }
+    if (file != null) {
+        file   // CI: the key restored from the private signing-key draft release (see the workflow)
+    } else if (!b64.isNullOrBlank()) {
         val out = layout.buildDirectory.file("signing/release.p12").get().asFile
         out.parentFile.mkdirs()
         out.writeBytes(Base64.getMimeDecoder().decode(b64))
@@ -33,7 +36,7 @@ if (!hasReleaseKey) {
 }
 
 // Internal release number (git tag amin-racing-v<internalVersion>); never shown to players.
-val internalVersion = "2.3.0"
+val internalVersion = "2.3.1"
 // HTTPS update manifest (direct build). Overridable with -PupdateManifestUrl=... for testing.
 val updateManifestUrl: String = (findProperty("updateManifestUrl") as String?)
     ?: "https://github.com/amingangmanatgh2-hash/gaming-hub/releases/download/amin-racing-update/update-manifest.json"
@@ -56,7 +59,7 @@ android {
         // Public identity: the player always sees "1.0.0". The internal release number only
         // lives in git tags (amin-racing-v<internalVersion>) and BuildConfig.INTERNAL_VERSION.
         // versionCode must grow with every release and is what the updater compares.
-        versionCode = 4
+        versionCode = 5
         versionName = "1.0.0"
         resourceConfigurations += listOf("fa", "en")
         buildConfigField("String", "INTERNAL_VERSION", "\"$internalVersion\"")

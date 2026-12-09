@@ -65,6 +65,73 @@ jobs:
             yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-35' 'build-tools;35.0.0' > /dev/null
           fi
 
+      # Release key without handling key files by hand: the owner only adds the repository secret
+      # AMIN_KEYSTORE_PASSWORD (16+ characters). The first push build after that creates an RSA-4096
+      # key, encrypts it with that password (AES-256, PBKDF2) and keeps it as the only asset of the
+      # DRAFT release "amin-racing-signing-key" (drafts are visible only to repository writers).
+      # Later builds restore it from there. An existing key is never replaced. A key given directly
+      # as AMIN_KEYSTORE_BASE64 takes precedence. Never publish that draft.
+      - name: Release signing key
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HAVE_B64: ${{ secrets.AMIN_KEYSTORE_BASE64 != '' }}
+          KPW: ${{ secrets.AMIN_KEYSTORE_PASSWORD }}
+        run: |
+          if [ "$HAVE_B64" = "true" ]; then echo "AMIN_KEYSTORE_BASE64 secret is set - using it"; exit 0; fi
+          if [ -z "$KPW" ]; then echo "::warning title=Release signing::No AMIN_KEYSTORE_PASSWORD secret - release APKs are signed with the public DEBUG key"; exit 0; fi
+          if [ ${#KPW} -lt 16 ]; then echo "::error title=Release signing::AMIN_KEYSTORE_PASSWORD must be at least 16 characters"; exit 1; fi
+          KEYTAG=amin-racing-signing-key
+          ENC=amin-release.p12.enc
+          OUT="$RUNNER_TEMP/signing/release.p12"
+          mkdir -p "$(dirname "$OUT")"
+          rel=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate -q ".[] | select(.tag_name == \"$KEYTAG\") | {id, draft} | @json" | head -1)
+          if [ -n "$rel" ]; then
+            draft=$(echo "$rel" | jq -r .draft)
+            [ "$draft" = "true" ] || echo "::warning title=Release signing::the $KEYTAG release is PUBLISHED - make it a draft again (the key file is encrypted, but should not be public)"
+            rid=$(echo "$rel" | jq -r .id)
+            aid=$(gh api "repos/$GITHUB_REPOSITORY/releases/$rid/assets" -q ".[] | select(.name == \"$ENC\") | .id" | head -1)
+            if [ -z "$aid" ]; then
+              n=$(gh api "repos/$GITHUB_REPOSITORY/releases/$rid/assets" -q 'length')
+              if [ "$draft" = "true" ] && [ "$n" = "0" ]; then
+                # an interrupted first run: the draft was created but no key was ever stored or used
+                gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$rid"; rel=""
+              else
+                echo "::error title=Release signing::$KEYTAG exists but has no $ENC - upload your backup of $ENC to it"; exit 1
+              fi
+            fi
+          fi
+          if [ -n "$rel" ]; then
+            gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$aid" > "$RUNNER_TEMP/$ENC"
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in "$RUNNER_TEMP/$ENC" -out "$OUT" -pass env:KPW \
+              || { echo "::error title=Release signing::cannot decrypt the signing key - AMIN_KEYSTORE_PASSWORD is not the password the key was created with"; exit 1; }
+            keytool -list -keystore "$OUT" -storetype PKCS12 -storepass:env KPW >/dev/null \
+              || { echo "::error title=Release signing::the restored key does not open with AMIN_KEYSTORE_PASSWORD"; exit 1; }
+            echo "Release key restored from the $KEYTAG draft"
+          else
+            if [ "${{ github.event_name }}" != "push" ]; then
+              echo "::error title=Release signing::no signing key exists yet - push any commit to the branch first, the push build creates it"; exit 1
+            fi
+            keytool -genkeypair -keystore "$OUT" -storetype PKCS12 -alias amin -keyalg RSA -keysize 4096 -validity 10000 \
+              -dname "CN=AMIN RACING 3D, O=Amin, C=IR" -storepass:env KPW -keypass:env KPW
+            openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -in "$OUT" -out "$RUNNER_TEMP/$ENC" -pass env:KPW
+            CERT=$(keytool -list -v -keystore "$OUT" -storetype PKCS12 -storepass:env KPW | sed -n 's/.*SHA256: *//p' | head -1)
+            printf 'AMIN RACING 3D release signing key (encrypted).\n\nKEEP A BACKUP of %s together with your AMIN_KEYSTORE_PASSWORD.\nWithout both you can never publish an update of the game again (Myket, GitHub).\n\nCertificate SHA-256: %s\nAlias: amin   Store type: PKCS12   Created: %s\n\nDecrypt on a computer:\n  openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in %s -out amin-release.p12\n\nDO NOT PUBLISH THIS DRAFT.\n' \
+              "$ENC" "$CERT" "$(date -u +%Y-%m-%dT%H:%MZ)" "$ENC" > "$RUNNER_TEMP/notes.txt"
+            gh release create "$KEYTAG" --repo "$GITHUB_REPOSITORY" --draft --title "PRIVATE - AMIN RACING 3D signing key (never publish)" \
+              --notes-file "$RUNNER_TEMP/notes.txt" "$RUNNER_TEMP/$ENC"
+            # verify the stored copy decrypts to the same key before anything is signed with it
+            sleep 3
+            rid=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate -q ".[] | select(.tag_name == \"$KEYTAG\") | .id" | head -1)
+            aid=$(gh api "repos/$GITHUB_REPOSITORY/releases/$rid/assets" -q ".[] | select(.name == \"$ENC\") | .id" | head -1)
+            gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$aid" > "$RUNNER_TEMP/check.enc"
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in "$RUNNER_TEMP/check.enc" -out "$RUNNER_TEMP/check.p12" -pass env:KPW
+            cmp "$OUT" "$RUNNER_TEMP/check.p12" || { echo "::error::stored key does not match"; exit 1; }
+            rm -f "$RUNNER_TEMP/check.p12"
+            echo "::notice title=Release signing::NEW release key created (cert SHA-256 $CERT) and stored encrypted in the draft release $KEYTAG. Download a backup of $ENC from it."
+          fi
+          echo "AMIN_KEYSTORE_FILE=$OUT" >> "$GITHUB_ENV"
+
       - name: Build debug + release APKs
         env:
           AMIN_KEYSTORE_BASE64: ${{ secrets.AMIN_KEYSTORE_BASE64 }}

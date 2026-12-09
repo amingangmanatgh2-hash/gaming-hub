@@ -116,6 +116,25 @@ jobs:
           code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$URL/v1/redeem" -H 'content-type: application/json' -d '{"code":"X"}'); [ "$code" = "401" ] || { echo "redeem without identity must be 401 ($code)"; exit 1; }
           echo "::notice title=Gift-code server deployed::GIFT_API_URL=$URL  dashboard: $URL/admin"
           echo "Gift-code server: $URL — dashboard: $URL/admin" >> "$GITHUB_STEP_SUMMARY"
+      - name: Publish the URL to installed games (update manifest "services.giftApi")
+        if: steps.sec.outputs.ok == 'true'
+        env:
+          URL: ${{ steps.deploy.outputs.url }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Games read the gift server URL from the update manifest, so builds made before the
+          # server existed start working without a new APK. Only the "services" block is changed.
+          CH=amin-racing-update
+          if ! gh release view "$CH" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::warning::update channel $CH does not exist yet; the next game release will carry the URL"; exit 0
+          fi
+          curl -fsSL "https://github.com/$GITHUB_REPOSITORY/releases/download/$CH/update-manifest.json" -o m.json
+          node -e 'const fs=require("fs");const m=JSON.parse(fs.readFileSync("m.json","utf8"));m.services=Object.assign({},m.services,{giftApi:process.env.URL});fs.writeFileSync("update-manifest.json",JSON.stringify(m,null,2)+"\n")'
+          if cmp -s m.json update-manifest.json; then echo "manifest already has $URL"; exit 0; fi
+          gh release upload "$CH" update-manifest.json --repo "$GITHUB_REPOSITORY" --clobber
+          for i in $(seq 1 10); do curl -fsSL "https://github.com/$GITHUB_REPOSITORY/releases/download/$CH/update-manifest.json" | grep -q "$URL" && break; sleep 3; done
+          echo "::notice title=Update manifest::services.giftApi = $URL"
+
       - name: Save the URL for the game build
         if: steps.sec.outputs.ok == 'true'
         env:
