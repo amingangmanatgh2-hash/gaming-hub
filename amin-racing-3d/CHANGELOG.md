@@ -3,6 +3,20 @@
 Players always see version **1.0.0**. Builds are told apart by `versionCode`. Internal release
 numbers appear only in git tags (`amin-racing-v<internal>`).
 
+## Build 5 — internal 2.3.1 (`amin-racing-v2.3.1`, not released yet)
+- **Release signing without handling key files:** the owner adds one secret, `AMIN_KEYSTORE_PASSWORD`.
+  CI creates an RSA-4096 key, stores it encrypted in a private draft release and signs every later
+  release with it. See [docs/UPDATER.md](docs/UPDATER.md#signing-important).
+- **Gift codes work as soon as the server is deployed.** The deploy writes the server URL into the
+  live update manifest. Installed games read it, and the gift screen now asks the manifest when the URL
+  is unknown, even with the update check turned off.
+- The gift screen shows the player id (tap to copy), which the admin needs for codes issued to a single
+  player.
+- **Launcher icon fix:** the badge read "ED" instead of "3D".
+- Store material: a 512×512 icon (`docs/store/icon-512.png`) and a privacy policy
+  ([docs/PRIVACY.md](docs/PRIVACY.md)).
+- A step-by-step guide for the owner: [docs/OWNER-GUIDE-FA.md](docs/OWNER-GUIDE-FA.md).
+
 ## Build 4 — internal 2.3.0 (`amin-racing-v2.3.0`)
 
 ### New

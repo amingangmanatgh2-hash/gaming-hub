@@ -69,6 +69,9 @@ UDP on the same device.
   The Myket build updates only through Myket. See [docs/UPDATER.md](docs/UPDATER.md) and
   [docs/MYKET.md](docs/MYKET.md).
 - **Before publishing:** go through [docs/TEST-CHECKLIST.md](docs/TEST-CHECKLIST.md) on real phones.
+- **Owner's step-by-step guide (Persian):** [docs/OWNER-GUIDE-FA.md](docs/OWNER-GUIDE-FA.md). It covers the
+  release key, the gift server, installing, testing and Myket. Privacy policy:
+  [docs/PRIVACY.md](docs/PRIVACY.md).
 
 ## What's new in 2.1 — World & Gameplay Overhaul
 

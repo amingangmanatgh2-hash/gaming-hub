@@ -67,20 +67,39 @@ signature, not enough storage, install cancelled, install failed.
 
 ## Signing: important
 
-Android installs an update only if it is signed with **the same key** as the installed app. All APKs
-up to and including this release are signed with the **public debug key** in `signing/debug.keystore`
-(certificate SHA-256 `54fd5511…6232755b9`) because no release key secret has been added to the
-repository yet.
+Android installs an update only if it is signed with **the same key** as the installed app. Builds 1–4
+were signed with the **public debug key** in `signing/debug.keystore` (certificate SHA-256
+`54fd5511…6232755b9`).
 
-To switch to your own release key:
+### Release key: what the owner does
+You only need to add **one** secret. CI creates and stores the key for you.
 
-1. Create the key once and **back it up**. If you lose it, you can never update the game on Myket again.
+1. Add the repository secret **`AMIN_KEYSTORE_PASSWORD`**: a random password of 16 or more characters.
+   Write it down somewhere safe.
+2. The next **push build** of the branch does the following:
+   - creates an RSA-4096 release key;
+   - encrypts it with that password (AES-256, PBKDF2 600k);
+   - stores it as `amin-release.p12.enc` in the **draft** release `amin-racing-signing-key`, which only
+     repository writers can see;
+   - downloads the stored copy again and checks it matches the key before using it.
+
+   To start this push build yourself without a code change, open *Actions → AMIN RACING 3D → latest run →
+   Re-run all jobs*.
+3. Every later build, including release builds, restores the key from that draft and signs the release
+   APKs with it. An existing key is never replaced.
+4. **Make a backup.** Download `amin-release.p12.enc` from the draft release. Keep it, together with the
+   password, in two safe places (for example Google Drive and a USB stick). Without both you can never
+   update the game on Myket again. To decrypt it on a computer:
    ```bash
-   keytool -genkeypair -v -keystore amin-release.p12 -storetype PKCS12 -alias amin -keyalg RSA -keysize 4096 -validity 10000
-   base64 -w0 amin-release.p12 > amin-release.b64
+   openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in amin-release.p12.enc -out amin-release.p12
    ```
-2. Add these repository secrets: `AMIN_KEYSTORE_BASE64`, `AMIN_KEYSTORE_PASSWORD`, `AMIN_KEY_ALIAS`
-   (`amin`) and `AMIN_KEY_PASSWORD`.
-3. **Players who installed a build signed with the debug key must uninstall it once.** Android refuses
-   a different signer, and uninstalling deletes the save. Switch keys **before** the first Myket
-   upload, and use the same key for every build after that.
+5. **Never publish** the draft `amin-racing-signing-key`, and never change `AMIN_KEYSTORE_PASSWORD`
+   after the key exists.
+
+If you prefer to make the key yourself, create it with `keytool` and add these secrets instead:
+`AMIN_KEYSTORE_BASE64` (base64 of the .p12), `AMIN_KEYSTORE_PASSWORD`, `AMIN_KEY_ALIAS` and
+`AMIN_KEY_PASSWORD`. When `AMIN_KEYSTORE_BASE64` is set, it takes precedence.
+
+**Switching keys once.** A phone that has a debug-signed build (1–4) installed cannot update to a
+release-signed build. You must uninstall the game once and install the new APK, and this deletes the
+save on that phone. Do this **before** the first Myket upload. Every build after that uses the same key.
