@@ -75,7 +75,7 @@ object ApkScanner {
             .put("package", pkg?.packageName ?: JSONObject.NULL)
             .put("version_code", pkg?.let { if (Build.VERSION.SDK_INT >= 28) it.longVersionCode else it.versionCode.toLong() } ?: JSONObject.NULL)
             .put("min_sdk", app?.minSdkVersion ?: JSONObject.NULL)
-            .put("max_sdk", if (Build.VERSION.SDK_INT >= 24) app?.maxSdkVersion ?: JSONObject.NULL else JSONObject.NULL)
+            .put("max_sdk", JSONObject.NULL)
             .put("split_names", JSONArray(pkg?.splitNames?.toList() ?: emptyList<String>()))
             .put("apk_abis", JSONArray(archive.abis.toList().sorted()))
             .put("device_abis", JSONArray(supportedAbis.toList()))
