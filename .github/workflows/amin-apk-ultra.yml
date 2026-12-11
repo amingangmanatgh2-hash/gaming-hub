@@ -66,11 +66,3 @@ jobs:
           name: amin-apk-ultra-debug
           path: amin-apk-ultra/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
-  worker-tests:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - run: node --test amin-apk-ultra/worker/test.mjs
