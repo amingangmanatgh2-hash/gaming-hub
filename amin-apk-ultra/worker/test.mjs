@@ -1,0 +1,11 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import worker from './index.mjs';
+const request = (body, auth = 'Bearer test') => new Request('https://example.com/diagnose', { method: 'POST', headers: { authorization: auth }, body: JSON.stringify(body) });
+const env = { GATEWAY_TOKEN: 'test', AI_ENABLED: 'true', AI_MODEL: 'test-model', AI: { run: async () => ({ response: '{"summary":"ok","recommendations":[]}' }) } };
+test('rejects invalid credentials before inference', async () => assert.equal((await worker.fetch(request({ findings: [] }, 'bad'), env)).status, 401));
+test('rejects malformed metadata', async () => assert.equal((await worker.fetch(request({}), env)).status, 400));
+test('rejects disabled AI', async () => assert.equal((await worker.fetch(request({ findings: [] }), { ...env, AI_ENABLED: 'false' })).status, 503));
+test('returns parsed model JSON', async () => { const r = await worker.fetch(request({ findings: [] }), env); assert.equal(r.status, 200); assert.equal((await r.json()).analysis.summary, 'ok'); });
+test('does not fake success for invalid model output', async () => { const r = await worker.fetch(request({ findings: [] }), { ...env, AI: { run: async () => ({ response: 'not JSON' }) } }); assert.equal(r.status, 502); });
+test('reports inference failure', async () => { const r = await worker.fetch(request({ findings: [] }), { ...env, AI: { run: async () => { throw Error('failure'); } } }); assert.equal(r.status, 502); });
