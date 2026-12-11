@@ -17,6 +17,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import org.json.JSONObject
 
 class MainActivity : ComponentActivity() {
     private lateinit var status: TextView
@@ -62,8 +63,27 @@ class MainActivity : ComponentActivity() {
                 } catch (e: Exception) { Result.failure<String>(e) } finally { copy?.delete() }
             }
             progress.visibility = View.GONE; select.isEnabled = true
-            result.onSuccess { report = it; reportView.text = it; export.isEnabled = true; status.text = "بررسی پایان یافت؛ این نتیجه تأیید نصب‌پذیری یا تعمیر نیست." }
+            result.onSuccess { report = it; reportView.text = formatReport(it); export.isEnabled = true; status.text = "بررسی پایان یافت؛ این نتیجه تأیید نصب‌پذیری یا تعمیر نیست." }
                 .onFailure { status.text = "بررسی ناموفق بود: ${it.javaMessage()}" }
+        }
+    }
+    private fun formatReport(raw: String): String {
+        val json = JSONObject(raw)
+        val findings = json.getJSONArray("findings")
+        return buildString {
+            append("بسته: ").append(json.optString("package", "نامشخص")).append("\n")
+            append("SHA-256: ").append(json.getString("sha256")).append("\n")
+            append("وضعیت بررسی آرشیو: ").append(if (json.getBoolean("inspection_complete")) "پایان یافته" else "ناقص").append("\n")
+            append("وضعیت امضا: ").append(when (json.getJSONObject("signature").optString("status")) {
+                "verified_for_device_sdk" -> "برای نسخهٔ این دستگاه تأیید شد"
+                "invalid_for_device_sdk" -> "تأیید نشد"
+                else -> "نامشخص"
+            }).append("\n\nیافته‌ها:\n")
+            for (i in 0 until findings.length()) {
+                val item = findings.getJSONObject(i)
+                val level = when (item.optString("severity")) { "error" -> "خطا"; "warning" -> "هشدار"; else -> "اطلاعات" }
+                append("\n• ").append(level).append(": ").append(item.getString("message")).append("\n")
+            }
         }
     }
     private fun Throwable.javaMessage(): String = localizedMessage ?: javaClass.simpleName
