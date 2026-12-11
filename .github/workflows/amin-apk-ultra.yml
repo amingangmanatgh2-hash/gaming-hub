@@ -30,10 +30,24 @@ jobs:
             echo "### Build failure (last 100 lines)" >> "$GITHUB_STEP_SUMMARY"
             echo "\`\`\`" >> "$GITHUB_STEP_SUMMARY"
             tail -100 /tmp/amin-build.log >> "$GITHUB_STEP_SUMMARY"
-            tail -60 /tmp/amin-build.log | while IFS= read -r line; do echo "::error::$line"; done
             echo "\`\`\`" >> "$GITHUB_STEP_SUMMARY"
+            mkdir -p build-diagnostics
+            cp /tmp/amin-build.log build-diagnostics/gradle.log
+            diagnostics=$(grep -E '(^e: |\.kt:[0-9]+:[0-9]+: error:|^FAILURE:|What went wrong:|Execution failed for task|Could not resolve|Could not find|^> .*failed)' /tmp/amin-build.log | tail -10 || true)
+            if [[ -n "$diagnostics" ]]; then
+              while IFS= read -r line; do echo "::error::$line"; done <<< "$diagnostics"
+            else
+              echo "::error::Gradle failed; see the uploaded amin-apk-ultra-build-diagnostics artifact for the full build log."
+            fi
             exit 1
           }
+      - name: Upload failed Gradle diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: amin-apk-ultra-build-diagnostics
+          path: amin-apk-ultra/build-diagnostics/gradle.log
+          if-no-files-found: ignore
       - name: Independently verify debug APK
         shell: bash
         run: |
