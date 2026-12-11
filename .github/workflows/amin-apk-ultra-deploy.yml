@@ -1,10 +1,20 @@
 name: Deploy AMIN APK Ultra Worker
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - 'amin-apk-ultra/worker/**'
+      - '.github/workflows/amin-apk-ultra-deploy.yml'
 permissions:
   contents: read
 jobs:
+  push-notice:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo 'Deployment is manual only; no deployment credentials were read or used.'
   deploy:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
