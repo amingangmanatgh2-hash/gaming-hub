@@ -1,0 +1,54 @@
+name: Deploy AMIN APK Ultra Worker
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Select deployment credentials without exposing them
+        id: credentials
+        shell: bash
+        env:
+          SEC: ${{ secrets.SEC }}
+          Sec: ${{ secrets.Sec }}
+          sec: ${{ secrets.sec }}
+          SEc: ${{ secrets.SEc }}
+          SeC: ${{ secrets.SeC }}
+          sEc: ${{ secrets.sEc }}
+          seC: ${{ secrets.seC }}
+          sEC: ${{ secrets.sEC }}
+          SEC2: ${{ secrets.SEC2 }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+        run: |
+          set +x
+          token=""
+          token_name=""
+          names=(SEC Sec sec SEc SeC sEc seC sEC SEC2)
+          values=("$SEC" "$Sec" "$sec" "$SEc" "$SeC" "$sEc" "$seC" "$sEC" "$SEC2")
+          for i in "${!values[@]}"; do
+            if [[ -n "${values[$i]}" ]]; then token="${values[$i]}"; token_name="${names[$i]}"; break; fi
+          done
+          if [[ -z "$token" ]]; then
+            echo '::error::Missing Cloudflare deployment secret: add one non-empty secret named SEC, Sec, sec, SEc, SeC, sEc, seC, sEC, or SEC2.'
+            echo 'Set it at https://github.com/amingangmanatgh2-hash/gaming-hub/settings/secrets/actions'
+            exit 1
+          fi
+          if [[ -z "$CF_ACCOUNT_ID" ]]; then
+            echo '::error::Missing required secret CF_ACCOUNT_ID.'
+            echo 'Set it at https://github.com/amingangmanatgh2-hash/gaming-hub/settings/secrets/actions'
+            exit 1
+          fi
+          echo "Selected non-empty secret name: $token_name"
+          echo "CLOUDFLARE_API_TOKEN=$token" >> "$GITHUB_ENV"
+          echo "CLOUDFLARE_ACCOUNT_ID=$CF_ACCOUNT_ID" >> "$GITHUB_ENV"
+          echo "::add-mask::$token"
+          echo "::add-mask::$CF_ACCOUNT_ID"
+      - name: Deploy Worker
+        working-directory: amin-apk-ultra/worker
+        run: npx --yes wrangler@4 deploy
