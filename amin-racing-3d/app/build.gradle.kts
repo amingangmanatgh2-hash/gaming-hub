@@ -30,7 +30,10 @@ val releaseStoreFile: File? = run {
         keystoreProps.getProperty("storeFile")?.let { rootProject.file(it) }?.takeIf { it.exists() }
     }
 }
-val hasReleaseKey = releaseStoreFile != null && signingValue("AMIN_KEYSTORE_PASSWORD", "storePassword") != null
+// CI key from the private draft release: its PKCS12 password is derived from the secret (always ASCII)
+val ciKeyPassword: String? = System.getenv("AMIN_KEYSTORE_FILE_PASSWORD")?.takeIf { it.isNotBlank() && System.getenv("AMIN_KEYSTORE_FILE") != null }
+val storePasswordValue: String? = ciKeyPassword ?: signingValue("AMIN_KEYSTORE_PASSWORD", "storePassword")
+val hasReleaseKey = releaseStoreFile != null && storePasswordValue != null
 if (!hasReleaseKey) {
     logger.warn("AMIN RACING 3D: no release keystore configured - the release APK is signed with the DEBUG key (not for store upload)")
 }
@@ -101,10 +104,9 @@ android {
         if (hasReleaseKey) {
             create("release") {
                 storeFile = releaseStoreFile
-                storePassword = signingValue("AMIN_KEYSTORE_PASSWORD", "storePassword")
-                keyAlias = signingValue("AMIN_KEY_ALIAS", "keyAlias") ?: "amin"
-                keyPassword = signingValue("AMIN_KEY_PASSWORD", "keyPassword")
-                    ?: signingValue("AMIN_KEYSTORE_PASSWORD", "storePassword")
+                storePassword = storePasswordValue
+                keyAlias = if (ciKeyPassword != null) "amin" else signingValue("AMIN_KEY_ALIAS", "keyAlias") ?: "amin"
+                keyPassword = ciKeyPassword ?: signingValue("AMIN_KEY_PASSWORD", "keyPassword") ?: storePasswordValue
                 storeType = if (releaseStoreFile!!.name.endsWith(".p12")) "pkcs12" else null
             }
         }
