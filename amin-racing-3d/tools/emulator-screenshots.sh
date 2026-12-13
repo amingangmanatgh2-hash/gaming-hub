@@ -160,6 +160,17 @@ demo 30 --es demo onfoot --ei mode 8 --ei env 0 --ei tod 0 --ei weather 0 --ei c
 shot 36-free-roam-on-foot
 alive onfoot || exit 1
 
+# background + return in the open city: the EGL context is recreated, the city must be rebuilt
+# (regression test: before build 6 the ground/streets disappeared after returning to the game)
+demo 30 --es demo taxi --ei stage 2 --ei mode 0 --ei env 0 --ei tod 0 --ei weather 0 --ei car 12 --ei gfx 2 --ez autogas true --ei control 1 --ei after 800
+shot 77-city-before-background
+adb shell input keyevent KEYCODE_HOME
+sleep 8
+adb shell am start -n "$ACT" >/dev/null
+sleep 30
+shot 78-city-after-return
+alive resume-city || exit 1
+
 demo 46 --es demo phone --ei app 0 --ei stage 1 --ei mode 0 --ei env 0 --ei tod 2 --ei car 13 --ei gfx 2 --ez autogas true --ei control 1 --ei after 1800
 shot 37-phone-home
 demo 38 --es demo phone --ei app 1 --ei stage 2 --ei mode 0 --ei env 0 --ei tod 0 --ei car 13 --ei gfx 2 --ez autogas true --ei control 1 --ei after 1800

@@ -261,6 +261,10 @@ class GameRenderer(
         // A new EGL context: every GL object must be (re)created. Initialisation is split into
         // steps that run over several frames so the loading screen can show real progress.
         ready = false
+        // The open-city meshes and prop batches belong to the old context: rebuild them on demand.
+        // (Before this, returning to the game after a context loss drew the city with dead GL
+        // object names: no ground/streets and stray triangles.)
+        cityReady = false
         loadFailed = false
         loadingSceneReady = false
         loadAnim = 0f
@@ -1084,6 +1088,7 @@ class GameRenderer(
     /** One-time build of the static city (≈100–300 ms on the GL thread, when Free Roam / Taxi first starts). */
     private fun ensureCity() {
         if (cityReady) return
+        cityParked.clear()
         citySet = CityMeshes.build()
         cityAsphaltB = InstanceBatch(citySet.asphalt, 1); cityPaveB = InstanceBatch(citySet.pave, 1)
         cityGrassB = InstanceBatch(citySet.grass, 1); cityDetailB = InstanceBatch(citySet.detail, 1)

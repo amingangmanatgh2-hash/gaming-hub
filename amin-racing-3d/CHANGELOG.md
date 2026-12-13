@@ -3,7 +3,14 @@
 Players always see version **1.0.0**. Builds are told apart by `versionCode`. Internal release
 numbers appear only in git tags (`amin-racing-v<internal>`).
 
-## Build 5 — internal 2.3.1 (`amin-racing-v2.3.1`, not released yet)
+## Build 6 — internal 2.3.2 (`amin-racing-v2.3.2`)
+- **Fix: the open city lost its ground after returning to the game.** When Android recreated the
+  graphics context (app sent to the background, screen off, screenshot overlay…), the city kept using
+  GL objects of the old context: streets, pavements and grass were not drawn (only the sky colour
+  showed) and stray triangles appeared in the sky. The city is now rebuilt with the new context.
+  The emulator run covers this (screenshots 77/78: before and after going to the home screen).
+
+## Build 5 — internal 2.3.1 (`amin-racing-v2.3.1`)
 - **Release signing without handling key files:** the owner adds one secret, `AMIN_KEYSTORE_PASSWORD`.
   CI creates an RSA-4096 key, stores it encrypted in a private draft release and signs every later
   release with it. See [docs/UPDATER.md](docs/UPDATER.md#signing-important).
