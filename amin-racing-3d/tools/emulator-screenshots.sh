@@ -162,7 +162,7 @@ alive onfoot || exit 1
 
 # background + return in the open city: the EGL context is recreated, the city must be rebuilt
 # (regression test: before build 6 the ground/streets disappeared after returning to the game)
-demo 30 --es demo taxi --ei stage 2 --ei mode 0 --ei env 0 --ei tod 0 --ei weather 0 --ei car 12 --ei gfx 2 --ez autogas true --ei control 1 --ei after 800
+demo 34 --es demo race --ei mode 8 --ei env 0 --ei tod 0 --ei weather 0 --ei car 3 --ei gfx 2 --ez autogas true --ei control 1
 shot 77-city-before-background
 adb shell input keyevent KEYCODE_HOME
 sleep 8
