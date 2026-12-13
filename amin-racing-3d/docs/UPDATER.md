@@ -94,7 +94,11 @@ You only need to add **one** secret. CI creates and stores the key for you.
    ```bash
    openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in amin-release.p12.enc -out amin-release.p12
    ```
-5. **Never publish** the draft `amin-racing-signing-key`, and never change `AMIN_KEYSTORE_PASSWORD`
+   openssl asks for the password exactly as stored in the secret. Java only accepts ASCII keystore
+   passwords, so the password of `amin-release.p12` itself (alias `amin`) is derived from it:
+   `printf %s 'YOUR-PASSWORD' | sha256sum | cut -c1-32`.
+   Current key (since build 5): cert SHA-256 `4F:0A:BB:95:BF:8F:EE:B1:31:56:A7:BD:75:06:D1:BF:7B:52:DD:0A:67:B4:F6:C1:A6:E7:43:83:BE:9A:3B:D7`.
+5. **Never publish** the draft `amin-racing-signing-key`, and never change the signing secret (`SEC` / `AMIN_KEYSTORE_PASSWORD`)
    after the key exists.
 
 If you prefer to make the key yourself, create it with `keytool` and add these secrets instead:
