@@ -106,17 +106,23 @@ jobs:
             gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$aid" > "$RUNNER_TEMP/$ENC"
             openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in "$RUNNER_TEMP/$ENC" -out "$OUT" -pass env:KPW \
               || { echo "::error title=Release signing::cannot decrypt the signing key - AMIN_KEYSTORE_PASSWORD is not the password the key was created with"; exit 1; }
-            keytool -list -keystore "$OUT" -storetype PKCS12 -storepass:env KPW >/dev/null \
-              || { echo "::error title=Release signing::the restored key does not open with AMIN_KEYSTORE_PASSWORD"; exit 1; }
+            openssl pkcs12 -in "$OUT" -noout -passin env:KPW 2>/dev/null \
+              || { echo "::error title=Release signing::the restored key does not open with the signing password"; exit 1; }
             echo "Release key restored from the $KEYTAG draft"
           else
             if [ "${{ github.event_name }}" != "push" ]; then
               echo "::error title=Release signing::no signing key exists yet - push any commit to the branch first, the push build creates it"; exit 1
             fi
-            keytool -genkeypair -keystore "$OUT" -storetype PKCS12 -alias amin -keyalg RSA -keysize 4096 -validity 10000 \
-              -dname "CN=AMIN RACING 3D, O=Amin, C=IR" -storepass:env KPW -keypass:env KPW
+            # key + self-signed certificate (RSA 4096, SHA-256, valid until ~2054) in a PKCS12 file that
+            # Java / apksigner read directly; alias "amin", key password = store password
+            K="$RUNNER_TEMP/kgen"; mkdir -p "$K"
+            openssl req -x509 -newkey rsa:4096 -sha256 -days 10000 -nodes -subj "/CN=AMIN RACING 3D/O=Amin/C=IR" \
+              -keyout "$K/key.pem" -out "$K/cert.pem" 2> "$K/err" || { echo "::error::openssl req: $(tail -2 "$K/err")"; exit 1; }
+            openssl pkcs12 -export -name amin -inkey "$K/key.pem" -in "$K/cert.pem" -out "$OUT" -passout env:KPW 2> "$K/err" \
+              || { echo "::error::openssl pkcs12: $(tail -2 "$K/err")"; exit 1; }
+            shred -u "$K/key.pem" 2>/dev/null || rm -f "$K/key.pem"
             openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -in "$OUT" -out "$RUNNER_TEMP/$ENC" -pass env:KPW
-            CERT=$(keytool -list -v -keystore "$OUT" -storetype PKCS12 -storepass:env KPW | sed -n 's/.*SHA256: *//p' | head -1)
+            CERT=$(openssl x509 -in "$K/cert.pem" -noout -fingerprint -sha256 | sed 's/.*=//')
             printf 'AMIN RACING 3D release signing key (encrypted).\n\nKEEP A BACKUP of %s together with your AMIN_KEYSTORE_PASSWORD.\nWithout both you can never publish an update of the game again (Myket, GitHub).\n\nCertificate SHA-256: %s\nAlias: amin   Store type: PKCS12   Created: %s\n\nDecrypt on a computer:\n  openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in %s -out amin-release.p12\n\nDO NOT PUBLISH THIS DRAFT.\n' \
               "$ENC" "$CERT" "$(date -u +%Y-%m-%dT%H:%MZ)" "$ENC" > "$RUNNER_TEMP/notes.txt"
             gh release create "$KEYTAG" --repo "$GITHUB_REPOSITORY" --draft --title "PRIVATE - AMIN RACING 3D signing key (never publish)" \
@@ -130,6 +136,10 @@ jobs:
             cmp "$OUT" "$RUNNER_TEMP/check.p12" || { echo "::error::stored key does not match"; exit 1; }
             rm -f "$RUNNER_TEMP/check.p12"
             echo "::notice title=Release signing::NEW release key created (cert SHA-256 $CERT) and stored encrypted in the draft release $KEYTAG. Download a backup of $ENC from it."
+          fi
+          # the Java side must read it too (this is what Gradle / apksigner use)
+          if ! keytool -list -keystore "$OUT" -storetype PKCS12 -storepass:env KPW > "$RUNNER_TEMP/kl" 2>&1; then
+            echo "::error title=Release signing::Java cannot open the key: $(grep -v -i pass "$RUNNER_TEMP/kl" | tail -2 | tr '\n' ' ')"; exit 1
           fi
           echo "AMIN_KEYSTORE_FILE=$OUT" >> "$GITHUB_ENV"
 
