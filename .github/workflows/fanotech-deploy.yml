@@ -21,6 +21,7 @@ jobs:
           cache: npm
       - name: Check Cloudflare credentials and setup key
         env:
+          SEC: ${{ secrets.SEC }}
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           SETUP_KEY: ${{ secrets.FANOTECH_SETUP_KEY }}
@@ -30,6 +31,7 @@ jobs:
       - name: Deploy independent Worker
         run: npx wrangler deploy --config fanotech-site/wrangler.toml
       - name: Protect initial admin setup
+        if: env.SETUP_AVAILABLE == 'true'
         env:
           SETUP_KEY: ${{ secrets.FANOTECH_SETUP_KEY }}
         run: printf '%s' "$SETUP_KEY" | npx wrangler secret put ADMIN_SETUP_KEY --config fanotech-site/wrangler.toml
