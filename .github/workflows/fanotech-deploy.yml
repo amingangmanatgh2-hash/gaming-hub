@@ -1,0 +1,36 @@
+name: Deploy Fanotech-inspired site
+on:
+  push:
+    branches: ['arena/d846cb43-gaming-hub']
+    paths: ['fanotech-site/**', '.github/workflows/fanotech-deploy.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: fanotech-inspired-deploy
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Read Cloudflare credentials from SEC
+        env:
+          SEC: ${{ secrets.SEC }}
+          SETUP_KEY: ${{ secrets.FANOTECH_SETUP_KEY }}
+        run: node fanotech-site/prepare-deploy.cjs
+      - run: npm ci --no-audit --no-fund
+      - run: node --test fanotech-site/tests/*.test.js
+      - name: Deploy independent Worker
+        run: npx wrangler deploy --config fanotech-site/wrangler.toml
+      - name: Protect initial admin setup
+        env:
+          SETUP_KEY: ${{ secrets.FANOTECH_SETUP_KEY }}
+        run: printf '%s' "$SETUP_KEY" | npx wrangler secret put ADMIN_SETUP_KEY --config fanotech-site/wrangler.toml
+      - name: Next steps
+        run: echo 'Open the Worker URL shown above, visit /adminp and enter FANOTECH_SETUP_KEY to register amin.' >> "$GITHUB_STEP_SUMMARY"
