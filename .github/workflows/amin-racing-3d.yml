@@ -66,7 +66,7 @@ jobs:
           fi
 
       # Release key without handling key files by hand: the owner only adds the repository secret
-      # AMIN_KEYSTORE_PASSWORD (16+ characters). The first push build after that creates an RSA-4096
+      # AMIN_KEYSTORE_PASSWORD (or SEC; 12+ characters). The first push build after that creates an RSA-4096
       # key, encrypts it with that password (AES-256, PBKDF2) and keeps it as the only asset of the
       # DRAFT release "amin-racing-signing-key" (drafts are visible only to repository writers).
       # Later builds restore it from there. An existing key is never replaced. A key given directly
@@ -76,11 +76,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           HAVE_B64: ${{ secrets.AMIN_KEYSTORE_BASE64 != '' }}
-          KPW: ${{ secrets.AMIN_KEYSTORE_PASSWORD }}
+          KPW: ${{ secrets.AMIN_KEYSTORE_PASSWORD || secrets.SEC }}
         run: |
           if [ "$HAVE_B64" = "true" ]; then echo "AMIN_KEYSTORE_BASE64 secret is set - using it"; exit 0; fi
-          if [ -z "$KPW" ]; then echo "::warning title=Release signing::No AMIN_KEYSTORE_PASSWORD secret - release APKs are signed with the public DEBUG key"; exit 0; fi
-          if [ ${#KPW} -lt 16 ]; then echo "::error title=Release signing::AMIN_KEYSTORE_PASSWORD must be at least 16 characters"; exit 1; fi
+          if [ -z "$KPW" ]; then echo "::warning title=Release signing::No AMIN_KEYSTORE_PASSWORD (or SEC) secret - release APKs are signed with the public DEBUG key"; exit 0; fi
+          if [ ${#KPW} -lt 12 ]; then echo "::error title=Release signing::the signing password secret must be at least 12 characters"; exit 1; fi
           KEYTAG=amin-racing-signing-key
           ENC=amin-release.p12.enc
           OUT="$RUNNER_TEMP/signing/release.p12"
@@ -135,7 +135,7 @@ jobs:
       - name: Build debug + release APKs
         env:
           AMIN_KEYSTORE_BASE64: ${{ secrets.AMIN_KEYSTORE_BASE64 }}
-          AMIN_KEYSTORE_PASSWORD: ${{ secrets.AMIN_KEYSTORE_PASSWORD }}
+          AMIN_KEYSTORE_PASSWORD: ${{ secrets.AMIN_KEYSTORE_PASSWORD || secrets.SEC }}
           AMIN_KEY_ALIAS: ${{ secrets.AMIN_KEY_ALIAS }}
           AMIN_KEY_PASSWORD: ${{ secrets.AMIN_KEY_PASSWORD }}
         run: |

@@ -74,7 +74,8 @@ were signed with the **public debug key** in `signing/debug.keystore` (certifica
 ### Release key: what the owner does
 You only need to add **one** secret. CI creates and stores the key for you.
 
-1. Add the repository secret **`AMIN_KEYSTORE_PASSWORD`**: a random password of 16 or more characters.
+1. Add the repository secret **`AMIN_KEYSTORE_PASSWORD`** (CI also accepts the name `SEC`): a random
+   password of 12 or more characters.
    Write it down somewhere safe.
 2. The next **push build** of the branch does the following:
    - creates an RSA-4096 release key;

@@ -11,8 +11,8 @@
 
 1. این صفحه را باز کن:
    https://github.com/amingangmanatgh2-hash/gaming-hub/settings/secrets/actions/new
-2. در کادر **Name** بنویس: `AMIN_KEYSTORE_PASSWORD`
-3. در کادر **Secret** یک رمز **حداقل ۱۶ کاراکتری** بنویس، با حروف انگلیسی و عدد و بدون فاصله، مثلاً `Kx7pQ2mZ9vLr4tWa8nYe`.
+2. در کادر **Name** بنویس: `AMIN_KEYSTORE_PASSWORD` (نام `SEC` هم قبول است)
+3. در کادر **Secret** یک رمز **حداقل ۱۲ کاراکتری** بنویس، با حروف انگلیسی و عدد و بدون فاصله، مثلاً `Kx7pQ2mZ9vLr4tWa8nYe`.
    - **این رمز را همین الان در دو جای امن یادداشت کن**، مثلاً Google Keep و یک کاغذ.
    - این رمز را **هیچ‌وقت عوض نکن**.
 4. روی **Add secret** بزن.
