@@ -78,6 +78,7 @@ jobs:
           HAVE_B64: ${{ secrets.AMIN_KEYSTORE_BASE64 != '' }}
           KPW: ${{ secrets.AMIN_KEYSTORE_PASSWORD || secrets.SEC }}
         run: |
+          trap 'echo "::error title=Release signing failed::line $LINENO (exit $?): $BASH_COMMAND"' ERR
           if [ "$HAVE_B64" = "true" ]; then echo "AMIN_KEYSTORE_BASE64 secret is set - using it"; exit 0; fi
           if [ -z "$KPW" ]; then echo "::warning title=Release signing::No AMIN_KEYSTORE_PASSWORD (or SEC) secret - release APKs are signed with the public DEBUG key"; exit 0; fi
           if [ ${#KPW} -lt 12 ]; then echo "::error title=Release signing::the signing password secret must be at least 12 characters"; exit 1; fi
