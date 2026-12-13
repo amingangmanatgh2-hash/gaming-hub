@@ -147,5 +147,7 @@ jobs:
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add amin-racing-3d/gift-api-url.txt
             git commit -m "gift codes: live server URL [skip ci]"
-            for i in 1 2 3; do git pull --rebase origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && break; sleep 5; done
+            ok=0
+            for i in 1 2 3; do git pull --rebase origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && { ok=1; break; }; sleep 5; done
+            [ "$ok" = 1 ] || echo "::warning title=Gift URL::could not commit amin-racing-3d/gift-api-url.txt (games still get the URL from the update manifest)"
           fi
