@@ -29,7 +29,11 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: node --test fanotech-site/tests/*.test.js
       - name: Deploy independent Worker
-        run: npx wrangler deploy --config fanotech-site/wrangler.toml
+        shell: bash
+        run: |
+          set -o pipefail
+          npx wrangler deploy --config fanotech-site/wrangler.toml | tee "$RUNNER_TEMP/fanotech-deploy.log"
+          node fanotech-site/report-deploy.cjs "$RUNNER_TEMP/fanotech-deploy.log"
       - name: Protect initial admin setup
         if: env.SETUP_AVAILABLE == 'true'
         env:
