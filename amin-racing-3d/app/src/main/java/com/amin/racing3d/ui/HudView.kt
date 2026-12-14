@@ -121,6 +121,8 @@ class HudView(context: Context, private val world: World, private val input: Inp
     // v2.0 on foot / taxi
     private val sWalk = context.getString(R.string.btn_walk)
     private val sRun = context.getString(R.string.btn_run)
+    private val sPunch = context.getString(R.string.btn_punch)
+    private val sKick = context.getString(R.string.btn_kick)
     private val sBack = context.getString(R.string.btn_back)
     private val sDoorExit = context.getString(R.string.door_exit)
     private val sDoorEnter = context.getString(R.string.door_enter)
@@ -531,7 +533,7 @@ class HudView(context: Context, private val world: World, private val input: Inp
         B_DOOR -> world.hudDoor != World.DOOR_NONE && world.hudState == World.STATE_RACING
         B_PHONE -> phoneAvailable()
         B_HORN -> b.visible && !world.onFoot
-        B_HAND -> world.driftEnabled && !world.onFoot
+        B_HAND -> (world.driftEnabled && !world.onFoot) || (world.onFoot && world.fightOn)
         // on foot the wheel is replaced by the steer buttons' job (turning) – keep the wheel visible
         else -> b.visible
     }
@@ -581,6 +583,7 @@ class HudView(context: Context, private val world: World, private val input: Inp
         drawModePanel(canvas, w, now)
         if (world.driftEnabled && !world.onFoot) drawDriftPanel(canvas, w, h, now)
         if (world.isCity) drawCity(canvas, w, h, now) else drawTaxi(canvas, w, now)
+        if (world.onFoot && world.fightOn && state == World.STATE_RACING && (world.hudGoonHp >= 0f || world.hudFootHp < 99.5f)) drawFightBars(canvas, w)
         world.mp?.let { drawMp(canvas, it, w, h, now) }
         if (!world.onFoot) drawGauge(canvas)
         drawCombo(canvas, w, h, now)
@@ -1357,7 +1360,7 @@ class HudView(context: Context, private val world: World, private val input: Inp
                     canvas.drawPath(if (b.id == B_LEFT) arrowLeft else arrowRight, pFill)
                 }
                 B_NITRO -> {
-                    if (foot) { drawLabel(canvas, sRun, r, accent, pressed); continue }
+                    if (foot) { drawLabel(canvas, if (world.fightOn) sPunch else sRun, r, accent, pressed); continue }
                     // flame glyph + fill level
                     val lvl = world.hudNitro.coerceIn(0f, 1f)
                     rect.set(r.left + 6f * d, r.bottom - 6f * d - (r.height() - 12f * d) * lvl, r.right - 6f * d, r.bottom - 6f * d)
@@ -1365,11 +1368,44 @@ class HudView(context: Context, private val world: World, private val input: Inp
                     canvas.drawRoundRect(rect, 12f * d, 12f * d, pFill)
                     drawLabel(canvas, b.label, r, accent, pressed)
                 }
+                B_HAND -> drawLabel(canvas, if (foot) sKick else b.label, r, accent, pressed)
                 B_GAS -> drawLabel(canvas, if (foot) sWalk else b.label, r, accent, pressed)
                 B_BRAKE -> drawLabel(canvas, if (foot) sBack else b.label, r, accent, pressed)
                 else -> drawLabel(canvas, b.label, r, accent, pressed)
             }
         }
+    }
+
+    private val sYouFa = "تو"; private val sYouEn = "You"
+    private val sThugFa = "آدم تاج شب"; private val sThugEn = "Crown thug"
+    private val sBossFa = "سرکردهٔ تاج شب"; private val sBossEn = "Crown enforcer"
+
+    /** street fight: the player's health and the nearest thug's health, top centre */
+    private fun drawFightBars(canvas: Canvas, w: Float) {
+        val bw = minOf(170f * d, w * 0.26f); val bh = 9f * d
+        val y = 60f * d
+        val gap = 18f * d
+        fun bar(x0: Float, frac: Float, col: Int, label: String, alignRight: Boolean) {
+            rect.set(x0, y, x0 + bw, y + bh)
+            pFill.color = 0x99070A14.toInt(); canvas.drawRoundRect(rect, bh / 2, bh / 2, pFill)
+            val f = frac.coerceIn(0f, 1f)
+            if (alignRight) rect.set(x0 + bw * (1f - f), y, x0 + bw, y + bh) else rect.set(x0, y, x0 + bw * f, y + bh)
+            pFill.color = col; canvas.drawRoundRect(rect, bh / 2, bh / 2, pFill)
+            pStroke.strokeWidth = 1.2f * d; pStroke.color = Ui.withAlpha(Ui.TEXT, 0x88)
+            rect.set(x0, y, x0 + bw, y + bh); canvas.drawRoundRect(rect, bh / 2, bh / 2, pStroke)
+            pSmall.textSize = 11f * d; pSmall.color = Ui.TEXT
+            pSmall.textAlign = if (alignRight) Paint.Align.RIGHT else Paint.Align.LEFT
+            canvas.drawText(label, if (alignRight) x0 + bw else x0, y - 4f * d, pSmall)
+        }
+        val fa = Lang.isFa
+        val hp = world.hudFootHp / 100f
+        val youCol = if (hp > 0.5f) Ui.GREEN else if (hp > 0.25f) Ui.YELLOW else Ui.RED
+        // the player's bar sits on the reading-start side
+        val leftX = w / 2f - gap / 2f - bw; val rightX = w / 2f + gap / 2f
+        val youX = if (fa) rightX else leftX; val thugX = if (fa) leftX else rightX
+        bar(youX, hp, youCol, if (fa) sYouFa else sYouEn, !fa)
+        if (world.hudGoonHp >= 0f) bar(thugX, world.hudGoonHp, if (world.hudGoonBoss) 0xFFFF2D2D.toInt() else Ui.PINK,
+            if (world.hudGoonBoss) (if (fa) sBossFa else sBossEn) else (if (fa) sThugFa else sThugEn), fa)
     }
 
     private var alphaK = 1f

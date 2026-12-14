@@ -1342,7 +1342,26 @@ class GameRenderer(
 
         if (w.onFoot) {
             val walk = (abs(w.footSpeed) / 2.5f).coerceIn(0f, 1.6f)
-            addPerson(w.footX, w.footS, w.footYaw, w.footPhase, walk, 0f, 0f, DRIVER_SHIRT, DRIVER_PANTS, 1f)
+            val ext = sim.attackExtend()
+            val fighting = sim.fightEnabled && sim.goons.any { it.active && it.state != CitySim.G_FLEE }
+            val fdt = (animTime - footAnimPrev).coerceIn(0f, 0.1f); footAnimPrev = animTime
+            footDownK += ((if (sim.downT > 0f) 1f else 0f) - footDownK) * min(1f, fdt * 5f)
+            addPerson(w.footX, w.footS, w.footYaw, w.footPhase, walk * (1f - footDownK), 0f, footDownK, DRIVER_SHIRT, DRIVER_PANTS, 1f,
+                punch = if (sim.attackKind == 1 || sim.attackKind == 3) ext else 0f, kick = if (sim.attackKind == 2) ext else 0f,
+                guard = if (fighting && footDownK < 0.1f) 1f else 0f, flinch = (sim.hurtT / 0.35f).coerceIn(0f, 1f), leftPunch = sim.attackKind == 3)
+        } else footDownK = 0f
+        // Night Crown thugs (street fights)
+        for (g in sim.goons) {
+            if (!g.active) continue
+            val dx = g.x - fx; val dz = g.z - fz
+            if (dx * dx + dz * dz > 90f * 90f) continue
+            val walkG = (g.speed / 2.2f).coerceIn(0f, 1.6f)
+            val shirtG = if (g.boss) 0xB71C1C else GOON_SHIRTS[g.look % GOON_SHIRTS.size]
+            val sc = if (g.boss) 1.12f else 1.02f
+            if (g.fade < 0.05f) continue
+            addPerson(g.x, -g.z, g.yaw, g.phase, walkG * (1f - g.fall), 0f, g.fall, shirtG, 0x15151A, sc,
+                punch = g.strike, guard = if (g.state == CitySim.G_FLEE || g.state == CitySim.G_DOWN) 0f else 0.8f + g.windup * 0.2f,
+                flinch = g.hurt, leftPunch = g.look % 2 == 0)
         }
         // taxi: waiting / walking / dropped-off passenger, markers and the route trail
         val ts = sim.taxiState
@@ -1572,11 +1591,16 @@ class GameRenderer(
      * One person: torso/head + two legs + two arms. [walk] 0..1 scales the stride, [wave] raises
      * the right arm (hailing a taxi), [fall] tips the whole body over backwards.
      */
-    private fun addPerson(x: Float, s: Float, yaw: Float, phase: Float, walk: Float, wave: Float, fall: Float, shirt: Int, pants: Int, scale: Float) {
+    /**
+     * [punch] 0..1 extends the right arm (or the left with [leftPunch]), [kick] 0..1 the right leg,
+     * [guard] raises both fists (fighting stance), [flinch] leans back after a hit.
+     */
+    private fun addPerson(x: Float, s: Float, yaw: Float, phase: Float, walk: Float, wave: Float, fall: Float, shirt: Int, pants: Int, scale: Float,
+                          punch: Float = 0f, kick: Float = 0f, guard: Float = 0f, flinch: Float = 0f, leftPunch: Boolean = false) {
         val z = -s
         val sr = ((shirt shr 16) and 0xFF) / 255f; val sg = ((shirt shr 8) and 0xFF) / 255f; val sb = (shirt and 0xFF) / 255f
         val pr = ((pants shr 16) and 0xFF) / 255f; val pg = ((pants shr 8) and 0xFF) / 255f; val pb = (pants and 0xFF) / 255f
-        val bodyPitch = fall * 1.42f
+        val bodyPitch = fall * 1.42f - flinch * 0.28f + kick * -0.18f
         val ca = cos(yaw); val sa = sin(yaw)
         val cb = cos(bodyPitch); val sbp = sin(bodyPitch)
         val bob = abs(sin(phase)) * 0.045f * walk * (1f - fall)
@@ -1590,7 +1614,8 @@ class GameRenderer(
             val jx = x + ca * lx + sa * sbp * ly
             val jy = by + cb * ly
             val jz = z - sa * lx + ca * sbp * ly
-            val legSwing = if (side == 0) swing else -swing
+            var legSwing = if (side == 0) swing else -swing
+            if (side == 1 && kick > 0.01f) legSwing = legSwing * (1f - kick) + kick * 1.45f
             legBatch.add(jx, jy, jz, yaw, bodyPitch + legSwing + fall * 0.3f, 0f, scale, scale, scale, pr, pg, pb, 1f, 0f, 0f, 0f, 0f)
         }
         for (side in 0..1) {
@@ -1601,6 +1626,16 @@ class GameRenderer(
             val jz = z - sa * lx + ca * sbp * ly
             var armPitch = (if (side == 0) -swing else swing) * 0.85f
             var roll = if (side == 0) -0.08f else 0.08f
+            if (guard > 0.01f) {
+                // fists up in front of the chest
+                armPitch = armPitch * (1f - guard) + guard * 1.05f
+                roll = roll * (1f - guard) + guard * (if (side == 0) 0.32f else -0.32f)
+            }
+            val punchSide = if (leftPunch) 0 else 1
+            if (side == punchSide && punch > 0.01f) {
+                armPitch = armPitch * (1f - punch) + punch * 1.62f
+                roll = roll * (1f - punch)
+            }
             if (side == 1 && wave > 0.01f) {
                 // hail: right arm up, hand waving side to side
                 armPitch = armPitch * (1f - wave) + wave * (2.75f + sin(animTime * 9f) * 0.2f)
@@ -1632,6 +1667,9 @@ class GameRenderer(
     }
 
     private var blinkPhase = 0f
+    private var footDownK = 0f
+    private var footAnimPrev = 0f
+    private val GOON_SHIRTS = intArrayOf(0x1B1B22, 0x2B2B33, 0x3A1F4D, 0x11283A)
 
     private fun addSnow(count: Int, r: Float, g: Float, b: Float, a: Float, fall: Float, size: Float) {
         val t = world.time

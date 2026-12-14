@@ -59,6 +59,8 @@ class CitySim {
         drifting = false; onFoot = false; contact = 0f; odometer = 0f; reversing = false
         for (c in cars) c.active = false
         for (p in peds) p.active = false
+        for (g in goons) g.active = false
+        hp = 100f; attackKind = 0; attackT = 0f; downT = 0f; hurtT = 0f; goonTimer = 9f; koCount = 0
         taxiReset()
         time = 0f
     }
@@ -80,6 +82,7 @@ class CitySim {
         updateTraffic(dt, trafficScale)
         updatePeds(dt, pedScale)
         updateTaxi(dt)
+        updateFight(dt)
     }
 
     private fun coast(dt: Float) {
@@ -238,10 +241,11 @@ class CitySim {
     fun enterCar() { if (nearCar()) { onFoot = false; footSpeed = 0f } }
 
     private fun updateFoot(dt: Float, steer: Float, fwd: Boolean, back: Boolean) {
-        footYaw -= steer * 2.7f * dt
+        if (downT <= 0f) footYaw -= steer * 2.7f * dt
         gasHeld = if (fwd) gasHeld + dt else 0f
         running = fwd && gasHeld > 0.9f
-        val target = when { fwd -> if (running) 4.8f else 1.7f; back -> -1.1f; else -> 0f }
+        var target = when { fwd -> if (running) 4.8f else 1.7f; back -> -1.1f; else -> 0f }
+        if (downT > 0f) { target = 0f; running = false } else if (attackT > 0f) target *= 0.25f
         footSpeed += (target - footSpeed) * min(1f, 6f * dt)
         val fx = -sin(footYaw); val fz = -cos(footYaw)
         footX += fx * footSpeed * dt; footZ += fz * footSpeed * dt
@@ -253,6 +257,200 @@ class CitySim {
         val rr = carWid * 0.62f
         if (d < rr && d > 1e-4f) { footX = x + dx / d * rr; footZ = z + dz / d * rr }
         footPhase += abs(footSpeed) * dt * (if (running) 1.6f else 2.2f)
+    }
+
+    // ------------------------------------------------------------------ street fights (on foot)
+    /** Night Crown thugs pick fights with the player when walking in the open city (free roam / taxi) */
+    var fightEnabled = false
+    var hp = 100f; private set
+    /** 0 none, 1 punch (right), 2 kick, 3 punch (left, combo) */
+    var attackKind = 0; private set
+    var attackT = 0f; private set
+    var attackDur = 1f; private set
+    private var attackHit = false
+    var hurtT = 0f; private set
+    /** player knocked down (seconds left) */
+    var downT = 0f; private set
+    private var sinceHurt = 9f
+    private var chain = 0
+    private var lastPunch = -9f
+    private var goonTimer = 9f
+    var koCount = 0; private set
+    /** events for World (sound, coins, camera shake, subtitles) */
+    var koSeq = 0; private set
+    var punchSeq = 0; private set    // the player landed a hit
+    var hurtSeq = 0; private set     // the player was hit
+    var alertSeq = 0; private set    // thugs arrived
+    var lastHitHeavy = false; private set
+
+    class Goon {
+        var active = false
+        var x = 0f; var z = 0f; var yaw = 0f
+        var hp = 60f; var maxHp = 60f
+        var state = 0; var t = 0f
+        var phase = 0f; var speed = 0f
+        var hurt = 0f; var fall = 0f; var fade = 1f
+        var windup = 0f; var strike = 0f
+        var look = 0; var boss = false
+    }
+    val goons = Array(3) { Goon() }
+
+    fun punch() {
+        if (!onFoot || downT > 0f || attackT > 0f) return
+        chain = if (time - lastPunch < 0.65f) (chain + 1) % 3 else 0
+        lastPunch = time
+        attackKind = if (chain == 1) 3 else 1
+        attackDur = if (chain == 2) 0.42f else 0.30f
+        attackT = attackDur; attackHit = false
+    }
+
+    fun kick() {
+        if (!onFoot || downT > 0f || attackT > 0f) return
+        attackKind = 2; attackDur = 0.55f; attackT = attackDur; attackHit = false; chain = 0
+    }
+
+    /** 0..1 how far the active limb is extended (for the renderer) */
+    fun attackExtend(): Float {
+        if (attackT <= 0f) return 0f
+        val k = 1f - attackT / attackDur
+        val peak = if (attackKind == 2) 0.45f else 0.38f
+        return if (k < peak) k / peak else (1f - (k - peak) / (1f - peak)).coerceAtLeast(0f)
+    }
+
+    private fun updateFight(dt: Float) {
+        if (hurtT > 0f) hurtT = max(0f, hurtT - dt)
+        sinceHurt += dt
+        if (downT > 0f) { downT = max(0f, downT - dt); if (downT == 0f) hp = 55f }
+        else if (sinceHurt > 4f && hp < 100f) hp = min(100f, hp + 7f * dt)
+        if (attackT > 0f) {
+            attackT = max(0f, attackT - dt)
+            val k = 1f - attackT / attackDur
+            if (!attackHit && k >= (if (attackKind == 2) 0.42f else 0.36f)) { attackHit = true; resolveAttack() }
+            if (attackT == 0f) attackKind = 0
+        }
+        val px = footX; val pz = footZ
+        var alive = 0
+        for (g in goons) {
+            if (!g.active) continue
+            alive++
+            val dx = px - g.x; val dz = pz - g.z
+            val d = sqrt(dx * dx + dz * dz).coerceAtLeast(0.01f)
+            g.hurt = max(0f, g.hurt - dt * 3f)
+            g.strike = max(0f, g.strike - dt * 3.5f)
+            g.t -= dt
+            val flee = !onFoot || downT > 0f
+            if (g.state != G_DOWN && flee && g.state != G_FLEE) { g.state = G_FLEE; g.t = 6f }
+            when (g.state) {
+                G_APPROACH -> {
+                    g.yaw = atan2(-dx, -dz)
+                    val want = if (d > 1.05f) (if (d > 4f) 3.1f else 1.6f) else 0f
+                    g.speed += (want - g.speed) * min(1f, 5f * dt)
+                    if (d <= 1.15f && g.t <= 0f) { g.state = G_WINDUP; g.t = if (g.boss) 0.38f else 0.5f; g.speed = 0f }
+                }
+                G_WINDUP -> {
+                    g.yaw = atan2(-dx, -dz); g.windup = min(1f, g.windup + dt * 2.6f)
+                    if (g.t <= 0f) {
+                        g.windup = 0f; g.strike = 1f; g.state = G_RECOVER; g.t = if (g.boss) 0.6f else 0.85f
+                        if (d < 1.55f && downT <= 0f) {
+                            val dmg = if (g.boss) 16f else 10f + rng.nextFloat() * 4f
+                            hp -= dmg; hurtT = 0.35f; sinceHurt = 0f; hurtSeq++
+                            footX += dx / d * 0.35f; footZ += dz / d * 0.35f
+                            if (hp <= 0f) { hp = 0f; downT = 3.2f; attackT = 0f; attackKind = 0 }
+                        }
+                    }
+                }
+                G_RECOVER -> { g.speed = 0f; if (g.t <= 0f) { g.state = G_APPROACH; g.t = 0.2f + rng.nextFloat() * 0.5f } }
+                G_STUN -> { g.speed *= max(0f, 1f - 6f * dt); if (g.t <= 0f) { g.state = G_APPROACH; g.t = 0.4f } }
+                G_DOWN -> { g.speed = 0f; g.fall = min(1f, g.fall + dt * 4f); if (g.t < 1f) g.fade = max(0f, g.t); if (g.t <= 0f) g.active = false }
+                G_FLEE -> {
+                    g.yaw = atan2(dx, dz); g.speed += (3.4f - g.speed) * min(1f, 4f * dt)
+                    if (g.t <= 0f || d > 45f) g.active = false
+                }
+            }
+            if (g.state == G_STUN) { g.x -= dx / d * g.speed * dt; g.z -= dz / d * g.speed * dt }
+            else if (g.speed > 0.01f) { g.x += -sin(g.yaw) * g.speed * dt; g.z += -cos(g.yaw) * g.speed * dt; g.phase += g.speed * dt * 2.2f }
+            City.collide(g.x, g.z, 0.35f, tmp); g.x += tmp[0]; g.z += tmp[1]
+            // goons do not stand inside each other
+            for (o in goons) if (o !== g && o.active && o.state != G_DOWN) {
+                val ox = g.x - o.x; val oz = g.z - o.z; val od = sqrt(ox * ox + oz * oz)
+                if (od < 0.7f && od > 1e-3f) { g.x += ox / od * (0.7f - od) * 0.5f; g.z += oz / od * (0.7f - od) * 0.5f }
+            }
+        }
+        if (fightEnabled && onFoot && downT <= 0f) {
+            if (alive == 0) {
+                goonTimer -= dt
+                if (goonTimer <= 0f) spawnGoons()
+            }
+        } else if (alive == 0) goonTimer = max(goonTimer, 6f)
+    }
+
+    private fun resolveAttack() {
+        val fx = -sin(footYaw); val fz = -cos(footYaw)
+        val kick = attackKind == 2
+        val range = if (kick) 1.8f else 1.4f
+        var landed = false
+        for (g in goons) {
+            if (!g.active || g.state == G_DOWN || g.state == G_FLEE) continue
+            val dx = g.x - footX; val dz = g.z - footZ
+            val d = sqrt(dx * dx + dz * dz)
+            if (d > range || d < 1e-3f) continue
+            if ((dx * fx + dz * fz) / d < 0.45f) continue
+            val dmg = if (kick) 26f else if (chain == 2) 20f else 12f
+            g.hp -= dmg; g.hurt = 1f; landed = true
+            g.windup = 0f
+            if (g.hp <= 0f) {
+                g.hp = 0f; g.state = G_DOWN; g.t = 4.5f; g.fall = 0f; g.fade = 1f
+                koCount++; koSeq++
+            } else {
+                g.state = G_STUN; g.t = if (kick || chain == 2) 0.7f else 0.35f
+                g.speed = if (kick) 4.5f else 2.2f
+            }
+        }
+        // people on the street just stumble out of the way
+        for (p in peds) {
+            if (!p.active) continue
+            val dx = p.x - footX; val dz = p.z - footZ
+            val d2 = dx * dx + dz * dz
+            if (d2 < range * range && d2 > 1e-4f) {
+                val d = sqrt(d2); p.dodgeX = dx / d * 1.8f; p.dodgeZ = dz / d * 1.8f; p.dodge = 1f; p.idle = 1.5f
+            }
+        }
+        if (landed) { punchSeq++; lastHitHeavy = kick || chain == 2 }
+    }
+
+    fun debugGoons() { if (goons.none { it.active }) { goonTimer = 0f } }
+    fun faceNearestGoon() {
+        var bd = 1e9f
+        for (g in goons) if (g.active && g.state != G_DOWN) {
+            val dx = g.x - footX; val dz = g.z - footZ; val d = dx * dx + dz * dz
+            if (d < bd) { bd = d; footYaw = atan2(-dx, -dz) }
+        }
+    }
+
+    private fun spawnGoons() {
+        val n = 1 + (if (koCount >= 3) 1 else 0) + (if (koCount >= 8) 1 else 0)
+        var made = 0
+        for (k in 0 until n) {
+            val g = goons.firstOrNull { !it.active } ?: break
+            val a = rng.nextFloat() * 6.283f
+            val r = 11f + rng.nextFloat() * 5f
+            g.x = footX + sin(a) * r; g.z = footZ + cos(a) * r
+            City.collide(g.x, g.z, 0.35f, tmp); g.x += tmp[0]; g.z += tmp[1]
+            g.boss = koCount >= 5 && k == 0 && rng.nextFloat() < 0.35f
+            g.maxHp = if (g.boss) 110f else 55f + rng.nextFloat() * 15f
+            g.hp = g.maxHp; g.state = G_APPROACH; g.t = 0.6f + k * 0.4f; g.speed = 0f
+            g.hurt = 0f; g.fall = 0f; g.fade = 1f; g.windup = 0f; g.strike = 0f
+            g.look = rng.nextInt(4); g.active = true; made++
+        }
+        if (made > 0) {
+            alertSeq++
+            val fa = com.amin.racing3d.core.Lang.isFa
+            val i = rng.nextInt(GOON_LINES_FA.size)
+            line = if (fa) GOON_LINES_FA[i] else GOON_LINES_EN[i]
+            lineSpeaker = if (fa) "آدم‌های تاج شب" else "Night Crown thugs"
+            lineSeq++
+        }
+        goonTimer = 18f + rng.nextFloat() * 16f
     }
 
     // ------------------------------------------------------------------ traffic
@@ -779,6 +977,15 @@ class CitySim {
     }
 
     companion object {
+        const val G_APPROACH = 0
+        const val G_WINDUP = 1
+        const val G_RECOVER = 2
+        const val G_STUN = 3
+        const val G_DOWN = 4
+        const val G_FLEE = 5
+        val GOON_LINES_FA = arrayOf("شاهین سلام رسوند. پیاده شدی؟ اشتباه کردی.", "این‌جا محلهٔ ماست، راننده.", "ماشینت قشنگه… حیف که دیگه مال تو نیست.", "تاج شب هیچ‌وقت فراموش نمی‌کنه.")
+        val GOON_LINES_EN = arrayOf("Shahin says hi. Got out of your car? Bad idea.", "This is our block, driver.", "Nice car… shame it won't be yours much longer.", "The Night Crown never forgets.")
+
         const val TAXI_OFF = 0
         const val TAXI_SEARCH = 1
         const val TAXI_OFFER = 2

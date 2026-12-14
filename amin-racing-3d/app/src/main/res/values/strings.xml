@@ -312,6 +312,8 @@
     <string name="cat_iranian">خیابانی ایرانی</string>
     <string name="btn_walk">راه برو</string>
     <string name="btn_run">بدو</string>
+    <string name="btn_punch">👊 مشت</string>
+    <string name="btn_kick">🦶 لگد</string>
     <string name="btn_back">عقب</string>
     <string name="door_exit">🚶 پیاده شو</string>
     <string name="door_enter">🚗 سوار شو</string>

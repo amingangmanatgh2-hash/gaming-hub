@@ -349,6 +349,7 @@ class MainActivity : Activity(), GameHost, GameListener, RendererCallbacks, HudV
             "mpstart" -> { com.amin.racing3d.ui.MpHub.session?.startMatch(); return }
             "mpend" -> { com.amin.racing3d.ui.MpHub.session?.endMatchNow(); return }
             "mppause" -> { pauseRace(); return }
+            "fightkick" -> { glView.queueEvent { world.debugKick() }; return }
             "mpresume" -> { resumeRace(); return }
         }
         if (i.hasExtra("gfx")) {
@@ -417,6 +418,11 @@ class MainActivity : Activity(), GameHost, GameListener, RendererCallbacks, HudV
                 val stage = i.getIntExtra("stage", 1)
                 startRace()
                 whenRacing(i.getIntExtra("after", 1000).toLong()) { glView.queueEvent { world.debugTaxi(stage) } }
+            }
+            "fight" -> {
+                startRace()
+                whenRacing(900) { glView.queueEvent { world.debugExitCar() } }
+                whenRacing(1500) { glView.queueEvent { world.debugFight() } }
             }
             "onfoot" -> {
                 startRace()

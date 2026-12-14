@@ -309,6 +309,8 @@
     <string name="cat_iranian">Iranian street</string>
     <string name="btn_walk">Walk</string>
     <string name="btn_run">Run</string>
+    <string name="btn_punch">👊 Punch</string>
+    <string name="btn_kick">🦶 Kick</string>
     <string name="btn_back">Back</string>
     <string name="door_exit">🚶 Get out</string>
     <string name="door_enter">🚗 Get in</string>

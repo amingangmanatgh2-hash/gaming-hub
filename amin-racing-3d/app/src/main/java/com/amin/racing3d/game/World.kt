@@ -1740,6 +1740,16 @@ class World(private val input: InputState) {
     /** pedestrian density from the graphics preset */
     @Volatile var pedScale = 1f
     private var cityHitSeen = 0
+    // street fights (on foot)
+    private var fightHitSeen = 0; private var fightHurtSeen = 0; private var fightKoSeen = 0; private var fightAlertSeen = 0
+    private var punchPrev = false; private var kickPrev = false
+    var fightCoins = 0; private set
+    var fightKos = 0; private set
+    /** HUD: player health 0..100 on foot, nearest thug health 0..1 (-1 none) */
+    @Volatile var hudFootHp = 100f
+    @Volatile var hudGoonHp = -1f
+    @Volatile var hudGoonBoss = false
+    val fightOn: Boolean get() = isCity && city.fightEnabled
     private var cityLineSeen = 0
     private var cityPaySeen = 0
     private var cityDistrict = -1
@@ -1767,6 +1777,8 @@ class World(private val input: InputState) {
         city.carLen = spec.length; city.carWid = spec.width
         city.fareMul = if (carId == GameData.CAR_TAXI) 1.5f else 1f
         city.taxiEnabled = mode == GameData.MODE_TAXI
+        city.fightEnabled = (mode == GameData.MODE_FREE || mode == GameData.MODE_TAXI) && mp == null
+        fightCoins = 0; fightKos = 0
         city.careerRides = taxiCareerRides
         // start on Central Boulevard heading north into downtown
         val m = mp
@@ -1844,6 +1856,11 @@ class World(private val input: InputState) {
             city.remoteCount = n
             city.remoteSolid = m.collisions && !mpWait
         }
+        if (racing && city.onFoot && city.fightEnabled) {
+            if (input.nitro && !punchPrev) city.punch()
+            if (input.handbrake && !kickPrev) city.kick()
+        }
+        punchPrev = input.nitro; kickPrev = input.handbrake
         val tScale = if (m != null) trafficScale * m.trafficMul else trafficScale
         city.update(dt, steerIn, if (city.onFoot) (if (gas) 1f else 0f) else throttle, if (city.onFoot) (if (brake) 1f else 0f) else brakePedal,
             hand, boost, tScale, pedScale, wetGrip)
@@ -1879,6 +1896,7 @@ class World(private val input: InputState) {
         }
         if (racing && !mpWait) driftScoring(dt)
         taxiCoins = city.earned
+        cityFightEvents()
         if (m != null) {
             val odoD = (city.odometer - mpLastOdo).coerceIn(0f, 20f)
             mpLastOdo = city.odometer
@@ -2257,6 +2275,11 @@ class World(private val input: InputState) {
         speed = 0f; vx = 0f
         toggleDoor()
     }
+
+    /** demo: thugs right away (street fight screenshots) */
+    fun debugFight() { if (isCity) city.debugGoons() }
+    /** demo: face the nearest thug and kick */
+    fun debugKick() { if (isCity) { city.faceNearestGoon(); city.kick() } }
 
     /** debug/demo builds: 1 = a passenger waiting just ahead, 2 = a ride in progress */
     fun debugTaxi(stage: Int) {
@@ -2755,9 +2778,47 @@ class World(private val input: InputState) {
         publishCity()
     }
 
+    private fun cityFightEvents() {
+        val c = city
+        if (c.punchSeq != fightHitSeen) {
+            fightHitSeen = c.punchSeq
+            audio?.trigger(AudioEngine.SFX_HIT)
+            shake = max(shake, if (c.lastHitHeavy) 0.45f else 0.22f)
+            val fx = -sin(c.footYaw); val fz = -cos(c.footYaw)
+            for (q in 0 until 8) particles.spawn(c.footX + fx * 1.1f + rand(-0.2f, 0.2f), rand(1.0f, 1.5f), c.footZ + fz * 1.1f + rand(-0.2f, 0.2f),
+                rand(-2f, 2f) + fx * 2f, rand(0.5f, 2.5f), rand(-2f, 2f) + fz * 2f, rand(0.15f, 0.3f), 0.06f, 0.015f, 1f, 0.95f, 0.7f, 1f, true, -6f, 0.4f, 1f, 0.5f, 0.1f)
+        }
+        if (c.hurtSeq != fightHurtSeen) {
+            fightHurtSeen = c.hurtSeq
+            audio?.trigger(AudioEngine.SFX_HIT)
+            shake = max(shake, 0.35f)
+            listener?.onHardBrake(0.8f)
+        }
+        if (c.koSeq != fightKoSeen) {
+            val n = c.koSeq - fightKoSeen
+            fightKoSeen = c.koSeq
+            fightKos += n
+            val award = 120 * n
+            fightCoins += award
+            audio?.trigger(AudioEngine.SFX_COIN)
+            hudSubtitle = (if (com.amin.racing3d.core.Lang.isFa) "ناک‌اوت! +" else "Knockout! +") + com.amin.racing3d.core.Lang.num(award) + " ●"
+            hudSubtitleSpeaker = "👊"
+            hudSubtitleSeq++
+        }
+        if (c.alertSeq != fightAlertSeen) { fightAlertSeen = c.alertSeq; audio?.trigger(AudioEngine.SFX_PHONE) }
+        hudFootHp = c.hp
+        var best = -1f; var bd = 1e9f; var boss = false
+        for (g in c.goons) {
+            if (!g.active || g.state == CitySim.G_DOWN || g.state == CitySim.G_FLEE) continue
+            val dx = g.x - c.footX; val dz = g.z - c.footZ; val d = dx * dx + dz * dz
+            if (d < bd) { bd = d; best = g.hp / g.maxHp; boss = g.boss }
+        }
+        hudGoonHp = best; hudGoonBoss = boss
+    }
+
     /** Coins awarded for the finished run. */
     fun coinsEarned(): Int {
-        val base = coinsCollected * COIN_VALUE + taxiCoins
+        val base = coinsCollected * COIN_VALUE + taxiCoins + fightCoins
         return when (mode) {
             GameData.MODE_STREET -> base + (if (success) intArrayOf(0, 1500, 800, 400, 150)[position.coerceIn(1, 4)] else 0) + (distance / 20f).toInt()
             // v2.1: drift points are ~10× the old scale; the coin rate per medal stays the same

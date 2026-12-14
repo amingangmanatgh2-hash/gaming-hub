@@ -258,6 +258,11 @@ W=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); CX=$(( ${W%x*} / 2 
 for k in 1 2 3; do adb shell input tap $CX $CY; sleep 4; done
 shot 82-story-portrait-choice
 alive story-dialogue
+demo 14 --es demo fight --ei mode 8 --ei env 0 --ei tod 1 --ei weather 0 --ei car 29 --ei gfx 2 --ez autogas false --ei control 1
+shot 83-street-fight-thugs
+adb shell am start -n "$ACT" --es demo fightkick >/dev/null; sleep 0.2
+shot 84-street-fight-kick
+alive street-fight
 alive v23-ui || exit 1
 
 # ---------------------------------------------------------------- v2.3: local multiplayer
