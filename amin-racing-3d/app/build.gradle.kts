@@ -62,7 +62,7 @@ android {
         // Public identity: the player always sees "1.0.0". The internal release number only
         // lives in git tags (amin-racing-v<internalVersion>) and BuildConfig.INTERNAL_VERSION.
         // versionCode must grow with every release and is what the updater compares.
-        versionCode = 6
+        versionCode = 7
         versionName = "1.0.0"
         resourceConfigurations += listOf("fa", "en")
         buildConfigField("String", "INTERNAL_VERSION", "\"$internalVersion\"")

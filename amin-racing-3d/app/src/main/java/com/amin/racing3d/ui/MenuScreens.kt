@@ -107,11 +107,11 @@ class MainMenuScreen(host: GameHost) : Screen(host) {
             Ui.YELLOW, null, storyDone / StoryData.missions.size.toFloat()) { host.push(StoryScreen(host)) })
         class G(val icon: String, val t: Int, val s: Int, val modes: IntArray, val accent: Int, val badge: Boolean)
         val groups = arrayOf(
-            G("🚦", R.string.menu_traffic, R.string.menu_traffic_sub, intArrayOf(GameData.MODE_TWO_WAY, GameData.MODE_ENDLESS, GameData.MODE_CHALLENGE), Ui.CYAN, true),
+            G("🚦", R.string.menu_traffic, R.string.menu_traffic_sub, intArrayOf(GameData.MODE_TWO_WAY, GameData.MODE_ENDLESS, GameData.MODE_CHALLENGE, GameData.MODE_COIN_RUSH), Ui.CYAN, true),
             G("🗺", R.string.mode_free, R.string.menu_free_sub, intArrayOf(GameData.MODE_FREE, GameData.MODE_TAXI), Ui.GREEN, true),
             G("🏁", R.string.mode_street, R.string.menu_street_sub, intArrayOf(GameData.MODE_STREET), Ui.PINK, false),
             G("💨", R.string.mode_drift, R.string.menu_drift_sub, intArrayOf(GameData.MODE_DRIFT), 0xFFB388FF.toInt(), false),
-            G("⏱", R.string.menu_time_trial, R.string.menu_time_trial_sub, intArrayOf(GameData.MODE_TIME_TRIAL, GameData.MODE_TIME_ATTACK), 0xFFFFB347.toInt(), false),
+            G("⏱", R.string.menu_time_trial, R.string.menu_time_trial_sub, intArrayOf(GameData.MODE_TIME_TRIAL, GameData.MODE_TIME_ATTACK, GameData.MODE_SPEED_TRAP), 0xFFFFB347.toInt(), true),
             G("🚓", R.string.mode_police, R.string.menu_police_sub, intArrayOf(GameData.MODE_POLICE), Ui.RED, false)
         )
         for (g in groups) {
@@ -403,6 +403,8 @@ class ModeSelectScreen(
             GameData.MODE_TIME_TRIAL -> str(R.string.obj_trial, Lang.km(c.goal), Lang.num(c.gold.toInt()))
             GameData.MODE_POLICE -> str(R.string.obj_police)
             GameData.MODE_CHALLENGE -> str(R.string.obj_challenge, Lang.num(c.gold.toInt()), Lang.num(c.timeLimit.toInt()))
+            GameData.MODE_SPEED_TRAP -> str(R.string.obj_speedtrap, Lang.num(c.timeLimit.toInt()), Lang.num(c.gold.toInt()))
+            GameData.MODE_COIN_RUSH -> str(R.string.obj_coinrush, Lang.num(c.timeLimit.toInt()), Lang.num(c.gold.toInt()))
             else -> ""
         }
     }

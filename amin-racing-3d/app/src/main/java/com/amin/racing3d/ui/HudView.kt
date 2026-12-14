@@ -112,6 +112,7 @@ class HudView(context: Context, private val world: World, private val input: Inp
     private val sEscape = context.getString(R.string.hud_escape)
     private val sHeat = context.getString(R.string.hud_heat)
     private val sNearGoal = context.getString(R.string.hud_near_goal)
+    private val sCoinRushGoal = context.getString(R.string.hud_coinrush_goal)
     private val sTarget = context.getString(R.string.hud_target)
     private val sEvEscape = context.getString(R.string.ev_escape)
     private val sEvTakedown = context.getString(R.string.ev_takedown)
@@ -629,7 +630,7 @@ class HudView(context: Context, private val world: World, private val input: Inp
     private fun scoreHidden(): Boolean {
         val m = world.mode
         return m == GameData.MODE_STREET || m == GameData.MODE_TIME_TRIAL || m == GameData.MODE_POLICE || m == GameData.MODE_FREE ||
-            m == GameData.MODE_TAXI || world.mp != null
+            m == GameData.MODE_TAXI || m == GameData.MODE_COIN_RUSH || world.mp != null
     }
 
     /** writes m:ss.t into [chars] at [start]; returns the new length */
@@ -735,6 +736,44 @@ class HudView(context: Context, private val world: World, private val input: Inp
             }
             GameData.MODE_DRIFT -> {
                 drawTimeLeft(canvas, cx, top + 96f * d, now)
+            }
+            GameData.MODE_COIN_RUSH -> {
+                drawTimeLeft(canvas, cx, top + 96f * d, now)
+                val got = world.hudCoins
+                val cfg = world.cfg
+                val target: Int; val tc: Int
+                if (got < cfg.bronze) { target = cfg.bronze.toInt(); tc = 0xFFD08A4E.toInt() }
+                else if (got < cfg.silver) { target = cfg.silver.toInt(); tc = 0xFFD7DCE4.toInt() }
+                else { target = cfg.gold.toInt(); tc = 0xFFFFD34D.toInt() }
+                pText.textSize = 18f * d; pText.color = tc
+                var k = 0
+                chars[k++] = '●'; chars[k++] = ' '
+                k += Lang.writeInt(got, chars, k, false)
+                chars[k++] = ' '; chars[k++] = '/'; chars[k++] = ' '
+                k += Lang.writeInt(target, chars, k, false)
+                canvas.drawText(chars, 0, k, cx, top + 130f * d, pText)
+                pSmall.textAlign = Paint.Align.CENTER; pSmall.textSize = 11f * d; pSmall.color = Ui.DIM
+                canvas.drawText(sCoinRushGoal, cx, top + 146f * d, pSmall)
+            }
+            GameData.MODE_SPEED_TRAP -> {
+                drawTimeLeft(canvas, cx, top + 96f * d, now)
+                if (world.hudTrapSeq != trapSeen) { trapSeen = world.hudTrapSeq; trapAt = now }
+                val age = now - trapAt
+                if (trapSeen > 0 && age < 2600L) {
+                    val a = if (age > 2000L) ((2600L - age) / 600f) else 1f
+                    val pts = world.hudTrapPts
+                    pText.textSize = 20f * d
+                    pText.color = Ui.withAlpha(if (pts == 0) Ui.DIM else if (world.hudTrapKmh >= 250) Ui.PINK else Ui.YELLOW, (255 * a).toInt())
+                    var k = 0
+                    chars[k++] = '◉'; chars[k++] = ' '
+                    k += Lang.writeInt(world.hudTrapKmh, chars, k, false)
+                    canvas.drawText(chars, 0, k, cx, top + 132f * d, pText)
+                    pSmall.textAlign = Paint.Align.CENTER; pSmall.textSize = 11.5f * d
+                    pSmall.color = Ui.withAlpha(Ui.TEXT, (230 * a).toInt())
+                    k = 0; chars[k++] = '+'; k += Lang.writeInt(pts, chars, k, false)
+                    canvas.drawText(sKmh, cx, top + 148f * d, pSmall)
+                    canvas.drawText(chars, 0, k, cx, top + 164f * d, pSmall)
+                }
             }
             GameData.MODE_CHALLENGE -> {
                 drawTimeLeft(canvas, cx, top + 96f * d, now)
@@ -1408,6 +1447,8 @@ class HudView(context: Context, private val world: World, private val input: Inp
             if (world.hudGoonBoss) (if (fa) sBossFa else sBossEn) else (if (fa) sThugFa else sThugEn), fa)
     }
 
+    private var trapSeen = 0
+    private var trapAt = 0L
     private var alphaK = 1f
     private fun fa(p: Paint) { if (alphaK < 0.999f) p.alpha = (p.alpha * alphaK).toInt() }
 

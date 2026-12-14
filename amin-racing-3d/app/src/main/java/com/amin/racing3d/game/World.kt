@@ -254,6 +254,13 @@ class World(private val input: InputState) {
     var coinsCollected = 0; private set
     var timeLeft = 0f; private set
     var nextCheckpointS = 0f; private set
+    // speed trap (build 7)
+    var trapNextS = 0f; private set
+    var trapCount = 0; private set
+    var trapBestKmh = 0; private set
+    @Volatile var hudTrapKmh = 0
+    @Volatile var hudTrapPts = 0
+    @Volatile var hudTrapSeq = 0
     private var checkpointIndex = 0
     var x2Active = false; private set
     var countdown = 0f; private set
@@ -437,7 +444,8 @@ class World(private val input: InputState) {
         lastRegionS = 0f
         regionIndex = REGION_ORDER.indexOf(env).coerceAtLeast(0)
         finishS = if ((mode == GameData.MODE_STREET || mode == GameData.MODE_TIME_TRIAL) && cfg.goal > 0f) cfg.goal else 0f
-        if (mode == GameData.MODE_DRIFT || mode == GameData.MODE_CHALLENGE) timeLeft = cfg.timeLimit
+        if (mode == GameData.MODE_DRIFT || mode == GameData.MODE_CHALLENGE || mode == GameData.MODE_SPEED_TRAP || mode == GameData.MODE_COIN_RUSH) timeLeft = cfg.timeLimit
+        trapNextS = TRAP_FIRST; trapCount = 0; trapBestKmh = 0
         if (mode == GameData.MODE_STREET) spawnRivals()
         buildScenery()
         // initial traffic
@@ -917,6 +925,7 @@ class World(private val input: InputState) {
                 c.active = false
                 coinsCollected++
                 nitro = min(1f, nitro + 0.025f)
+                if (mode == GameData.MODE_COIN_RUSH) { timeLeft += COIN_RUSH_BONUS; score = coinsCollected.toDouble() }
                 audio?.trigger(AudioEngine.SFX_COIN)
                 for (k in 0 until 10) {
                     particles.spawn(c.x, 1.0f, -c.s, rand(-3f, 3f), rand(1f, 4f), rand(-3f, 3f) - speed * 0.6f,
@@ -935,7 +944,7 @@ class World(private val input: InputState) {
                     }
                 }
             }
-            nextCoinS += rand(140f, 260f)
+            nextCoinS += if (mode == GameData.MODE_COIN_RUSH) rand(50f, 95f) else rand(140f, 260f)
         }
     }
 
@@ -1568,6 +1577,8 @@ class World(private val input: InputState) {
         when (mode) {
             GameData.MODE_DRIFT -> { medal = medalFor(score.toFloat()); success = medal > 0 }
             GameData.MODE_CHALLENGE -> { medal = medalFor(nearMisses.toFloat()); success = medal > 0 }
+            GameData.MODE_SPEED_TRAP -> { medal = medalFor(score.toFloat()); success = medal > 0 }
+            GameData.MODE_COIN_RUSH -> { medal = medalFor(coinsCollected.toFloat()); success = medal > 0 }
             GameData.MODE_POLICE -> success = cfg.goal > 0f && escapes >= cfg.goal.toInt()
             GameData.MODE_ENDLESS, GameData.MODE_TWO_WAY, GameData.MODE_TIME_ATTACK -> success = cfg.goal > 0f && score >= cfg.goal
             else -> success = false
@@ -1624,6 +1635,36 @@ class World(private val input: InputState) {
             }
             GameData.MODE_POLICE -> policeLogic(dt)
             GameData.MODE_FREE -> driftScoring(dt)
+            GameData.MODE_COIN_RUSH -> {
+                // the clock drains faster the longer you last, so every run ends
+                timeLeft -= dt * (1f + raceTime / 40f)
+                if (timeLeft <= 0f) {
+                    timeLeft = 0f
+                    medal = medalFor(coinsCollected.toFloat()); success = medal > 0
+                    finishRace(REASON_TIME)
+                }
+            }
+            GameData.MODE_SPEED_TRAP -> {
+                timeLeft -= dt
+                if (ps >= trapNextS) {
+                    // the camera reads the speed as you pass under it
+                    val kmh = speedKmh.toInt()
+                    var pts = if (kmh < 80) 0 else kmh * 10
+                    if (kmh >= 250) pts = pts * 3 / 2
+                    score += pts
+                    trapCount++
+                    if (kmh > trapBestKmh) trapBestKmh = kmh
+                    hudTrapKmh = kmh; hudTrapPts = pts; hudTrapSeq++
+                    trapNextS += TRAP_SPACING
+                    audio?.trigger(if (pts > 0) AudioEngine.SFX_SHUTTER else AudioEngine.SFX_CLICK)
+                    if (pts > 0) shake = max(shake, 0.1f)
+                }
+                if (timeLeft <= 0f) {
+                    timeLeft = 0f
+                    medal = medalFor(score.toFloat()); success = medal > 0
+                    finishRace(REASON_TIME)
+                }
+            }
             GameData.MODE_ENDLESS, GameData.MODE_TWO_WAY, GameData.MODE_TIME_ATTACK -> {
                 // story missions: reach the target score
                 if (cfg.missionId >= 0 && cfg.goal > 0f && score >= cfg.goal) {
@@ -2624,7 +2665,7 @@ class World(private val input: InputState) {
         val kmh = speedKmh
         if (kmh > topSpeedKmh) topSpeedKmh = kmh
         x2Active = mode == GameData.MODE_TWO_WAY && px < -0.3f && kmh >= 50f
-        if (kmh >= 50f && mode != GameData.MODE_DRIFT && mode != GameData.MODE_TIME_TRIAL && mode != GameData.MODE_STREET) {
+        if (kmh >= 50f && mode != GameData.MODE_DRIFT && mode != GameData.MODE_TIME_TRIAL && mode != GameData.MODE_STREET && mode != GameData.MODE_SPEED_TRAP && mode != GameData.MODE_COIN_RUSH) {
             score += step * (kmh / 50f) * (if (x2Active) 2.0 else 1.0) * 0.9
         }
         // near misses
@@ -2686,6 +2727,7 @@ class World(private val input: InputState) {
         ps -= step
         nextCoinS -= step
         nextCheckpointS -= step
+        trapNextS -= step
         if (finishS > 0f) finishS -= step
         nextZoneS -= step
         lastRegionS -= step
@@ -2826,6 +2868,9 @@ class World(private val input: InputState) {
             GameData.MODE_TIME_TRIAL -> base + (if (success) 300 + medal * 350 else 0) + (distance / 25f).toInt()
             GameData.MODE_POLICE -> base + escapes * 600 + takedowns * 150 + (distance / 30f).toInt()
             GameData.MODE_CHALLENGE -> base + nearMisses * 30 + medal * 300
+            GameData.MODE_SPEED_TRAP -> base + (score / 40.0).toInt() + medal * 300
+            // coins are the whole point here, so they count at a third of their usual value
+            GameData.MODE_COIN_RUSH -> coinsCollected * (COIN_VALUE / 3) + medal * 300
             GameData.MODE_FREE -> base + (distance / 40f).toInt() + (driftPoints / 600L).toInt()
             GameData.MODE_TAXI -> base + (distance / 60f).toInt() + (driftPoints / 900L).toInt()
             else -> base + (score / 55.0).toInt()
@@ -2909,6 +2954,9 @@ class World(private val input: InputState) {
         const val MAX_TRAFFIC = 36
         const val MAX_COINS = 30
         const val COIN_VALUE = 25
+        const val COIN_RUSH_BONUS = 0.5f
+        const val TRAP_FIRST = 420f
+        const val TRAP_SPACING = 640f
         const val NEAR_MISS_GAP = 1.05f
         const val TIME_ATTACK_START = 60f
         const val FIRST_CHECKPOINT = 1600f

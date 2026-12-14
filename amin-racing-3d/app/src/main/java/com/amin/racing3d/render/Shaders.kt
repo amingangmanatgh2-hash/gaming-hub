@@ -254,7 +254,14 @@ void main() {
 #endif
     }
     col += vColor * vEmis * 2.4;
-    col += vec3(1.0, 0.82, 0.5) * windowLit * uNight * 1.1;
+    if (windowLit > 0.5) {
+        // every window its own life: ~30 % dark, the rest warm / neutral / TV-blue at varied brightness
+        vec3 wc = floor(vWorld / vec3(2.4, 3.1, 2.4));
+        float wh = fract(sin(dot(wc, vec3(127.1, 311.7, 74.7))) * 43758.5453);
+        vec3 lc = wh > 0.88 ? vec3(0.62, 0.78, 1.0) : (wh > 0.62 ? vec3(1.0, 0.93, 0.8) : vec3(1.0, 0.8, 0.48));
+        float lit = step(0.3, wh) * (0.6 + 0.7 * fract(wh * 7.13));
+        col += lc * lit * uNight * 1.15;
+    }
 
     float fd = dist * uFogDensity * uFogScale;
     float f = 1.0 - exp(-fd * fd);

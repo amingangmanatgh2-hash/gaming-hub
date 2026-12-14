@@ -263,6 +263,12 @@ shot 83-street-fight-thugs
 adb shell am start -n "$ACT" --es demo fightkick >/dev/null; sleep 0.2
 shot 84-street-fight-kick
 alive street-fight
+# build 7: new modes
+demo 16 --es demo race --ei mode 10 --ei env 2 --ei tod 0 --ei weather 0 --ei car 29 --ei gfx 2 --ez autogas true --ei control 1
+shot 85-mode-speed-trap
+demo 10 --es demo race --ei mode 11 --ei env 0 --ei tod 1 --ei weather 0 --ei car 31 --ei gfx 2 --ez autogas true --ei control 1
+shot 86-mode-coin-rush
+alive new-modes
 alive v23-ui || exit 1
 
 # ---------------------------------------------------------------- v2.3: local multiplayer

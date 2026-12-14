@@ -52,7 +52,11 @@ class GarageScreen(host: GameHost, startCar: Int = -1) : Screen(host) {
         nameView = Ui.glowTitle(ctx, "", 26f, Ui.TEXT)
         priceView = Ui.text(ctx, "", 13f, Ui.YELLOW, Ui.bold)
         priceView.gravity = Gravity.CENTER
-        nameCol.addView(nameView, Ui.lp(Ui.WRAP))
+        // long realistic names ("Interceptor V8 Police") shrink to fit instead of wrapping
+        nameView.maxLines = 1
+        nameView.gravity = Gravity.CENTER
+        nameView.setAutoSizeTextTypeUniformWithConfiguration(14, 26, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+        nameCol.addView(nameView, LinearLayout.LayoutParams(Ui.MATCH, Ui.dp(40f)))
         nameCol.addView(priceView, Ui.lp(Ui.WRAP))
         nameRow.addView(prev)
         nameRow.addView(nameCol, LinearLayout.LayoutParams(0, Ui.WRAP, 1f))

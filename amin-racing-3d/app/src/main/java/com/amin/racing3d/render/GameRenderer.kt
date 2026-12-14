@@ -951,6 +951,15 @@ class GameRenderer(
                 else -> {}
             }
         }
+        if (w.mode == GameData.MODE_SPEED_TRAP && w.isRacing) {
+            val cs = w.trapNextS
+            if (cs > w.ps - 20f && cs < w.ps + drawDist) {
+                checkpointBatch.add(0f, 0f, -cs, 0f, 0f, 0f, 1f, 1f, 1f, 1f, 0.35f, 0.3f, 1f, 0f, 1f, 0f, 0f)
+                // the camera's red lamp on top of the gantry
+                val blink = if ((w.time * 3f) % 1f < 0.5f) 1f else 0.4f
+                additive.add(0f, 6.4f, -cs, 1.6f, 1f, 0.15f, 0.1f, 0.6f * blink)
+            }
+        }
         if (w.mode == GameData.MODE_TIME_ATTACK && w.isRacing) {
             val cs = w.nextCheckpointS
             if (cs > w.ps - 20f && cs < w.ps + drawDist) {

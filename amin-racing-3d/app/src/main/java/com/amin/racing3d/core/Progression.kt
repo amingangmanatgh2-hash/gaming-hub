@@ -276,7 +276,7 @@ class Progression(private val save: SaveManager) {
                 3 -> if (streetWin) 1 else 0
                 4 -> if (r.mode == GameData.MODE_DRIFT && r.score > d.progress) r.score - d.progress else 0
                 5 -> r.escapes
-                6 -> if (r.medal > 0 && (r.mode == GameData.MODE_TIME_TRIAL || r.mode == GameData.MODE_DRIFT || r.mode == GameData.MODE_CHALLENGE)) 1 else 0
+                6 -> if (r.medal > 0 && (r.mode == GameData.MODE_TIME_TRIAL || r.mode == GameData.MODE_DRIFT || r.mode == GameData.MODE_CHALLENGE || r.mode == GameData.MODE_SPEED_TRAP || r.mode == GameData.MODE_COIN_RUSH)) 1 else 0
                 7 -> if (trafficMode && r.score > d.progress) r.score - d.progress else 0
                 8 -> if (r.bestCombo > d.progress) r.bestCombo - d.progress else 0
                 9 -> if (r.missionPassed) 1 else 0

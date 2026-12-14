@@ -3,6 +3,61 @@
 Players always see version **1.0.0**. Builds are told apart by `versionCode`. Internal release
 numbers appear only in git tags (`amin-racing-v<internal>`).
 
+## Build 7 — internal 2.4.0 (`amin-racing-v2.4.0`)
+
+### Fixes
+- **Crash in the race with Jamshid (mythic car 15) fixed.** The exhaust table had no row for the
+  mythic and Iranian cars; exhaust points now come from each car's own model.
+- Admin panel: the notification no longer covers the player-detail buttons.
+
+### Accounts (progress survives big updates)
+- Register with **username, name, email and password** (menu → 👤 حساب). The save is uploaded to the
+  server and restored on a new phone or after reinstalling. When the phone and the server both have
+  progress, the player chooses which one to keep.
+- Change password, change name, sign out, and "forgot password" by email.
+- **Email codes** use Brevo's free plan. They work after the owner adds `BREVO_API_KEY` and
+  `MAIL_FROM`; until then the server answers that email is disabled. **SMS is not free**, so the phone
+  number is stored but not verified.
+- Banned players see the ban reason in the game.
+
+### Admin panel (gift server v2)
+- **Full player list** with search by name, username, id or exact email address. Per player: coins,
+  cars, ban and unban with a reason, password reset, sign out on every device, inbox gifts and
+  messages, progress reset and save reload.
+- **Private data behind a second password (the vault).** Email and phone are encrypted on the server
+  with a key that only the vault password opens, in the browser. Passwords are stored as one-way
+  hashes: they can be reset, not read.
+- **Fancier gift codes:** mystery boxes, messages, time-limited upgrades, broadcast gifts to everyone.
+- Game settings: announcements, maintenance mode, minimum version.
+
+### Cars
+- **Six Iranian cars:** 206 Sport, Pride 131, Peykan Javanan, Samand Soren, Pars ELX, Zamyad pickup.
+- More realistic names for the older cars, for example Mitra Z-Coupe 2.0, Bison V8 Stallion,
+  Atlas X5 Turbo, Veloce SF-90, Sakura S15 Drift and Hamshahri City Taxi. Long names shrink to fit
+  in the garage.
+
+### Story with real dialogue
+- Every mission has a scene **before and after** it, with a narrator, character portraits with moods,
+  and **choices** that change later lines. Choices are remembered.
+
+### Street fights
+- On foot in free roam and taxi mode, Night Crown thugs come after you. **Punch** (nitro button, a
+  3-hit combo) and **kick** (handbrake button), with a soft aim at the nearest thug. Health bars for
+  you and the nearest thug; each knockout pays 120 coins, and a boss can appear after 5 knockouts.
+  Thugs appear in view, with a clear walk to you, and step around building corners. Get back in the
+  car and they run.
+
+### New modes
+- **Speed Trap:** speed cameras along the highway score your speed as you pass under them. Over
+  250 km/h scores ×1.5. 100 seconds.
+- **Coin Rush:** dense rows of coins, each worth half a second on the clock. The clock speeds up the
+  longer you last, and one crash ends the run.
+- Medal targets for both were measured with the world simulator (`tools/world-sim`).
+
+### Looks
+- Lit city windows at night now vary: some are dark, and the rest have warm, neutral or TV-blue light
+  at different brightness.
+
 ## Build 6 — internal 2.3.2 (`amin-racing-v2.3.2`)
 - **Fix: the open city lost its ground after returning to the game.** When Android recreated the
   graphics context (app sent to the background, screen off, screenshot overlay…), the city kept using

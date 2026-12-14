@@ -134,7 +134,11 @@ object GameData {
     const val MODE_FREE = 8
     /** v2.1: taxi career in the open city (its own activity, separate from Free Roam) */
     const val MODE_TAXI = 9
-    const val NUM_MODES = 10
+    /** build 7: speed cameras on the highway score the speed you pass them at */
+    const val MODE_SPEED_TRAP = 10
+    /** build 7: dense coin rows; every coin buys time on a clock that keeps speeding up */
+    const val MODE_COIN_RUSH = 11
+    const val NUM_MODES = 12
     /** Free Roam and Taxi take place in the open-world city */
     fun isOpenWorld(mode: Int) = mode == MODE_FREE || mode == MODE_TAXI
 
@@ -266,9 +270,9 @@ object GameData {
     )
 
     val modeNames = intArrayOf(R.string.mode_endless, R.string.mode_twoway, R.string.mode_time, R.string.mode_street,
-        R.string.mode_drift, R.string.mode_trial, R.string.mode_police, R.string.mode_challenge, R.string.mode_free, R.string.mode_taxi)
+        R.string.mode_drift, R.string.mode_trial, R.string.mode_police, R.string.mode_challenge, R.string.mode_free, R.string.mode_taxi, R.string.mode_speedtrap, R.string.mode_coinrush)
     val modeDescs = intArrayOf(R.string.mode_endless_desc, R.string.mode_twoway_desc, R.string.mode_time_desc, R.string.mode_street_desc,
-        R.string.mode_drift_desc, R.string.mode_trial_desc, R.string.mode_police_desc, R.string.mode_challenge_desc, R.string.mode_free_desc, R.string.mode_taxi_desc)
+        R.string.mode_drift_desc, R.string.mode_trial_desc, R.string.mode_police_desc, R.string.mode_challenge_desc, R.string.mode_free_desc, R.string.mode_taxi_desc, R.string.mode_speedtrap_desc, R.string.mode_coinrush_desc)
     val weatherNames = intArrayOf(R.string.w_clear, R.string.w_light_rain, R.string.w_heavy_rain, R.string.w_snow, R.string.w_fog, R.string.w_storm)
 
     /** Quick-play objective for each mode (story missions define their own). */
@@ -336,6 +340,10 @@ object GameData {
         MODE_TIME_TRIAL -> RaceConfig(mode, env, tod, weather, goal = 2500f, gold = 54f, silver = 62f, bronze = 74f)
         MODE_POLICE -> RaceConfig(mode, env, tod, weather)
         MODE_CHALLENGE -> RaceConfig(mode, env, tod, weather, gold = 30f, silver = 22f, bronze = 15f, timeLimit = 75f)
+        // world-sim (no traffic, flat out): stock cars 9k-24k, fully upgraded 19k-79k — gold needs upgrades + clean dodging
+        MODE_SPEED_TRAP -> RaceConfig(mode, env, tod, weather, gold = 32000f, silver = 18000f, bronze = 8000f, timeLimit = 100f)
+        // world-sim perfect line, no traffic: stock 77-189 coins, upgraded 140-453 (the clock speeds up, so runs end)
+        MODE_COIN_RUSH -> RaceConfig(mode, env, tod, weather, gold = 160f, silver = 90f, bronze = 40f, timeLimit = 45f)
         else -> RaceConfig(mode, env, tod, weather)
     }
     val todNames = intArrayOf(R.string.tod_day, R.string.tod_sunset, R.string.tod_night, R.string.tod_cycle)

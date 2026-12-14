@@ -40,6 +40,32 @@ fun main(args: Array<String>) {
         val d = GameData.defaultConfig(GameData.MODE_STREET, 0, 2, 1)
         drive(0, RaceConfig(d.mode, d.env, d.tod, d.weather, 3000f, d.gold, d.silver, d.bronze, d.timeLimit, 3, 1.1f, car), 3, "")
     }
+    // speed-trap calibration: full throttle, no steering, no traffic, 100 s
+    for (car in cars) for (upg in listOf(0, 5)) {
+        val inp = InputState(); val w = World(inp)
+        w.configureCar(car, 0, IntArray(GameData.NUM_UPG) { upg })
+        w.startRace(GameData.defaultConfig(GameData.MODE_SPEED_TRAP, 0, 0, 0))
+        inp.gas = true; var t = 0f
+        while (t < 110f && w.isRacing) { inp.nitro = (t % 6f) < 3f; for (tc in w.traffic) tc.active = false; w.update(1f / 60f); t += 1f / 60f }
+        println("trap t=${t.toInt()} car=$car upg=$upg cams=${w.trapCount} best=${w.trapBestKmh} score=${w.score.toInt()} medal=${w.medal}")
+        if (w.isRacing || w.trapCount < 5) { fails++; println("FAIL speed trap did not end or too few cameras") }
+    }
+    // coin-rush calibration: no traffic, steers toward the nearest coin ahead (a careful player)
+    for (car in cars) for (upg in listOf(0, 5)) {
+        val inp = InputState(); val w = World(inp)
+        w.configureCar(car, 0, IntArray(GameData.NUM_UPG) { upg })
+        w.startRace(GameData.defaultConfig(GameData.MODE_COIN_RUSH, 0, 0, 0))
+        inp.gas = true; var t = 0f
+        while (t < 400f && w.isRacing) {
+            for (tc in w.traffic) tc.active = false
+            var bx = w.px; var bs = Float.MAX_VALUE
+            for (c in w.coins) if (c.active && c.s > w.ps + 1f && c.s < bs) { bs = c.s; bx = c.x }
+            inp.left = bx < w.px - 0.35f; inp.right = bx > w.px + 0.35f
+            w.update(1f / 60f); t += 1f / 60f
+        }
+        println("coinrush t=${t.toInt()} car=$car upg=$upg coins=${w.coinsCollected} medal=${w.medal} earned=${w.coinsEarned()}")
+        if (w.isRacing) { fails++; println("FAIL coin rush never ends") }
+    }
     println("runs=$runs fails=$fails")
     if (fails > 0) System.exit(1)
 }
