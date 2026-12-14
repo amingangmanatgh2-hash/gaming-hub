@@ -383,6 +383,11 @@ class GameRenderer(
         st.add { pm[11] = Models.electricGT() }
         st.add { pm[12] = Models.taxiCar() }
         st.add { pm[13] = Models.driftCoupe() }
+        st.add {
+            pm[GameData.CAR_IR_206] = IranianModels.hatch206(); pm[GameData.CAR_IR_PRIDE] = IranianModels.pride()
+            pm[GameData.CAR_IR_PEYKAN] = IranianModels.peykan()
+        }
+        st.add { pm[GameData.CAR_IR_SAMAND] = IranianModels.samand(); pm[GameData.CAR_IR_PARS] = IranianModels.pars(); pm[GameData.CAR_IR_ZAMYAD] = IranianModels.zamyad() }
         // mythic cars (gift codes): 15 distinct procedural models, built three per loading step
         for (g in 0 until 5) st.add { for (k in 1..3) { val lvl = g * 3 + k; pm[GameData.mythicCarId(lvl)] = MythicModels.build(lvl) } }
         st.add {

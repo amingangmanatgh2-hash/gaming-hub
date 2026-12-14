@@ -118,7 +118,7 @@ class GiftClient(private val save: SaveManager) {
     }
 
     // ------------------------------------------------------------------ blocking parts (worker thread)
-    private fun ensurePlayer(base: String): String {
+    internal fun ensurePlayer(base: String): String {
         val p = save.raw
         val pid = p.getString(K_PID, null); val tok = p.getString(K_TOKEN, null)
         if (pid != null && tok != null) return "$pid.$tok"
@@ -159,7 +159,7 @@ class GiftClient(private val save: SaveManager) {
 
     private class ServerRefused(val error: String, val fa: String?, val en: String?) : Exception(error)
 
-    private fun http(method: String, url: String, body: String?, auth: String?, idem: String?): Pair<Int, String> {
+    internal fun http(method: String, url: String, body: String?, auth: String?, idem: String?): Pair<Int, String> {
         val c = URL(url).openConnection() as HttpURLConnection
         try {
             c.instanceFollowRedirects = false
@@ -169,6 +169,7 @@ class GiftClient(private val save: SaveManager) {
             c.requestMethod = method
             c.setRequestProperty("Accept", "application/json")
             c.setRequestProperty("User-Agent", "AminRacing3D/${BuildConfig.VERSION_CODE}")
+            c.setRequestProperty("X-App-Version", BuildConfig.VERSION_CODE.toString())
             if (auth != null) c.setRequestProperty("Authorization", "Bearer $auth")
             if (idem != null) c.setRequestProperty("Idempotency-Key", idem)
             if (body != null) {
@@ -203,9 +204,9 @@ class GiftClient(private val save: SaveManager) {
         const val ERR_TLS = 4
         const val ERR_SERVER = 5
         const val ERR_IO = 6
-        private const val MAX_RESPONSE = 256 * 1024
-        private const val K_PID = "gift_player_id"
-        private const val K_TOKEN = "gift_player_token"
+        private const val MAX_RESPONSE = 768 * 1024
+        internal const val K_PID = "gift_player_id"
+        internal const val K_TOKEN = "gift_player_token"
         private const val K_PENDING_CODE = "gift_pending_code"
         private const val K_PENDING_KEY = "gift_pending_key"
         private val EXEC = Executors.newSingleThreadExecutor { r -> Thread(r, "gift-codes").also { it.isDaemon = true } }

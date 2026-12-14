@@ -92,7 +92,20 @@ object GameData {
     const val MYTHIC_BASE = 14
     const val NUM_MYTHIC = 15
     fun mythicCarId(level: Int) = MYTHIC_BASE + level.coerceIn(1, NUM_MYTHIC) - 1
-    fun isMythic(car: Int) = car >= MYTHIC_BASE
+    fun isMythic(car: Int) = car >= MYTHIC_BASE && car < MYTHIC_BASE + NUM_MYTHIC
+    // build 7: Iranian street cars, appended after the mythic block so every old save id stays valid
+    const val CAR_IR_206 = 29
+    const val CAR_IR_PRIDE = 30
+    const val CAR_IR_PEYKAN = 31
+    const val CAR_IR_SAMAND = 32
+    const val CAR_IR_PARS = 33
+    const val CAR_IR_ZAMYAD = 34
+    const val IRANIAN_BASE = 29
+    const val NUM_IRANIAN = 6
+    fun isIranian(car: Int) = car >= IRANIAN_BASE && car < IRANIAN_BASE + NUM_IRANIAN
+    /** cars sold in the dealership (regular + Iranian), in garage order */
+    val BUYABLE: IntArray = IntArray(NUM_REGULAR + NUM_IRANIAN) { if (it < NUM_IRANIAN) IRANIAN_BASE + it else it - NUM_IRANIAN }
+    fun isBuyable(car: Int) = car in 0 until NUM_REGULAR || isIranian(car)
     /** mythic levels whose model has a factory wing (keep in sync with render/MythicModels) */
     private val MYTHIC_WING = booleanArrayOf(true, false, true, false, true, false, true, true, false, true, false, false, true, true, true)
 
@@ -222,7 +235,15 @@ object GameData {
         CarSpec(25, R.string.car_mythic_12, 0, 338f, 13.6f, 11.4f, 18.8f, 1.40f, 4.90f, 2.08f, 0.37f, 3.7f, PAINT_PALETTE, R.string.cat_mythic, 1900, 1.19f, 0.90f, false, 12),
         CarSpec(26, R.string.car_mythic_13, 0, 344f, 13.2f, 12.0f, 19.2f, 1.43f, 5.10f, 2.04f, 0.36f, 3.8f, PAINT_PALETTE, R.string.cat_mythic, 1100, 1.22f, 0.95f, false, 13),
         CarSpec(27, R.string.car_mythic_14, 0, 348f, 13.6f, 12.2f, 19.4f, 1.44f, 4.90f, 2.14f, 0.37f, 3.9f, PAINT_PALETTE, R.string.cat_mythic, 1250, 1.23f, 1.10f, false, 14),
-        CarSpec(28, R.string.car_mythic_15, 0, 352f, 14.0f, 12.6f, 20.0f, 1.45f, 5.00f, 2.12f, 0.37f, 4.0f, PAINT_PALETTE, R.string.cat_mythic, 1280, 1.25f, 1.20f, false, 15)
+        CarSpec(28, R.string.car_mythic_15, 0, 352f, 14.0f, 12.6f, 20.0f, 1.45f, 5.00f, 2.12f, 0.37f, 4.0f, PAINT_PALETTE, R.string.cat_mythic, 1280, 1.25f, 1.20f, false, 15),
+        // ---- Iranian street cars (build 7): cheap, light, honest — the cars of every Iranian street
+        //  id             name                  price  top    acc   hand  brk    nitro  len    wid    wheel  upg   mass  grip   drift  4x4
+        CarSpec(CAR_IR_206, R.string.car_ir_206, 4000, 196f, 6.8f, 8.8f, 11.5f, 1.22f, 3.84f, 1.68f, 0.30f, 0.9f, PAINT_PALETTE, R.string.cat_iranian, 1050, 1.0f, 1.1f),
+        CarSpec(CAR_IR_PRIDE, R.string.car_ir_pride, 2500, 168f, 5.8f, 7.8f, 10.5f, 1.20f, 3.94f, 1.60f, 0.28f, 0.8f, PAINT_PALETTE, R.string.cat_iranian, 900, 0.9f, 1.25f),
+        CarSpec(CAR_IR_PEYKAN, R.string.car_ir_peykan, 3000, 162f, 5.3f, 6.4f, 9.5f, 1.20f, 4.32f, 1.63f, 0.30f, 0.85f, PAINT_PALETTE, R.string.cat_iranian, 1030, 0.86f, 1.5f),
+        CarSpec(CAR_IR_SAMAND, R.string.car_ir_samand, 5500, 188f, 6.4f, 7.3f, 11.5f, 1.22f, 4.50f, 1.74f, 0.32f, 1.0f, PAINT_PALETTE, R.string.cat_iranian, 1250, 0.95f, 0.95f),
+        CarSpec(CAR_IR_PARS, R.string.car_ir_pars, 6500, 198f, 6.9f, 7.9f, 12f, 1.24f, 4.42f, 1.72f, 0.32f, 1.0f, PAINT_PALETTE, R.string.cat_iranian, 1200, 0.98f, 1.05f),
+        CarSpec(CAR_IR_ZAMYAD, R.string.car_ir_zamyad, 3500, 150f, 4.8f, 5.8f, 9.0f, 1.18f, 4.72f, 1.70f, 0.36f, 0.8f, PAINT_PALETTE, R.string.cat_iranian, 1300, 0.86f, 0.9f, true)
     )
 
     val traffic = arrayOf(
@@ -300,7 +321,7 @@ object GameData {
 
     /** cars with a factory rear wing: aftermarket spoilers would clash with it */
     fun hasFactoryWing(car: Int) = car == CAR_SPORTS || car == CAR_SUPER || car == CAR_RACE || car == CAR_HATCH || car == CAR_DRIFT ||
-        (car >= MYTHIC_BASE && MYTHIC_WING.getOrElse(car - MYTHIC_BASE) { false })
+        (isMythic(car) && MYTHIC_WING.getOrElse(car - MYTHIC_BASE) { false })
     /** electric drivetrain: motor whine instead of combustion, no backfire */
     fun isElectric(car: Int) = car == CAR_EV || car == mythicCarId(12)
 

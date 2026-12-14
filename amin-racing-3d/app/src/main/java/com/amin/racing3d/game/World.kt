@@ -2461,6 +2461,7 @@ class World(private val input: InputState) {
     private fun exhaustLocal(id: Int): FloatArray =
         if (id in EXHAUST_LOCAL.indices) EXHAUST_LOCAL[id]
         else if (GameData.isMythic(id)) com.amin.racing3d.render.MythicModels.exhaustLocal(id - GameData.MYTHIC_BASE + 1)
+        else if (GameData.isIranian(id)) IRAN_EXHAUST[id - GameData.IRANIAN_BASE]
         else EXHAUST_LOCAL[0]
 
     private fun spawnCarEffects(dt: Float, brake: Boolean) {
@@ -2794,7 +2795,8 @@ class World(private val input: InputState) {
 
         const val REGION_LENGTH = 2100f
         val RIVAL_CARS = intArrayOf(GameData.CAR_SPORTS, GameData.CAR_MUSCLE, GameData.CAR_SUPER, GameData.CAR_SEDAN,
-            GameData.CAR_CLASSIC, GameData.CAR_RACE, GameData.CAR_HATCH, GameData.CAR_EV, GameData.CAR_DRIFT)
+            GameData.CAR_CLASSIC, GameData.CAR_RACE, GameData.CAR_HATCH, GameData.CAR_EV, GameData.CAR_DRIFT,
+            GameData.CAR_IR_206, GameData.CAR_IR_PARS)
         const val MAX_RACERS = 4
         const val MAX_ZONES = 6
         const val ZONE_TUNNEL = 1
@@ -2912,6 +2914,15 @@ class World(private val input: InputState) {
             floatArrayOf(0f, 0.3f, 2.47f),
             floatArrayOf(0.5f, 0.3f, 2.45f),
             floatArrayOf(0.42f, 0.3f, 2.35f)
+        )
+        /** Iranian cars 29..34 (render/IranianModels exhaust tips) */
+        val IRAN_EXHAUST = arrayOf(
+            floatArrayOf(-0.45f, 0.26f, 2.0f),
+            floatArrayOf(0.45f, 0.26f, 2.04f),
+            floatArrayOf(-0.5f, 0.28f, 2.26f),
+            floatArrayOf(0.5f, 0.28f, 2.33f),
+            floatArrayOf(-0.5f, 0.27f, 2.29f),
+            floatArrayOf(0.55f, 0.42f, 2.36f)
         )
     }
 }

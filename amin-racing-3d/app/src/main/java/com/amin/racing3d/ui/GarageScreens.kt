@@ -395,8 +395,8 @@ class GarageScreen(host: GameHost, startCar: Int = -1) : Screen(host) {
 
         /** 0 cheapest, 1 most expensive, 2 highest performance, 3 category (then price) */
         fun sortedCars(mode: Int): List<Int> {
-            val ids = (0 until GameData.NUM_REGULAR).toList()
-            val mythic = (GameData.MYTHIC_BASE until GameData.cars.size).toList()
+            val ids = GameData.BUYABLE.toList()
+            val mythic = (GameData.MYTHIC_BASE until GameData.MYTHIC_BASE + GameData.NUM_MYTHIC).toList()
             return mythic.let { m -> regularSorted(ids, mode) + m }
         }
 
@@ -404,7 +404,7 @@ class GarageScreen(host: GameHost, startCar: Int = -1) : Screen(host) {
             return when (mode) {
                 1 -> ids.sortedByDescending { GameData.cars[it].price }
                 2 -> ids.sortedWith(compareByDescending<Int> { GameData.performanceIndex(GameData.cars[it]) }.thenBy { GameData.cars[it].price })
-                3 -> ids.sortedWith(compareBy<Int> { CAT_RANK.getOrElse(it) { 9 } }.thenBy { GameData.cars[it].price })
+                3 -> ids.sortedWith(compareBy<Int> { if (GameData.isIranian(it)) 0 else CAT_RANK.getOrElse(it) { 9 } }.thenBy { GameData.cars[it].price })
                 else -> ids.sortedBy { GameData.cars[it].price }
             }
         }

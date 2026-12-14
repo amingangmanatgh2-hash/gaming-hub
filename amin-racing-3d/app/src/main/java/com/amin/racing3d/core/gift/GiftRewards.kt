@@ -38,6 +38,9 @@ object GiftRewards {
         var coins = p.getInt("coins", SaveManager.START_COINS).toLong().coerceIn(0L, SaveManager.MAX_COINS.toLong())
         var unlimited = p.getBoolean(SaveManager.K_UNLIMITED, false)
         var owned = p.getInt("owned_cars", 1)
+        var owned2 = p.getInt(SaveManager.K_OWNED2, 0)
+        fun has(id: Int) = if (id < 31) (owned and (1 shl id)) != 0 else (owned2 and (1 shl (id - 31))) != 0
+        fun own(id: Int) { if (id < 31) owned = owned or (1 shl id) else owned2 = owned2 or (1 shl (id - 31)) }
         var story = p.getInt(SaveManager.K_STORY_UNLOCKED, 0)
         var envs = p.getInt("unlocked_envs", 1)
         val upg = HashMap<String, Int>()
@@ -50,7 +53,7 @@ object GiftRewards {
 
         fun carsOf(v: Any?): List<Int> = when (v) {
             "all" -> GameData.cars.indices.toList()
-            "owned" -> GameData.cars.indices.filter { (owned and (1 shl it)) != 0 }
+            "owned" -> GameData.cars.indices.filter { has(it) }
             "selected" -> listOf(selected)
             is JSONArray -> (0 until v.length()).map { v.optInt(it, -1) }.filter { it in GameData.cars.indices }
             is Number -> listOf(v.toInt()).filter { it in GameData.cars.indices }
@@ -83,7 +86,7 @@ object GiftRewards {
                 "cars" -> {
                     val ids = carsOf(g.optJSONArray("ids"))
                     var n = 0
-                    for (id in ids) if ((owned and (1 shl id)) == 0) { owned = owned or (1 shl id); n++ }
+                    for (id in ids) if (!has(id)) { own(id); n++ }
                     if (ids.isNotEmpty()) {
                         val myth = ids.filter { GameData.isMythic(it) }
                         val fa = if (ids.size == 1) carNameFa(ids[0]) else if (myth.size == ids.size) "${ids.size} ماشین افسانه‌ای" else "${ids.size} ماشین"
@@ -127,9 +130,20 @@ object GiftRewards {
                     lines += Line("🛠", "ارتقای سفارشی ${catsFa(cats)} تا سطح $to$tail — ${carsLabelFa(cs)}",
                         "Custom upgrade ${catsEn(cats)} up to $to${if (permanent) "" else " ($hours h)"} — ${carsLabelEn(cs)}")
                 }
+                "message" -> {
+                    val t = g.optString("text").take(300)
+                    if (t.isNotBlank()) lines += Line("💬", t, t)
+                }
+                "mystery" -> {
+                    val title = g.optString("title").ifBlank { "جعبهٔ شانس" }
+                    val label = g.optString("label")
+                    val chance = g.optDouble("chance", 0.0)
+                    lines += Line("🎁", "$title: " + (if (label.isNotBlank()) "«$label»" else "گزینهٔ ${g.optInt("pick") + 1}") + if (chance > 0) " (شانس ${fmtPct(chance)}٪)" else "",
+                        (if (g.optString("title").isBlank()) "Mystery box" else title) + ": " + label.ifBlank { "option ${g.optInt("pick") + 1}" } + if (chance > 0) " (${fmtPct(chance)}% chance)" else "")
+                }
                 "everything_max" -> {
                     for (c in GameData.cars.indices) {
-                        owned = owned or (1 shl c)
+                        own(c)
                         for (cat in 0 until GameData.NUM_UPG) setLvl(c, cat, GameData.MAX_UPGRADE)
                     }
                     for (m in StoryData.missions.indices) if (m < 31) story = story or (1 shl m)
@@ -146,6 +160,7 @@ object GiftRewards {
         e.putInt("coins", coins.toInt())
         e.putBoolean(SaveManager.K_UNLIMITED, unlimited)
         e.putInt("owned_cars", owned)
+        e.putInt(SaveManager.K_OWNED2, owned2)
         e.putInt(SaveManager.K_STORY_UNLOCKED, story)
         e.putInt("unlocked_envs", envs)
         for ((k, v) in upg) e.putInt(k, v)
@@ -185,6 +200,7 @@ object GiftRewards {
     }
 
     private fun fmt(v: Long) = String.format(java.util.Locale.US, "%,d", v)
+    private fun fmtPct(v: Double) = if (v == Math.floor(v)) v.toLong().toString() else String.format(java.util.Locale.US, "%.1f", v)
 
     private val CAT_FA = mapOf(GameData.UPG_ENGINE to "موتور", GameData.UPG_ACCEL to "شتاب", GameData.UPG_SPEED to "حداکثر سرعت",
         GameData.UPG_HANDLING to "فرمان‌پذیری", GameData.UPG_BRAKES to "ترمز", GameData.UPG_SUSPENSION to "تعلیق",
@@ -199,6 +215,8 @@ object GiftRewards {
     private val MYTH_EN = arrayOf("Simorgh", "Rakhsh", "Tondar", "Toofan", "Shahin", "Zagros", "Ghoghnoos", "Homa", "Azhdaha", "Shabdiz", "Kaveh", "Damavand", "Tir", "Arash", "Jamshid")
     private val REG_FA = arrayOf("اسپرت", "ماسل", "شاسی‌بلند", "سوپرکار", "کلاسیک", "سدان", "وانت", "آفرود", "پلیس", "مسابقه‌ای", "هاچبک رالی", "برقی GT", "تاکسی", "کوپه دریفت")
     private val REG_EN = arrayOf("Sports", "Muscle", "SUV", "Hypercar", "Classic", "Sedan", "Pickup", "Off-road", "Police", "Race car", "Rally hatch", "Electric GT", "Taxi", "Drift coupe")
-    fun carNameFa(id: Int) = if (GameData.isMythic(id)) (MYTH_FA.getOrNull(id - GameData.MYTHIC_BASE)?.let { "$it (افسانه‌ای سطح ${id - GameData.MYTHIC_BASE + 1})" } ?: "#$id") else REG_FA.getOrElse(id) { "#$id" }
-    fun carNameEn(id: Int) = if (GameData.isMythic(id)) (MYTH_EN.getOrNull(id - GameData.MYTHIC_BASE)?.let { "$it (mythic level ${id - GameData.MYTHIC_BASE + 1})" } ?: "#$id") else REG_EN.getOrElse(id) { "#$id" }
+    private val IR_FA = arrayOf("۲۰۶ اسپرت", "پراید ۱۳۱", "پیکان جوانان", "سمند سورن", "پارس ELX", "وانت زامیاد")
+    private val IR_EN = arrayOf("206 Sport", "Pride 131", "Peykan Javanan", "Samand Soren", "Pars ELX", "Zamyad Pickup")
+    fun carNameFa(id: Int) = if (GameData.isIranian(id)) IR_FA[id - GameData.IRANIAN_BASE] else if (GameData.isMythic(id)) (MYTH_FA.getOrNull(id - GameData.MYTHIC_BASE)?.let { "$it (افسانه‌ای سطح ${id - GameData.MYTHIC_BASE + 1})" } ?: "#$id") else REG_FA.getOrElse(id) { "#$id" }
+    fun carNameEn(id: Int) = if (GameData.isIranian(id)) IR_EN[id - GameData.IRANIAN_BASE] else if (GameData.isMythic(id)) (MYTH_EN.getOrNull(id - GameData.MYTHIC_BASE)?.let { "$it (mythic level ${id - GameData.MYTHIC_BASE + 1})" } ?: "#$id") else REG_EN.getOrElse(id) { "#$id" }
 }

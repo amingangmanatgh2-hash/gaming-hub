@@ -303,6 +303,13 @@
     <string name="cat_electric">برقی</string>
     <string name="cat_taxi">تاکسی</string>
     <string name="cat_jdm">دریفت ژاپنی</string>
+    <string name="car_ir_206">۲۰۶ اسپرت</string>
+    <string name="car_ir_pride">پراید ۱۳۱</string>
+    <string name="car_ir_peykan">پیکان جوانان</string>
+    <string name="car_ir_samand">سمند سورن</string>
+    <string name="car_ir_pars">پارس ELX</string>
+    <string name="car_ir_zamyad">وانت زامیاد</string>
+    <string name="cat_iranian">خیابانی ایرانی</string>
     <string name="btn_walk">راه برو</string>
     <string name="btn_run">بدو</string>
     <string name="btn_back">عقب</string>
@@ -458,6 +465,7 @@
     <string name="upd_i_blocked">نصب توسط سیستم یا مدیر دستگاه مسدود شد.</string>
     <string name="upd_i_failed">نصب ناموفق بود: %1$s</string>
     <string name="menu_gift">کد هدیه</string>
+    <string name="menu_account">حساب کاربری</string>
     <string name="gift_title">کد هدیه</string>
     <string name="gift_intro">کد هدیه را وارد کن تا جایزه‌اش به بازی‌ات اضافه شود. کدها فقط روی سرور بررسی می‌شوند، پس اینترنت لازم است.</string>
     <string name="gift_hint">مثلاً AR7K-X92P-MQ5L</string>

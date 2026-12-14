@@ -739,7 +739,7 @@ object Models {
     // --------------------------------------------------------------------------------------
     /** Rally hot hatch: short nose, tall glasshouse with a steep hatch, roof scoop, spot-light pod, mud flaps. */
     /** slanted window pillar from (xb, zb) at the belt line y0 up to (xt, zt) at the roof y1 */
-    private fun pillar(b: MeshBuilder, xb: Float, zb: Float, xt: Float, zt: Float, y0: Float, y1: Float, tx: Float = 0.05f, tz: Float = 0.09f) {
+    internal fun pillar(b: MeshBuilder, xb: Float, zb: Float, xt: Float, zt: Float, y0: Float, y1: Float, tx: Float = 0.05f, tz: Float = 0.09f) {
         b.taper(xb - tx / 2, xb + tx / 2, zb - tz / 2, zb + tz / 2, y0, xt - tx / 2, xt + tx / 2, zt - tz / 2, zt + tz / 2, y1, bottom = false)
     }
 

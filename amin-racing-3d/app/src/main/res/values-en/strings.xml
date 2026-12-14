@@ -300,6 +300,13 @@
     <string name="cat_electric">Electric</string>
     <string name="cat_taxi">Taxi</string>
     <string name="cat_jdm">JDM drift</string>
+    <string name="car_ir_206">206 Sport</string>
+    <string name="car_ir_pride">Pride 131</string>
+    <string name="car_ir_peykan">Peykan Javanan</string>
+    <string name="car_ir_samand">Samand Soren</string>
+    <string name="car_ir_pars">Pars ELX</string>
+    <string name="car_ir_zamyad">Zamyad Pickup</string>
+    <string name="cat_iranian">Iranian street</string>
     <string name="btn_walk">Walk</string>
     <string name="btn_run">Run</string>
     <string name="btn_back">Back</string>
@@ -455,6 +462,7 @@
     <string name="upd_i_blocked">Installation was blocked by the system or device administrator.</string>
     <string name="upd_i_failed">Installation failed: %1$s</string>
     <string name="menu_gift">Gift code</string>
+    <string name="menu_account">Account</string>
     <string name="gift_title">Gift code</string>
     <string name="gift_intro">Enter a gift code to add its reward to your game. Codes are checked on the server only, so an internet connection is needed.</string>
     <string name="gift_hint">e.g. AR7K-X92P-MQ5L</string>

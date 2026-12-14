@@ -225,8 +225,8 @@ class MainMenuScreen(host: GameHost) : Screen(host) {
         val bottom = Ui.hbox(ctx)
         val kmh = Ui.text(ctx, Lang.num(GameData.topSpeedKmh(spec, lvAll[GameData.UPG_SPEED], lvAll[GameData.UPG_ENGINE]).toInt()) + " " + str(R.string.kmh), 12f, Ui.CYAN, Ui.black)
         bottom.addView(kmh, LinearLayout.LayoutParams(0, Ui.WRAP, 1f))
-        val owned = (0 until GameData.NUM_REGULAR).count { save.isCarOwned(it) }
-        bottom.addView(Ui.text(ctx, "🏎 " + Lang.num(owned) + "/" + Lang.num(GameData.NUM_REGULAR) + "   ›", 11.5f, Ui.withAlpha(Ui.TEXT, 0xCC), Ui.bold))
+        val owned = GameData.BUYABLE.count { save.isCarOwned(it) }
+        bottom.addView(Ui.text(ctx, "🏎 " + Lang.num(owned) + "/" + Lang.num(GameData.BUYABLE.size) + "   ›", 11.5f, Ui.withAlpha(Ui.TEXT, 0xCC), Ui.bold))
         card.addView(bottom, Ui.lp(topDp = 5f))
         card.isClickable = true
         card.setOnClickListener { Ui.onClickSound?.invoke(); host.push(GarageScreen(host)) }
@@ -281,6 +281,11 @@ class MainMenuScreen(host: GameHost) : Screen(host) {
         val icons2 = Ui.hbox(ctx)
         icons2.addView(iconTile("🎁", str(R.string.menu_gift), Ui.PINK, null) { host.push(GiftCodeScreen(host)) }, LinearLayout.LayoutParams(0, Ui.WRAP, 1f))
         icons2.addView(iconTile("📶", str(R.string.menu_multiplayer), Ui.CYAN, null) { host.push(MultiplayerScreen(host)) },
+            LinearLayout.LayoutParams(0, Ui.WRAP, 1f).also { it.marginStart = Ui.dp(8f) })
+        val acct = com.amin.racing3d.core.account.AccountClient(save)
+        val unread = acct.unreadMessages
+        icons2.addView(iconTile(if (acct.loggedIn) "👤" else "☁", if (acct.loggedIn) (acct.username ?: str(R.string.menu_account)) else str(R.string.menu_account), Ui.YELLOW,
+            if (unread > 0) Lang.num(unread) else if (!acct.loggedIn) "!" else null) { host.push(AccountScreen(host)) },
             LinearLayout.LayoutParams(0, Ui.WRAP, 1f).also { it.marginStart = Ui.dp(8f) })
         rail.addView(icons2, LinearLayout.LayoutParams(w, Ui.WRAP).also { it.topMargin = Ui.dp(8f) })
         return rail

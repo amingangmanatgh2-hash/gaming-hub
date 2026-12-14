@@ -64,10 +64,23 @@ class SaveManager(context: Context) {
     }
 
     // ----- Garage --------------------------------------------------------------------------
-    fun isCarOwned(id: Int): Boolean = (prefs.getInt(K_OWNED, 1) and (1 shl id)) != 0
+    // ids 0..30 are bits of "owned_cars" (unchanged since v1), ids 31+ bits of "owned_cars2"
+    fun isCarOwned(id: Int): Boolean = id >= 0 && (prefs.getInt(ownKey(id), if (id < 31) 1 else 0) and ownBit(id)) != 0
 
     fun setCarOwned(id: Int) {
-        prefs.edit().putInt(K_OWNED, prefs.getInt(K_OWNED, 1) or (1 shl id)).apply()
+        if (id < 0) return
+        val k = ownKey(id)
+        prefs.edit().putInt(k, prefs.getInt(k, if (id < 31) 1 else 0) or ownBit(id)).apply()
+    }
+
+    /** removes a car (admin panel edit). Car 0 always stays; a removed selected car falls back to car 0. */
+    @Synchronized
+    fun removeCar(id: Int) {
+        if (id <= 0 || id !in GameData.cars.indices) return
+        val k = ownKey(id)
+        val e = prefs.edit().putInt(k, prefs.getInt(k, if (id < 31) 1 else 0) and ownBit(id).inv())
+        if (prefs.getInt(K_SELECTED_CAR, 0) == id) e.putInt(K_SELECTED_CAR, 0)
+        e.commit()
     }
 
     /**
@@ -76,14 +89,14 @@ class SaveManager(context: Context) {
      */
     @Synchronized
     fun buyCar(id: Int): Int {
-        if (id !in GameData.cars.indices || GameData.cars[id].mythicLevel > 0) return BUY_INVALID
+        if (id !in GameData.cars.indices || !GameData.isBuyable(id)) return BUY_INVALID
         if (isCarOwned(id)) return BUY_OWNED
         val price = GameData.cars[id].price
         val c = coins
         if (c < price) return BUY_NO_MONEY
         prefs.edit()
             .putInt(K_COINS, if (unlimitedMoney) prefs.getInt(K_COINS, 0) else c - price)
-            .putInt(K_OWNED, prefs.getInt(K_OWNED, 1) or (1 shl id))
+            .putInt(ownKey(id), prefs.getInt(ownKey(id), if (id < 31) 1 else 0) or ownBit(id))
             .putInt(K_SELECTED_CAR, id)
             .commit()
         return BUY_OK
@@ -140,7 +153,13 @@ class SaveManager(context: Context) {
         GameData.CAR_EV -> 6
         GameData.CAR_TAXI -> 2
         GameData.CAR_DRIFT -> 5
-        else -> if (car >= GameData.MYTHIC_BASE) (car * 7) % GameData.PAINT_PALETTE.size else 1
+        GameData.CAR_IR_206 -> 1
+        GameData.CAR_IR_PRIDE -> 6
+        GameData.CAR_IR_PEYKAN -> 6
+        GameData.CAR_IR_SAMAND -> 9
+        GameData.CAR_IR_PARS -> 7
+        GameData.CAR_IR_ZAMYAD -> 0
+        else -> if (GameData.isMythic(car)) (car * 7) % GameData.PAINT_PALETTE.size else 1
     }
 
     fun paintColor(car: Int): Int {
@@ -406,7 +425,8 @@ class SaveManager(context: Context) {
         val owned = prefs.getInt(K_OWNED, 1) or 1
         e.putInt(K_OWNED, owned)
         val sel = prefs.getInt(K_SELECTED_CAR, 0)
-        if (sel !in GameData.cars.indices || (owned and (1 shl sel)) == 0) e.putInt(K_SELECTED_CAR, 0)
+        val selOwned = if (sel < 31) (owned and (1 shl sel)) != 0 else (prefs.getInt(K_OWNED2, 0) and (1 shl (sel - 31))) != 0
+        if (sel !in GameData.cars.indices || !selOwned) e.putInt(K_SELECTED_CAR, 0)
         // v2.0 stored a single tilt sensitivity – keep it as the tilt sensitivity, seed the steering one from it
         if (v < 3 && !prefs.contains("ctl_steer") && prefs.contains(K_SENS)) e.putFloat("ctl_steer", prefs.getFloat(K_SENS, 0.5f))
         e.putInt(K_SCHEMA, SCHEMA)
@@ -461,6 +481,9 @@ class SaveManager(context: Context) {
 
         private const val K_COINS = "coins"
         private const val K_OWNED = "owned_cars"
+        const val K_OWNED2 = "owned_cars2"
+        fun ownKey(id: Int) = if (id < 31) K_OWNED else K_OWNED2
+        fun ownBit(id: Int) = if (id < 31) 1 shl id else 1 shl (id - 31)
         private const val K_SELECTED_CAR = "selected_car"
         private const val K_ENVS = "unlocked_envs"
         private const val K_SEL_ENV = "sel_env"

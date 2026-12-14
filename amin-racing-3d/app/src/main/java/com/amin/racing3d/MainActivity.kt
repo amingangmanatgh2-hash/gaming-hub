@@ -483,6 +483,7 @@ class MainActivity : Activity(), GameHost, GameListener, RendererCallbacks, HudV
         handler.removeCallbacks(ticker)
         handler.post(ticker)
         if (::root.isInitialized) updateUi.onResume()
+        if (::root.isInitialized && !inRace) handler.postDelayed({ if (activityResumed && !inRace) cloudTick() }, 1500)
     }
 
     override fun onPause() {
@@ -933,6 +934,7 @@ class MainActivity : Activity(), GameHost, GameListener, RendererCallbacks, HudV
             world.startAttract()
         }
         replaceAll(MainMenuScreen(this))
+        cloudTick(force = true)
     }
 
     override fun endFreeRoam() {
@@ -1141,6 +1143,99 @@ class MainActivity : Activity(), GameHost, GameListener, RendererCallbacks, HudV
         p.scaleX = 0.88f; p.scaleY = 0.88f
         p.animate().scaleX(1f).scaleY(1f).setDuration(220).start()
         confirmView = overlay
+    }
+
+    /** one-button information dialog (server announcement, "please update") */
+    private fun showInfo(title: String, msg: String) {
+        dismissConfirm()
+        val overlay = FrameLayout(this)
+        overlay.setBackgroundColor(0xB0000000.toInt())
+        overlay.isClickable = true
+        overlay.layoutDirection = Lang.layoutDirection
+        val p = Ui.panel(this, true, Ui.withAlpha(Ui.CYAN, 0x99))
+        p.gravity = Gravity.CENTER_HORIZONTAL
+        val t = Ui.text(this, title, 17f, Ui.CYAN, Ui.black)
+        t.gravity = Gravity.CENTER
+        p.addView(t, LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP))
+        val m = Ui.text(this, msg, 14f, Ui.TEXT)
+        m.gravity = Gravity.CENTER
+        m.setLineSpacing(0f, 1.15f)
+        val sc = android.widget.ScrollView(this)
+        sc.addView(m)
+        p.addView(sc, LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP).also { it.topMargin = Ui.dp(10f) })
+        p.addView(Ui.button(this, if (Lang.isFa) "باشه" else "OK", Ui.GREEN, true, 16f) { dismissConfirm() },
+            LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP).also { it.topMargin = Ui.dp(14f) })
+        overlay.addView(p, FrameLayout.LayoutParams(minOf(Ui.dp(440f), resources.displayMetrics.widthPixels - Ui.dp(40f)),
+            minOf(Ui.WRAP, resources.displayMetrics.heightPixels - Ui.dp(40f)), Gravity.CENTER))
+        p.isClickable = true
+        root.addView(overlay, FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH))
+        overlay.alpha = 0f
+        overlay.animate().alpha(1f).setDuration(160).start()
+        confirmView = overlay
+    }
+
+    // ------------------------------------------------------------------ accounts / cloud save
+    private val account by lazy { com.amin.racing3d.core.account.AccountClient(save).also { it.appCtx = applicationContext } }
+    private var lastCloud = 0L
+    private var maintenanceShown = false
+    private var updateAsked = false
+
+    /** server config (announcement / maintenance / minimum version) and, when logged in, cloud save + inbox */
+    private fun cloudTick(force: Boolean = false) {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (!force && lastCloud != 0L && now - lastCloud < 180_000L) return
+        lastCloud = now
+        account.config { r ->
+            val d = r.data
+            if (!r.ok || d == null || isFinishing) return@config
+            val isFa = Lang.isFa
+            val mv = d.optInt("minVersion", 0)
+            val maint = d.optJSONObject("maintenance")
+            val ann = d.optJSONObject("announcement")
+            if (mv > BuildConfig.VERSION_CODE && !updateAsked) {
+                updateAsked = true
+                showInfo(if (isFa) "⬆ نسخهٔ جدید" else "⬆ New version",
+                    if (isFa) "نسخهٔ جدید بازی منتشر شده است. برای کد هدیه و ذخیرهٔ ابری، بازی را به‌روزرسانی کن (تنظیمات ← به‌روزرسانی یا مایکت)."
+                    else "A new version is out. Update the game to keep gift codes and cloud save working (Settings → Update, or your store).")
+            } else if (maint != null && maint.optBoolean("on") && !maintenanceShown) {
+                maintenanceShown = true
+                toast("🛠 " + if (isFa) maint.optString("fa") else maint.optString("en"), Ui.YELLOW)
+            } else if (ann != null && !inRace) {
+                val id = ann.optLong("id", 0L)
+                val text = (if (isFa) ann.optString("fa") else ann.optString("en")).ifBlank { ann.optString("fa").ifBlank { ann.optString("en") } }
+                if (text.isNotBlank() && !account.announcementSeen(id)) {
+                    account.markAnnouncementSeen(id)
+                    showInfo(if (isFa) "📢 اطلاعیه" else "📢 Announcement", text)
+                }
+            }
+        }
+        if (!account.loggedIn) return
+        account.sync { r ->
+            if (isFinishing) return@sync
+            val applied = r.data?.optJSONArray("applied")
+            if (applied != null && applied.length() > 0) {
+                val sb = StringBuilder()
+                for (i in 0 until applied.length()) {
+                    val o = applied.optJSONObject(i) ?: continue
+                    sb.append(o.optString("i")).append(' ').append(if (Lang.isFa) o.optString("fa") else o.optString("en")).append('\n')
+                }
+                toast(sb.toString().trim(), Ui.YELLOW)
+                sfx(AudioEngine.SFX_COIN)
+            }
+            if (r.error == "SAVE_CONFLICT") toast(if (Lang.isFa) "☁ ذخیرهٔ ابری با گوشی دیگری فرق دارد؛ «حساب کاربری» را باز کن" else "☁ Cloud save differs from another phone; open Account", Ui.YELLOW)
+            applyCloudReload()
+        }
+    }
+
+    /** the save was replaced (cloud download / admin reset): rebuild the menu and the showroom car */
+    private fun applyCloudReload() {
+        if (!account.reloaded || inRace) return
+        account.reloaded = false
+        val car = selectedOwnedCar()
+        val color = save.paintColor(car)
+        glView.queueEvent { world.configureCar(car, color, 0, 0, 0, 0); world.startAttract() }
+        replaceAll(MainMenuScreen(this))
+        toast(if (Lang.isFa) "☁ پیشرفت بازی از حساب به‌روز شد" else "☁ Progress updated from your account", Ui.GREEN)
     }
 
     private fun dismissConfirm() {
