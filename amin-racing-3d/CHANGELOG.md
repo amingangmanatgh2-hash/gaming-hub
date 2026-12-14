@@ -3,6 +3,38 @@
 Players always see version **1.0.0**. Builds are told apart by `versionCode`. Internal release
 numbers appear only in git tags (`amin-racing-v<internal>`).
 
+## Build 8 — internal 2.5.0 (`amin-racing-v2.5.0`)
+
+### New mode: City Run (مسابقهٔ شهری)
+- Checkpoints across the open city of Golrokh, in order, against the clock. The arrow at the top,
+  the dots on the road, the light column and the phone map show the way, and the next checkpoint
+  is pinned on the map too.
+- Every quick-play run gets a new course of 5 checkpoints (about 1.6–2.5 km). The clock is
+  105 seconds per km plus 15 seconds. Gold needs 30 % of the time left at the finish, silver 15 %,
+  bronze just finishing. Running out of time is a fail.
+- Tested with `tools/cityrun-sim`: a simple bot that follows the route, in traffic, finished
+  24 of 24 courses (63–96 s per km). An idle run times out as a fail (`tools/world-sim`).
+- The taxi shift cannot start during a City Run (both use the route planner), and the pause menu
+  offers "restart" instead of "end drive".
+
+### Story in the city
+- **Mission 1 "First Step"** is now a City Run: Reza marks four places in Golrokh (parts shop, paint
+  shop, tyre shop, café). Leila explains the arrow and the road dots.
+- **Mission 9** is a City Run at night in heavy rain: six checkpoints set by Shahin's crew, with a
+  tighter clock. The dialogue was rewritten to match.
+- Story courses are fixed (the same course on every retry), quick-play courses are random.
+
+### People
+- Three body types instead of one cloned person: a young man in an open jacket, a woman in a
+  headscarf and manteau, and an older man with a grey beard and a flat cap.
+- Rounded shoulders and chest, eyes with irises, eyebrows, mouth, chin. Gang bosses are the older
+  type. Pedestrians and taxi passengers mix all three.
+
+### Polish
+- Garage: the headlights show a small lamp core instead of a big white blob.
+- Taxi coins: removed a term that counted drift points (drifting is off in the taxi job).
+- `tools/model-preview` renders the Iranian and mythic cars and the body types without a GPU.
+
 ## Build 7 — internal 2.4.0 (`amin-racing-v2.4.0`)
 
 ### Fixes

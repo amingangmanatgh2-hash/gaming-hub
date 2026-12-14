@@ -2905,7 +2905,8 @@ class World(private val input: InputState) {
             // coins are the whole point here, so they count at a third of their usual value
             GameData.MODE_COIN_RUSH -> coinsCollected * (COIN_VALUE / 3) + medal * 300
             GameData.MODE_FREE -> base + (distance / 40f).toInt() + (driftPoints / 600L).toInt()
-            GameData.MODE_TAXI -> base + (distance / 60f).toInt() + (driftPoints / 900L).toInt()
+            // drifting is off in the taxi job (driftEnabled), so only fares, tips and distance pay here
+            GameData.MODE_TAXI -> base + (distance / 60f).toInt()
             GameData.MODE_CITY_RUN -> base + city.runIndex * 80 + medal * 300
             else -> base + (score / 55.0).toInt()
         }
