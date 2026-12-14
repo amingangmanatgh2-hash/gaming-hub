@@ -18,6 +18,13 @@ export const CATALOG = {
     { id: 11, key: 'ev', fa: 'برقی GT', en: 'Electric GT', group: 'performance' },
     { id: 12, key: 'taxi', fa: 'تاکسی', en: 'Taxi', group: 'street' },
     { id: 13, key: 'drift', fa: 'کوپه دریفت', en: 'Drift coupe', group: 'muscle' },
+    // Iranian street cars (build 7): ids after the mythic block, so old saves keep their ids
+    { id: 29, key: 'ir206', fa: '۲۰۶', en: '206', group: 'iranian' },
+    { id: 30, key: 'pride', fa: 'پراید', en: 'Pride', group: 'iranian' },
+    { id: 31, key: 'peykan', fa: 'پیکان', en: 'Peykan', group: 'iranian' },
+    { id: 32, key: 'samand', fa: 'سمند', en: 'Samand', group: 'iranian' },
+    { id: 33, key: 'pars', fa: 'پارس', en: 'Pars', group: 'iranian' },
+    { id: 34, key: 'zamyad', fa: 'وانت نیسان', en: 'Zamyad pickup', group: 'iranian' },
   ],
   // Mythic level N (1..15) is car id MYTHIC_BASE + N - 1
   mythicBase: 14,
@@ -28,6 +35,7 @@ export const CATALOG = {
     offroad: { fa: 'آفرود', en: 'Off-road' },
     performance: { fa: 'پرقدرت', en: 'Performance' },
     mythic: { fa: 'افسانه‌ای', en: 'Mythic' },
+    iranian: { fa: 'ایرانی', en: 'Iranian' },
   },
   upgradeCategories: ['engine', 'acceleration', 'top_speed', 'handling', 'braking', 'suspension', 'tires', 'nitro'],
   maxUpgradeLevel: 5,
@@ -60,7 +68,7 @@ const level = (v, name) => (v === 'max' ? 'max' : int(v, 0, CATALOG.maxUpgradeLe
 /**
  * Validates and normalises one admin-supplied reward. Returns a clean object; throws RewardError.
  */
-export function validateReward(r) {
+export function validateReward(r, nested = false) {
   if (!r || typeof r !== 'object') fail('reward must be an object');
   switch (r.type) {
     case 'money':
@@ -133,6 +141,24 @@ export function validateReward(r) {
     }
     case 'everything_max':
       return { type: 'everything_max' };
+    case 'message': {
+      const text = typeof r.text === 'string' ? r.text.trim().slice(0, 300) : '';
+      if (!text) fail('message.text is required');
+      return { type: 'message', text };
+    }
+    case 'mystery': {
+      // mystery box: the server picks ONE option (weighted) at redemption time
+      if (nested) fail('a mystery box cannot contain another mystery box');
+      if (!Array.isArray(r.options) || r.options.length < 2 || r.options.length > 10) fail('mystery.options: 2..10 options');
+      const options = r.options.map((o, i) => {
+        if (!o || typeof o !== 'object') fail(`mystery.options[${i}] must be an object`);
+        const label = typeof o.label === 'string' ? o.label.trim().slice(0, 60) : '';
+        if (!Array.isArray(o.rewards) || !o.rewards.length || o.rewards.length > 10) fail(`mystery.options[${i}].rewards: 1..10 rewards`);
+        return { weight: int(o.weight ?? 1, 1, 1000, `mystery.options[${i}].weight`), label, rewards: o.rewards.map((x) => validateReward(x, true)) };
+      });
+      const title = typeof r.title === 'string' ? r.title.trim().slice(0, 60) : '';
+      return { type: 'mystery', title, options };
+    }
     default:
       return fail('unknown reward type: ' + r.type);
   }
@@ -141,7 +167,7 @@ export function validateReward(r) {
 export function validateRewards(list) {
   if (!Array.isArray(list) || list.length === 0) fail('at least one reward is required');
   if (list.length > 25) fail('at most 25 rewards per code');
-  return list.map(validateReward);
+  return list.map((r) => validateReward(r));
 }
 
 function randInt(lo, hi) {
@@ -205,13 +231,25 @@ export function resolveRewards(rewards) {
       case 'everything_max':
         out.push({ g: 'everything_max' });
         break;
+      case 'message':
+        out.push({ g: 'message', text: r.text });
+        break;
+      case 'mystery': {
+        const total = r.options.reduce((a, o) => a + o.weight, 0);
+        let roll = randInt(1, total), pick = 0;
+        for (let i = 0; i < r.options.length; i++) { roll -= r.options[i].weight; if (roll <= 0) { pick = i; break; } }
+        const o = r.options[pick];
+        out.push({ g: 'mystery', title: r.title, label: o.label, pick, count: r.options.length, chance: Math.round((o.weight / total) * 1000) / 10 });
+        out.push(...resolveRewards(o.rewards));
+        break;
+      }
     }
   }
   return out;
 }
 
 const carName = (id, lang) => {
-  if (id >= CATALOG.mythicBase) return (lang === 'fa' ? 'افسانه‌ای سطح ' : 'Mythic level ') + (id - CATALOG.mythicBase + 1);
+  if (id >= CATALOG.mythicBase && id < CATALOG.mythicBase + CATALOG.mythicLevels) return (lang === 'fa' ? 'افسانه‌ای سطح ' : 'Mythic level ') + (id - CATALOG.mythicBase + 1);
   const c = CATALOG.cars.find((x) => x.id === id);
   return c ? c[lang] : '#' + id;
 };
@@ -227,6 +265,8 @@ export function describeReward(r, lang = 'fa') {
     case 'upgrade': return (fa ? 'ارتقای ' : 'Upgrade ') + (r.category === 'all' ? (fa ? 'همه' : 'all') : r.category) + (fa ? ' تا ' : ' to ') + (r.level === 'max' ? (fa ? 'حداکثر' : 'max') : r.level) + ' — ' + (typeof r.car === 'number' ? carName(r.car, lang) : r.car);
     case 'upgrade_custom': return (fa ? 'ارتقای سفارشی ' : 'Custom upgrade ') + `${r.category} ${r.from}→${r.to}` + (r.amount ? ` +${r.amount}` : '') + (r.permanent ? '' : (fa ? ` (موقت ${r.hours} ساعت)` : ` (${r.hours} h)`));
     case 'everything_max': return fa ? 'همه‌چیز حداکثر' : 'EVERYTHING MAX';
+    case 'message': return (fa ? 'پیام: ' : 'Message: ') + r.text.slice(0, 40);
+    case 'mystery': return (fa ? `🎁 جعبهٔ شانس${r.title ? ' «' + r.title + '»' : ''} (${r.options.length} گزینه)` : `🎁 Mystery box${r.title ? ' "' + r.title + '"' : ''} (${r.options.length} options)`);
     default: return r.type;
   }
 }

@@ -42,6 +42,7 @@ jobs:
           (npx wrangler dev --local --port 8787 > dev.log 2>&1 &)
           for i in $(seq 1 60); do curl -fs http://127.0.0.1:8787/health >/dev/null && break; sleep 1; done
           BASE=http://127.0.0.1:8787 ADMIN_PASSWORD=ci-local-password-123 node test/api.test.mjs
+          BASE=http://127.0.0.1:8787 ADMIN_PASSWORD=ci-local-password-123 node test/accounts.test.mjs
       - if: failure()
         run: tail -100 dev.log || true
 

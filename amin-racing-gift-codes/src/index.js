@@ -10,71 +10,11 @@
 import { CATALOG, RewardError, validateRewards, resolveRewards, describeReward } from './rewards.js';
 import { canonical, displayForm, validManual, randomCode } from './codes.js';
 import ADMIN_HTML from './admin.html';
+import { enc, json, sha256Hex, randomToken, safeEqual, clientIp, ipHash, readJson, HttpError, hit, peek, parseTime, str } from './util.js';
+import { accountRoutes, adminPlayerRoutes, authPlayerToken, banInfo } from './accounts.js';
 
-const VERSION = '1.0.0';
+const VERSION = '2.0.0';
 const SESSION_MS = 12 * 3600 * 1000;
-const enc = new TextEncoder();
-
-// ------------------------------------------------------------------ helpers
-const json = (data, status = 200, extra = {}) =>
-  new Response(JSON.stringify(data), {
-    status,
-    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...extra },
-  });
-
-async function sha256Hex(s) {
-  const d = await crypto.subtle.digest('SHA-256', enc.encode(s));
-  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
-}
-function randomToken(bytes = 32) {
-  const b = new Uint8Array(bytes);
-  crypto.getRandomValues(b);
-  return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-function safeEqual(a, b) {
-  const x = enc.encode(a), y = enc.encode(b);
-  if (x.length !== y.length) return false;
-  if (crypto.subtle.timingSafeEqual) return crypto.subtle.timingSafeEqual(x, y);
-  let r = 0;
-  for (let i = 0; i < x.length; i++) r |= x[i] ^ y[i];
-  return r === 0;
-}
-const clientIp = (req) => req.headers.get('cf-connecting-ip') || '0.0.0.0';
-const ipHash = async (req) => (await sha256Hex('ip:' + clientIp(req))).slice(0, 16);
-
-async function readJson(req, limit = 256 * 1024) {
-  const len = Number(req.headers.get('content-length') || 0);
-  if (len > limit) throw new HttpError(413, 'TOO_LARGE', 'request too large');
-  const text = await req.text();
-  if (text.length > limit) throw new HttpError(413, 'TOO_LARGE', 'request too large');
-  try { return text ? JSON.parse(text) : {}; } catch { throw new HttpError(400, 'BAD_JSON', 'invalid JSON'); }
-}
-class HttpError extends Error {
-  constructor(status, code, message) { super(message); this.status = status; this.code = code; }
-}
-
-/** fixed-window counter; returns the count in the current window (after incrementing) */
-async function hit(env, bucket, windowMs, now = Date.now()) {
-  const row = await env.DB.prepare(
-    `INSERT INTO rate_limits (bucket, count, window_end) VALUES (?1, 1, ?2)
-     ON CONFLICT(bucket) DO UPDATE SET
-       count = CASE WHEN window_end < ?3 THEN 1 ELSE count + 1 END,
-       window_end = CASE WHEN window_end < ?3 THEN ?2 ELSE window_end END
-     RETURNING count`).bind(bucket, now + windowMs, now).first();
-  return row ? row.count : 1;
-}
-async function peek(env, bucket, now = Date.now()) {
-  const row = await env.DB.prepare('SELECT count, window_end FROM rate_limits WHERE bucket = ?').bind(bucket).first();
-  return row && row.window_end >= now ? row.count : 0;
-}
-
-function parseTime(v, name) {
-  if (v === null || v === undefined || v === '') return null;
-  const t = typeof v === 'number' ? v : Date.parse(v);
-  if (!Number.isFinite(t) || t < 0) throw new HttpError(400, 'BAD_FIELD', `${name} is not a valid date`);
-  return Math.floor(t);
-}
-const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
 // ------------------------------------------------------------------ player API
 const PLAYER_ERRORS = {
@@ -89,21 +29,15 @@ const PLAYER_ERRORS = {
   AUTH: [401, 'شناسهٔ بازیکن نامعتبر است.', 'Invalid player identity.'],
   BANNED: [403, 'این حساب مسدود است.', 'This account is blocked.'],
   IDEMPOTENCY_CONFLICT: [409, 'درخواست تکراری نامعتبر.', 'Conflicting repeated request.'],
+  ACCOUNT_REQUIRED: [403, 'این کد فقط برای بازیکن‌هایی است که حساب کاربری دارند؛ اول وارد حساب شو.', 'This code needs a player account; log in first.'],
+  UPDATE_REQUIRED: [403, 'برای این کد اول بازی را به‌روز کن.', 'Update the game to use this code.'],
 };
 const playerError = (code) => {
   const [status, fa, en] = PLAYER_ERRORS[code] || [400, 'خطا', 'Error'];
   return json({ ok: false, error: code, message_fa: fa, message_en: en }, status);
 };
 
-async function authPlayer(req, env) {
-  const h = req.headers.get('authorization') || '';
-  const m = /^Bearer (p_[A-Za-z0-9]{16,40})\.([A-Za-z0-9_-]{30,80})$/.exec(h);
-  if (!m) return null;
-  const row = await env.DB.prepare('SELECT id, token_hash, banned FROM players WHERE id = ?').bind(m[1]).first();
-  if (!row) return null;
-  if (!safeEqual(row.token_hash, await sha256Hex(m[2]))) return null;
-  return row;
-}
+const authPlayer = authPlayerToken;
 
 async function register(req, env) {
   const ih = await ipHash(req);
@@ -125,6 +59,11 @@ async function denyReason(env, code, playerId, now) {
   if (code.starts_at && code.starts_at > now) return 'NOT_STARTED';
   if (code.expires_at && code.expires_at <= now) return 'EXPIRED';
   if (code.player_restriction && code.player_restriction !== playerId) return 'NOT_ALLOWED';
+  if (code.accounts_only || code.min_version) {
+    const p = await env.DB.prepare('SELECT username, app_version FROM players WHERE id = ?').bind(playerId).first();
+    if (code.accounts_only && !(p && p.username)) return 'ACCOUNT_REQUIRED';
+    if (code.min_version && !(p && p.app_version >= code.min_version)) return 'UPDATE_REQUIRED';
+  }
   if (code.one_per_player) {
     const r = await env.DB.prepare('SELECT 1 FROM redemptions WHERE code_id = ? AND player_id = ? LIMIT 1').bind(code.id, playerId).first();
     if (r) return 'ALREADY_REDEEMED';
@@ -133,15 +72,17 @@ async function denyReason(env, code, playerId, now) {
   return null;
 }
 
-function redemptionResponse(row, replayed) {
+function redemptionResponse(row, replayed, title = '') {
   const grants = JSON.parse(row.grants);
-  return json({ ok: true, replayed, redemptionId: row.id, code: row.code_display, at: row.created_at, grants });
+  return json({ ok: true, replayed, redemptionId: row.id, code: row.code_display, at: row.created_at, grants, title });
 }
 
 async function redeem(req, env) {
   const player = await authPlayer(req, env);
   if (!player) return playerError('AUTH');
-  if (player.banned) return playerError('BANNED');
+  if (player.banned) return json({ ok: false, error: 'BANNED', message_fa: PLAYER_ERRORS.BANNED[1], message_en: PLAYER_ERRORS.BANNED[2], ban: banInfo(player) }, 403);
+  const av = Number(req.headers.get('x-app-version')) || 0;
+  if (av > (player.app_version || 0)) { await env.DB.prepare('UPDATE players SET app_version = ? WHERE id = ?').bind(av, player.id).run(); player.app_version = av; }
   const idem = req.headers.get('idempotency-key') || '';
   if (!/^[A-Za-z0-9-]{8,64}$/.test(idem)) throw new HttpError(400, 'BAD_IDEMPOTENCY_KEY', 'Idempotency-Key header (8-64 chars) is required');
   const body = await readJson(req, 4096);
@@ -187,7 +128,7 @@ async function redeem(req, env) {
     env.DB.prepare('SELECT * FROM redemptions WHERE player_id = ? AND idem_key = ?').bind(player.id, idem),
   ]);
   const row = results[3].results && results[3].results[0];
-  if (row && row.code_id === code.id) return redemptionResponse(row, false);
+  if (row && row.code_id === code.id) return redemptionResponse(row, false, code.title || '');
   // lost a race: report the real reason
   const fresh = await env.DB.prepare('SELECT * FROM codes WHERE id = ?').bind(code.id).first();
   return playerError((await denyReason(env, fresh, player.id, Date.now())) || 'MAX_USES');
@@ -245,6 +186,7 @@ function codeRow(c, now = Date.now()) {
     createdAt: c.created_at, updatedAt: c.updated_at, startsAt: c.starts_at, expiresAt: c.expires_at,
     maxUses: c.max_uses, uses: c.uses, remaining: c.max_uses === null ? null : Math.max(0, c.max_uses - c.uses),
     onePerPlayer: !!c.one_per_player, playerRestriction: c.player_restriction, description: c.description, campaign: c.campaign, batch: c.batch_id,
+    title: c.title || '', accountsOnly: !!c.accounts_only, minVersion: c.min_version || 0,
   };
 }
 
@@ -272,6 +214,13 @@ function codeFields(b, partial) {
   }
   if (!partial || b.description !== undefined) f.description = str(b.description, 500);
   if (!partial || b.campaign !== undefined) f.campaign = str(b.campaign, 80);
+  if (!partial || b.title !== undefined) f.title = str(b.title, 80);
+  if (!partial || b.accountsOnly !== undefined) f.accounts_only = b.accountsOnly === true ? 1 : 0;
+  if (!partial || b.minVersion !== undefined) {
+    const v = b.minVersion === null || b.minVersion === undefined || b.minVersion === '' ? 0 : Number(b.minVersion);
+    if (!Number.isInteger(v) || v < 0 || v > 100000) throw new HttpError(400, 'BAD_FIELD', 'minVersion must be a versionCode (0 = any)');
+    f.min_version = v;
+  }
   if (!partial || b.status !== undefined) {
     const s = b.status ?? 'active';
     if (s !== 'active' && s !== 'disabled') throw new HttpError(400, 'BAD_FIELD', 'status must be active or disabled');
@@ -283,9 +232,9 @@ function codeFields(b, partial) {
 
 function insertStmt(env, canon, display, f, batch, now) {
   return env.DB.prepare(
-    `INSERT OR IGNORE INTO codes (canonical, display, rewards, status, created_at, updated_at, starts_at, expires_at, max_uses, one_per_player, player_restriction, description, campaign, batch_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-    .bind(canon, display, f.rewards, f.status, now, now, f.starts_at, f.expires_at, f.max_uses, f.one_per_player, f.player_restriction, f.description, f.campaign, batch);
+    `INSERT OR IGNORE INTO codes (canonical, display, rewards, status, created_at, updated_at, starts_at, expires_at, max_uses, one_per_player, player_restriction, description, campaign, batch_id, title, accounts_only, min_version)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    .bind(canon, display, f.rewards, f.status, now, now, f.starts_at, f.expires_at, f.max_uses, f.one_per_player, f.player_restriction, f.description, f.campaign, batch, f.title, f.accounts_only, f.min_version);
 }
 
 async function stats(env) {
@@ -465,6 +414,8 @@ async function adminApi(req, env, url) {
     return json({ ok: true, items: rows.results.map((r) => ({ ...r, grants: JSON.parse(r.grants) })) });
   }
 
+  const pr = await adminPlayerRoutes(req, env, url, path, (action, target = '', details = '') => audit(env, req, action, target, details));
+  if (pr) return pr;
   throw new HttpError(404, 'NOT_FOUND', 'unknown admin endpoint');
 }
 
@@ -490,6 +441,7 @@ export default {
       if (url.pathname === '/v1/register' && req.method === 'POST') return await register(req, env);
       if (url.pathname === '/v1/redeem' && req.method === 'POST') return await redeem(req, env);
       if (url.pathname === '/v1/history' && req.method === 'GET') return await history(req, env);
+      if (url.pathname.startsWith('/v1/')) { const r = await accountRoutes(req, env, url); if (r) return r; }
       if (url.pathname === '/admin' || url.pathname === '/admin/') return adminPage();
       if (url.pathname.startsWith('/admin/api/')) return await adminApi(req, env, url);
       return json({ ok: false, error: 'NOT_FOUND' }, 404);

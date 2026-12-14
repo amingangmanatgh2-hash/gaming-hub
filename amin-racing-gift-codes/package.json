@@ -1,7 +1,7 @@
 {
   "name": "amin-racing-gift-codes",
   "private": true,
-  "version": "1.0.0",
+  "version": "2.0.0",
   "type": "module",
   "description": "AMIN RACING 3D online gift codes: Cloudflare Worker + D1 + admin dashboard",
   "scripts": {
@@ -10,6 +10,7 @@
     "migrate:remote": "wrangler d1 migrations apply DB --remote",
     "test:unit": "node --test test/unit.test.mjs",
     "test:api": "node test/api.test.mjs",
+    "test:accounts": "node test/accounts.test.mjs",
     "deploy": "wrangler deploy"
   },
   "devDependencies": {

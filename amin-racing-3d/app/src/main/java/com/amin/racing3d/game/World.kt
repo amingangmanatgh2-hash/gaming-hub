@@ -2456,12 +2456,19 @@ class World(private val input: InputState) {
         return effGrip * surf
     }
 
+    /** Exhaust outlets of any car id (regular table, mythic cars from their model data). Build 4–6
+     *  crashed here with every mythic car as soon as nitro or a backfire fired (table had 14 rows). */
+    private fun exhaustLocal(id: Int): FloatArray =
+        if (id in EXHAUST_LOCAL.indices) EXHAUST_LOCAL[id]
+        else if (GameData.isMythic(id)) com.amin.racing3d.render.MythicModels.exhaustLocal(id - GameData.MYTHIC_BASE + 1)
+        else EXHAUST_LOCAL[0]
+
     private fun spawnCarEffects(dt: Float, brake: Boolean) {
         val spec = carSpec
         val ca = cos(yaw); val sa = sin(yaw)
         val baseZ = -ps
         if (nitroActive || backfireT > 0f) {
-            val ex = EXHAUST_LOCAL[carId]
+            val ex = exhaustLocal(carId)
             val burst = !nitroActive && rand() < dt * 22f
             var i = 0
             while (i < ex.size) {

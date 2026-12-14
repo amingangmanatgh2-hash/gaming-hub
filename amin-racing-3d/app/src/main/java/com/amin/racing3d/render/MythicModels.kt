@@ -116,6 +116,24 @@ object MythicModels {
 
     fun hasWing(level: Int) = table[level.coerceIn(1, table.size) - 1].wing != WING_NONE
 
+    /**
+     * Exhaust outlets (x, y, z triples in car space) of mythic [level], the same points the model
+     * uses. Pure maths (no GL), so the game logic can place nitro flames / backfires.
+     */
+    fun exhaustLocal(level: Int): FloatArray {
+        val p = table[level.coerceIn(1, table.size) - 1]
+        val spec = GameData.cars[GameData.mythicCarId(level)]
+        val l = spec.length; val hw = spec.width / 2; val r = spec.wheelRadius
+        val z1 = (l - 0.1f) / 2
+        val ye = p.sill + 0.12f
+        return when (p.exhaust) {
+            EXH_QUAD -> floatArrayOf(-0.23f, ye, z1 + 0.1f, 0.23f, ye, z1 + 0.1f)
+            EXH_SIDE -> { val zb = l * p.wr - r - 0.08f; floatArrayOf(-(hw + 0.09f), p.sill + 0.06f, zb + 0.06f, hw + 0.09f, p.sill + 0.06f, zb + 0.06f) }
+            EXH_ELECTRIC -> floatArrayOf()
+            else -> floatArrayOf(-0.13f, ye, z1 + 0.1f, 0.13f, ye, z1 + 0.1f)
+        }
+    }
+
     fun build(level: Int): VehicleModel {
         val p = table[level.coerceIn(1, table.size) - 1]
         val spec = GameData.cars[GameData.mythicCarId(level)]

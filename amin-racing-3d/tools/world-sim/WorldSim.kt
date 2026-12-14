@@ -1,0 +1,45 @@
+import com.amin.racing3d.game.*
+import com.amin.racing3d.input.InputState
+
+/**
+ * Headless crash test of the whole race simulation (World) on the JVM.
+ * Drives EVERY car through every mode in three environments at upgrade level 0 and 5 for
+ * 150 s with gas, periodic nitro and steering, then every car as the story rival.
+ * Found the v2.3.2 "Jamshid crash" (every mythic car crashed on nitro/backfire).
+ * usage: run.sh [carIds,comma-separated]
+ */
+fun main(args: Array<String>) {
+    val cars = if (args.isNotEmpty()) args[0].split(",").map { it.toInt() } else (0 until GameData.cars.size).toList()
+    var fails = 0; var runs = 0
+    fun drive(car: Int, cfg: RaceConfig, upg: Int, label: String) {
+        runs++
+        val inp = InputState(); val w = World(inp)
+        w.configureCar(car, 0, IntArray(GameData.NUM_UPG) { upg })
+        try {
+            w.startRace(cfg)
+            inp.gas = true
+            var t = 0f; var maxK = 0f
+            while (t < 150f) {
+                inp.nitro = (t % 6f) < 3f
+                inp.left = (t % 9f) in 4f..4.6f; inp.right = (t % 11f) in 7f..7.5f
+                inp.brake = (t % 13f) in 10f..10.4f
+                w.update(1f / 60f); t += 1f / 60f
+                maxK = maxOf(maxK, w.topSpeedKmh)
+            }
+            if (label.isNotEmpty()) println("ok $label top=${maxK.toInt()} km/h")
+        } catch (e: Throwable) {
+            fails++
+            println("FAIL car=$car mode=${cfg.mode} env=${cfg.env} upg=$upg rival=${cfg.rivalCar}: $e")
+            e.stackTrace.take(8).forEach { println("    at $it") }
+        }
+    }
+    for (car in cars) for (mode in 0 until GameData.NUM_MODES) for (env in listOf(0, 2, 6)) for (upg in listOf(0, 5))
+        drive(car, GameData.defaultConfig(mode, env, 0, 0), upg, if (upg == 5 && env == 0 && mode == 0) "car=$car" else "")
+    // every car as the rival of a street race (story missions pick rival cars)
+    for (car in cars) {
+        val d = GameData.defaultConfig(GameData.MODE_STREET, 0, 2, 1)
+        drive(0, RaceConfig(d.mode, d.env, d.tod, d.weather, 3000f, d.gold, d.silver, d.bronze, d.timeLimit, 3, 1.1f, car), 3, "")
+    }
+    println("runs=$runs fails=$fails")
+    if (fails > 0) System.exit(1)
+}

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>AMIN RACING 3D · مدیریت کدهای هدیه</title>
+<title>AMIN RACING 3D · پنل مدیریت</title>
 <style>
   :root { --bg:#070a14; --panel:#0f1628; --line:#22304f; --text:#eef3ff; --dim:#8a97b8; --cyan:#00e5ff; --pink:#ff2d95; --green:#39ff88; --red:#ff4d5e; --yellow:#ffd23f; }
   * { box-sizing: border-box; }
@@ -45,11 +45,20 @@
   .ltr { direction:ltr; text-align:left; }
   pre { white-space:pre-wrap; direction:ltr; text-align:left; background:#0a1020; padding:8px; border-radius:8px; max-height:300px; overflow:auto; }
   #login { max-width:380px; margin:12vh auto; }
+  .pl-row { cursor:pointer; } .pl-row:hover td { background:#111b33; }
+  .badge { display:inline-block; padding:0 7px; border-radius:8px; font-size:11px; margin-inline-start:4px; }
+  .b-acc { background:#073b4c; color:var(--cyan); } .b-guest { background:#1d2438; color:var(--dim); } .b-ban { background:#4a0f18; color:var(--red); } .b-on { background:#0b3d22; color:var(--green); }
+  .split { display:grid; grid-template-columns: minmax(0,1.1fr) minmax(0,1fr); gap:16px; } @media (max-width:900px) { .split { grid-template-columns: 1fr; } }
+  .kv { display:grid; grid-template-columns: 140px 1fr; gap:4px 10px; font-size:13px; } .kv span:nth-child(odd) { color:var(--dim); }
+  .opt { border:1px solid #2c3d66; border-radius:10px; padding:8px; margin:6px 0; background:#0b1120; }
+  .locked { filter: blur(4px); user-select:none; }
+  h3 { font-size:14px; color:var(--cyan); margin:14px 0 6px; }
 </style>
 </head>
 <body>
 <header>
-  <h1>AMIN RACING 3D · کدهای هدیه</h1>
+  <h1>AMIN RACING 3D · پنل مدیریت</h1>
+  <span id="vaultBadge" class="pill hidden" style="color:var(--green)">🔓 گاوصندوق باز</span>
   <span class="sp"></span>
   <button id="logoutBtn" class="small hidden">خروج</button>
 </header>
@@ -65,17 +74,56 @@
   <section id="app" class="hidden">
     <div class="tabs" id="tabs">
       <button data-tab="dash" class="on">داشبورد</button>
+      <button data-tab="players">👥 بازیکنان</button>
+      <button data-tab="bcast">📣 هدیه / پیام همگانی</button>
       <button data-tab="codes">کدها</button>
       <button data-tab="create">ساخت کد دستی</button>
       <button data-tab="gen">تولید گروهی</button>
       <button data-tab="reds">استفاده‌ها</button>
       <button data-tab="audit">گزارش فعالیت</button>
+      <button data-tab="settings">⚙️ تنظیمات بازی</button>
+      <button data-tab="vault">🔐 گاوصندوق</button>
     </div>
 
     <div id="tab-dash">
-      <div class="card"><h2>آمار</h2><div class="grid" id="stats"></div></div>
+      <div class="card"><h2>بازیکنان و حساب‌ها</h2><div class="grid" id="ovStats"></div><p class="muted" id="ovVersions"></p></div>
+      <div class="card"><h2>آمار کدها</h2><div class="grid" id="stats"></div></div>
       <div class="card"><h2>پرطرفدارترین کدها</h2><table><thead><tr><th>کد</th><th>جایزه</th><th>استفاده</th><th>وضعیت</th></tr></thead><tbody id="popular"></tbody></table></div>
       <div class="card"><h2>کمپین‌ها</h2><table><thead><tr><th>کمپین</th><th>تعداد کد</th><th>استفاده</th></tr></thead><tbody id="campaigns"></tbody></table></div>
+    </div>
+
+
+    <div id="tab-players" class="hidden">
+      <div class="card">
+        <div class="row">
+          <div><label>جستجو (نام کاربری، نام، شناسه یا ایمیل کامل)</label><input id="plQ" placeholder="amin / امین / p_… / a@b.com"></div>
+          <div><label>فیلتر</label><select id="plF"><option value="">همه</option><option value="accounts">دارای حساب</option><option value="guests">مهمان (بدون حساب)</option><option value="online">آنلاین (۱۵ دقیقه)</option><option value="today">فعال امروز</option><option value="banned">مسدودها</option></select></div>
+          <div><label>مرتب‌سازی</label><select id="plS"><option value="seen">آخرین بازدید</option><option value="created">جدیدترین</option><option value="coins">بیشترین سکه</option><option value="name">نام کاربری</option></select></div>
+          <div style="flex:0"><button id="plBtn" class="primary">نمایش</button></div>
+          <span class="muted" id="plCount"></span>
+        </div>
+      </div>
+      <div class="split">
+        <div class="card"><table><thead><tr><th>بازیکن</th><th>سکه</th><th>ماشین</th><th>آخرین بازدید</th></tr></thead><tbody id="plList"></tbody></table>
+          <div class="row" style="margin-top:10px"><div style="flex:0"><button id="plPrev" class="small">قبلی</button></div><div style="flex:0"><button id="plNext" class="small">بعدی</button></div></div></div>
+        <div class="card" id="plDetail"><p class="muted">یک بازیکن را از فهرست انتخاب کن.</p></div>
+      </div>
+    </div>
+
+    <div id="tab-bcast" class="hidden">
+      <div class="card">
+        <h2>ارسال برای همهٔ بازیکن‌ها</h2>
+        <p class="muted">هدیه یا پیام در صندوق همهٔ بازیکن‌ها (حتی کسانی که بعداً بازی را نصب می‌کنند تا زمان انقضا) می‌نشیند و دفعهٔ بعد که بازی وصل شود دریافت می‌شود. هر بازیکن فقط یک بار می‌گیرد.</p>
+        <div class="row">
+          <div><label>نوع</label><select id="bKind"><option value="gift">هدیه (با جایزه)</option><option value="message">فقط پیام</option></select></div>
+          <div><label>عنوان</label><input id="bTitle" placeholder="هدیهٔ نوروز"></div>
+          <div><label>انقضا (اختیاری)</label><input id="bExp" type="datetime-local"></div>
+        </div>
+        <label>متن پیام</label><input id="bBody" placeholder="عید مبارک! این هدیه برای توست.">
+        <div id="bRewards" style="margin-top:10px"></div>
+        <button id="bSend" class="primary" style="margin-top:12px">ارسال برای همه</button>
+      </div>
+      <div class="card"><h2>ارسال‌های قبلی</h2><table><thead><tr><th>زمان</th><th>نوع</th><th>عنوان</th><th>دریافت‌شده</th><th>وضعیت</th><th></th></tr></thead><tbody id="bList"></tbody></table></div>
     </div>
 
     <div id="tab-codes" class="hidden">
@@ -149,6 +197,41 @@
     <div id="tab-audit" class="hidden">
       <div class="card"><table><thead><tr><th>زمان</th><th>عمل</th><th>هدف</th><th>جزئیات</th></tr></thead><tbody id="audit"></tbody></table></div>
     </div>
+
+    <div id="tab-settings" class="hidden">
+      <div class="card">
+        <h2>اطلاعیه داخل بازی</h2>
+        <p class="muted">در منوی اصلی بازی نمایش داده می‌شود (هر بار که متن عوض شود دوباره نشان داده می‌شود). خالی = بدون اطلاعیه.</p>
+        <label>متن فارسی</label><input id="sAnnFa">
+        <label>متن انگلیسی</label><input id="sAnnEn" class="ltr">
+        <h2 style="margin-top:16px">حالت تعمیر سرور</h2>
+        <div class="row"><div><label>وضعیت</label><select id="sMaint"><option value="0">خاموش</option><option value="1">روشن (کدها و همگام‌سازی موقتاً متوقف)</option></select></div><div><label>متن فارسی</label><input id="sMaintFa"></div></div>
+        <h2 style="margin-top:16px">حداقل نسخه</h2>
+        <div class="row"><div><label>versionCode حداقل (۰ = همه). بازیکن‌های قدیمی‌تر پیام به‌روزرسانی می‌بینند.</label><input id="sMinV" type="number" min="0"></div></div>
+        <button id="sSave" class="primary" style="margin-top:12px">ذخیرهٔ تنظیمات</button>
+      </div>
+    </div>
+
+    <div id="tab-vault" class="hidden">
+      <div class="card">
+        <h2>🔐 گاوصندوق اطلاعات بازیکن‌ها (رمز دوم)</h2>
+        <p class="muted">ایمیل و شمارهٔ بازیکن‌ها روی سرور <b>رمزگذاری‌شده</b> ذخیره می‌شود. کلید باز کردنش فقط با «رمز دوم» تو و فقط داخل همین مرورگر ساخته می‌شود؛ سرور (و هر کس که به دیتابیس دسترسی پیدا کند) نمی‌تواند آن را بخواند. رمز دوم هیچ‌جا ذخیره نمی‌شود — اگر فراموشش کنی، ایمیل‌های ذخیره‌شده قابل بازیابی نیستند.</p>
+        <p class="muted">رمز عبور بازیکن‌ها به‌صورت هش یک‌طرفه (PBKDF2) ذخیره می‌شود و هیچ‌کس، حتی مدیر، نمی‌تواند آن را ببیند؛ ولی از صفحهٔ هر بازیکن می‌توانی رمز جدید برایش بگذاری.</p>
+        <div id="vNone" class="hidden">
+          <h3>راه‌اندازی (یک بار)</h3>
+          <div class="row"><div><label>رمز دوم (حداقل ۱۲ حرف، متفاوت با رمز ورود)</label><input id="vNew1" type="password" autocomplete="new-password"></div><div><label>تکرار رمز دوم</label><input id="vNew2" type="password" autocomplete="new-password"></div></div>
+          <button id="vSetup" class="primary" style="margin-top:10px">ساخت گاوصندوق</button>
+        </div>
+        <div id="vHas" class="hidden">
+          <div class="row"><div><label>رمز دوم</label><input id="vPass" type="password" autocomplete="off"></div><div style="flex:0"><button id="vUnlock" class="primary">باز کردن</button></div><div style="flex:0"><button id="vLock" class="small">قفل کردن</button></div></div>
+          <p class="muted" id="vInfo"></p>
+          <h3>تغییر رمز دوم</h3>
+          <p class="muted">اول گاوصندوق را باز کن؛ کلید همان می‌ماند و فقط رمز عوض می‌شود.</p>
+          <div class="row"><div><input id="vChg1" type="password" placeholder="رمز دوم جدید" autocomplete="new-password"></div><div><input id="vChg2" type="password" placeholder="تکرار" autocomplete="new-password"></div><div style="flex:0"><button id="vChange" class="small">تغییر رمز</button></div></div>
+        </div>
+      </div>
+    </div>
+
   </section>
 </main>
 <div id="toast"></div>
@@ -161,6 +244,9 @@
     <div><label>هر بازیکن</label><select data-f="onePerPlayer"><option value="1">فقط یک بار</option><option value="0">چند بار مجاز</option></select></div>
     <div><label>فقط برای بازیکن (اختیاری)</label><input class="ltr" data-f="playerRestriction" placeholder="p_…"></div>
     <div><label>وضعیت</label><select data-f="status"><option value="active">فعال</option><option value="disabled">غیرفعال</option></select></div>
+    <div data-code-only><label>عنوان نمایشی در بازی (اختیاری)</label><input data-f="title" placeholder="جعبهٔ شانس نوروز"></div>
+    <div data-code-only><label>فقط برای دارندگان حساب</label><select data-f="accountsOnly"><option value="0">نه</option><option value="1">بله</option></select></div>
+    <div data-code-only><label>حداقل نسخهٔ بازی (versionCode، ۰ = همه)</label><input type="number" min="0" data-f="minVersion" value="0"></div>
   </div>
   <h2 style="margin-top:14px">جایزه‌ها (قابل ترکیب)</h2>
   <div data-f="rewards"></div>
@@ -168,7 +254,9 @@
     <div><select data-f="addType">
       <option value="money">پول</option><option value="unlock">باز کردن مرحله/فصل</option><option value="mythic">ماشین افسانه‌ای</option>
       <option value="vehicle">ماشین</option><option value="upgrade">ارتقا</option><option value="upgrade_custom">ارتقای سفارشی</option><option value="everything_max">همه‌چیز حداکثر</option>
+      <option value="mystery">🎁 جعبهٔ شانس (یکی از چند جایزه)</option><option value="message">💬 پیام همراه هدیه</option>
     </select></div>
+    <div style="flex:0"><select data-f="preset"><option value="">⚡ قالب‌های آماده</option><option value="starter">بستهٔ شروع</option><option value="vip">بستهٔ VIP</option><option value="lucky">جعبهٔ شانس طلایی</option><option value="iran">بستهٔ ماشین‌های ایرانی</option><option value="god">حالت خدا (همه‌چیز)</option></select></div>
     <div style="flex:0"><button data-f="addBtn" class="small">+ افزودن جایزه</button></div>
   </div>
 </template>
@@ -204,7 +292,7 @@
   async function showApp() {
     $('login').classList.add('hidden'); $('app').classList.remove('hidden'); $('logoutBtn').classList.remove('hidden');
     catalog = (await api('/catalog')).catalog;
-    mountCommon($('commonFields')); mountCommon($('genCommon'));
+    mountCommon($('commonFields')); mountCommon($('genCommon')); mountRewardsOnly($('bRewards'));
     loadStats();
   }
   $('loginBtn').onclick = () => guard($('loginBtn'), async () => { await api('/login', { method: 'POST', body: { password: $('pw').value } }); $('pw').value = ''; await showApp(); });
@@ -214,7 +302,11 @@
   // tabs
   document.querySelectorAll('#tabs button').forEach((b) => b.onclick = () => {
     document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('on', x === b));
-    ['dash', 'codes', 'create', 'gen', 'reds', 'audit'].forEach((t) => $('tab-' + t).classList.toggle('hidden', t !== b.dataset.tab));
+    ['dash', 'players', 'bcast', 'codes', 'create', 'gen', 'reds', 'audit', 'settings', 'vault'].forEach((t) => $('tab-' + t).classList.toggle('hidden', t !== b.dataset.tab));
+    if (b.dataset.tab === 'players') loadPlayers();
+    if (b.dataset.tab === 'bcast') loadBroadcasts();
+    if (b.dataset.tab === 'settings') loadSettings();
+    if (b.dataset.tab === 'vault') loadVault();
     if (b.dataset.tab === 'dash') loadStats();
     if (b.dataset.tab === 'codes') loadCodes();
     if (b.dataset.tab === 'audit') loadAudit();
@@ -223,6 +315,13 @@
 
   // ---------------- stats
   async function loadStats() {
+    guard(null, async () => {
+      const o = (await api('/overview')).overview;
+      const box = $('ovStats'); box.textContent = '';
+      [['کل بازیکن‌ها', o.players], ['دارای حساب', o.accounts], ['ایمیل تأییدشده', o.verified], ['فعال ۲۴ ساعت', o.active24h], ['فعال ۷ روز', o.active7d], ['مسدود', o.banned], ['ذخیرهٔ ابری', o.saves], ['در صف صندوق', o.pendingInbox]]
+        .forEach(([k, v]) => box.append(el('div', { class: 'stat' }, el('b', { text: Number(v).toLocaleString('fa-IR') }), el('span', { text: k }))));
+      $('ovVersions').textContent = 'نسخه‌ها (۳۰ روز اخیر): ' + o.versions.map((v) => `build ${v.v || '?'}: ${v.n}`).join(' · ') + (o.vault ? '' : '  —  ⚠️ گاوصندوق هنوز راه‌اندازی نشده؛ تا راه‌اندازی نشود ایمیل بازیکن‌های جدید ذخیره نمی‌شود.') + (o.email ? '' : '  —  ارسال ایمیل تأیید: خاموش');
+    });
     await guard(null, async () => {
       const s = (await api('/stats')).stats;
       const box = $('stats'); box.textContent = '';
@@ -289,7 +388,19 @@
     host.textContent = ''; host.append($('commonTpl').content.cloneNode(true));
     const list = host.querySelector('[data-f=rewards]');
     host.querySelector('[data-f=addBtn]').onclick = () => list.append(rewardRow({ type: host.querySelector('[data-f=addType]').value }));
+    host.querySelector('[data-f=preset]').onchange = (e) => { const p = PRESETS[e.target.value]; if (p) { list.textContent = ''; p().forEach((r) => list.append(rewardRow(r))); } e.target.value = ''; };
   }
+  const PRESETS = {
+    starter: () => [{ type: 'money', amount: 50000 }, { type: 'vehicle', mode: 'random_from_category', category: 'sport' }, { type: 'message', text: 'به AMIN RACING 3D خوش آمدی!' }],
+    vip: () => [{ type: 'money', amount: 1000000 }, { type: 'mythic', mode: 'random', min: 5, max: 15 }, { type: 'upgrade', car: 'selected', category: 'all', level: 'max' }],
+    lucky: () => [{ type: 'mystery', title: 'جعبهٔ شانس طلایی', options: [
+      { weight: 60, label: 'سکه', rewards: [{ type: 'money', amount: 100000 }] },
+      { weight: 25, label: 'ماشین ایرانی', rewards: [{ type: 'vehicle', mode: 'random_from_category', category: 'iranian' }] },
+      { weight: 12, label: 'افسانه‌ای', rewards: [{ type: 'mythic', mode: 'random', min: 1, max: 10 }] },
+      { weight: 3, label: 'جمشید!', rewards: [{ type: 'mythic', mode: 'highest' }] }] }],
+    iran: () => [{ type: 'vehicle', mode: 'category', category: 'iranian' }, { type: 'money', amount: 20000 }],
+    god: () => [{ type: 'everything_max' }],
+  };
   const opt = (v, t, sel) => { const o = el('option', { value: v, text: t }); if (sel) o.selected = true; return o; };
   const carOpts = (cur, extra) => { const s = el('select', { 'data-k': 'car' }); (extra || []).forEach(([v, t]) => s.append(opt(v, t, String(cur) === v))); catalog.cars.forEach((c) => s.append(opt(c.id, c.fa, cur === c.id))); for (let l = 1; l <= catalog.mythicLevels; l++) s.append(opt(catalog.mythicBase + l - 1, 'افسانه‌ای ' + l, cur === catalog.mythicBase + l - 1)); return s; };
   const catOpts = (cur) => { const s = el('select', { 'data-k': 'category' }); s.append(opt('all', 'همه', cur === 'all')); catalog.upgradeCategories.forEach((c) => s.append(opt(c, c, cur === c))); return s; };
@@ -298,7 +409,7 @@
   function rewardRow(r) {
     const box = el('div', { class: 'reward' }); box.dataset.type = r.type;
     const row = el('div', { class: 'row' });
-    const title = { money: 'پول', unlock: 'باز کردن مرحله', mythic: 'افسانه‌ای', vehicle: 'ماشین', upgrade: 'ارتقا', upgrade_custom: 'ارتقای سفارشی', everything_max: 'همه‌چیز حداکثر' }[r.type];
+    const title = { money: 'پول', unlock: 'باز کردن مرحله', mythic: 'افسانه‌ای', vehicle: 'ماشین', upgrade: 'ارتقا', upgrade_custom: 'ارتقای سفارشی', everything_max: 'همه‌چیز حداکثر', mystery: '🎁 جعبهٔ شانس', message: '💬 پیام' }[r.type];
     row.append(el('div', { style: 'flex:0;min-width:120px' }, el('b', { text: title })));
     if (r.type === 'money') {
       const s = el('select', { 'data-k': 'mode' }, opt('fixed', 'مقدار', !r.unlimited), opt('unlimited', 'نامحدود (سقف امن)', r.unlimited));
@@ -319,6 +430,23 @@
     } else if (r.type === 'upgrade_custom') {
       const p = el('select', { 'data-k': 'permanent' }, opt('1', 'دائمی', r.permanent !== false), opt('0', 'موقت', r.permanent === false));
       row.append(field('ماشین', carOpts(r.car ?? 'selected', [['selected', 'ماشین انتخاب‌شده'], ['owned', 'خریداری‌شده‌ها'], ['all', 'همه']])), field('بخش', catOpts(r.category ?? 'engine')), field('از سطح', num('from', r.from ?? 0, 0, catalog.maxUpgradeLevel)), field('تا سطح (یا max)', el('input', { 'data-k': 'to', class: 'ltr', value: r.to ?? 'max' })), field('افزایش (مقدار)', num('amount', r.amount ?? 0, 0, catalog.maxUpgradeLevel)), field('نوع', p), field('مدت موقت (ساعت)', num('hours', r.hours ?? 24, 1, 2160)));
+    } else if (r.type === 'message') {
+      row.append(field('متنی که بعد از گرفتن هدیه در بازی نمایش داده می‌شود', el('input', { 'data-k': 'text', value: r.text || '' })));
+    } else if (r.type === 'mystery') {
+      const opts = el('div', { class: 'mystery-opts', style: 'flex-basis:100%' });
+      const addOpt = (o) => {
+        const host = el('div', { class: 'mlist' });
+        const add = el('select', {}, ...['money', 'vehicle', 'mythic', 'upgrade', 'unlock', 'everything_max'].map((t) => opt(t, { money: 'پول', vehicle: 'ماشین', mythic: 'افسانه‌ای', upgrade: 'ارتقا', unlock: 'مرحله', everything_max: 'همه‌چیز' }[t])));
+        const ob = el('div', { class: 'opt' }, el('div', { class: 'row' },
+          field('برچسب گزینه', el('input', { class: 'o-label', value: o.label || '' })),
+          field('وزن (شانس نسبی)', el('input', { class: 'o-weight', type: 'number', min: 1, max: 1000, value: o.weight ?? 1 })),
+          el('div', { style: 'flex:0' }, add), el('div', { style: 'flex:0' }, el('button', { class: 'small', text: '+ جایزه', onclick: () => host.append(rewardRow({ type: add.value })) })),
+          el('div', { style: 'flex:0' }, el('button', { class: 'small danger', text: 'حذف گزینه', onclick: () => ob.remove() }))), host);
+        (o.rewards || [{ type: 'money', amount: 10000 }]).forEach((x) => host.append(rewardRow(x)));
+        opts.append(ob);
+      };
+      (r.options || [{ weight: 3, label: 'معمولی' }, { weight: 1, label: 'کمیاب' }]).forEach(addOpt);
+      row.append(field('عنوان جعبه', el('input', { 'data-k': 'title', value: r.title || '' })), el('div', { style: 'flex:0' }, el('button', { class: 'small', text: '+ گزینه', onclick: () => addOpt({ weight: 1 }) })), opts);
     } else {
       row.append(el('div', { class: 'muted', text: 'همهٔ ماشین‌ها + همهٔ افسانه‌ای‌ها + همهٔ ارتقاها حداکثر + همهٔ مراحل + پول نامحدود' }));
     }
@@ -329,8 +457,11 @@
   const val = (box, k) => { const e = box.querySelector(`[data-k=${k}]`); return e ? e.value.trim() : ''; };
   const list = (s) => s.split(/[,\s،]+/).filter(Boolean).map(Number);
   function readRewards(host) {
-    return [...host.querySelectorAll('.reward')].map((b) => {
+    const rl = host.matches('.mlist, [data-f=rewards]') ? host : host.querySelector('[data-f=rewards]');
+    return [...rl.children].filter((b) => b.classList.contains("reward")).map((b) => {
       const t = b.dataset.type;
+      if (t === 'message') return { type: t, text: val(b, 'text') };
+      if (t === 'mystery') return { type: t, title: val(b, 'title'), options: [...b.querySelectorAll('.opt')].map((o) => ({ label: o.querySelector('.o-label').value.trim(), weight: Number(o.querySelector('.o-weight').value), rewards: readRewards(o.querySelector('.mlist')) })) };
       if (t === 'money') return val(b, 'mode') === 'unlimited' ? { type: t, unlimited: true } : { type: t, amount: Number(val(b, 'amount')) };
       if (t === 'unlock') return { type: t, scope: val(b, 'scope'), chapter: Number(val(b, 'chapter')) - 1, mission: Number(val(b, 'mission')) - 1 };
       if (t === 'mythic') return { type: t, mode: val(b, 'mode'), level: Number(val(b, 'level')), min: Number(val(b, 'min')), max: Number(val(b, 'max')), levels: list(val(b, 'levels')) };
@@ -350,6 +481,7 @@
       expiresAt: f('expiresAt') ? new Date(f('expiresAt')).getTime() : null,
       maxUses: f('maxUses') ? Number(f('maxUses')) : null,
       onePerPlayer: f('onePerPlayer') === '1', playerRestriction: f('playerRestriction'), status: f('status'),
+      title: f('title'), accountsOnly: f('accountsOnly') === '1', minVersion: Number(f('minVersion') || 0),
       rewards: readRewards(host),
     };
   }
@@ -364,6 +496,7 @@
     const set = (k, v) => host.querySelector(`[data-f=${k}]`).value = v;
     set('startsAt', toLocal(c.startsAt)); set('expiresAt', toLocal(c.expiresAt)); set('maxUses', c.maxUses ?? '');
     set('onePerPlayer', c.onePerPlayer ? '1' : '0'); set('playerRestriction', c.playerRestriction || ''); set('status', c.status);
+    set('title', c.title || ''); set('accountsOnly', c.accountsOnly ? '1' : '0'); set('minVersion', c.minVersion || 0);
     c.rewards.forEach((r) => host.querySelector('[data-f=rewards]').append(rewardRow(r)));
     $('cancelEdit').classList.remove('hidden');
   }
@@ -406,6 +539,225 @@
       j.items.forEach((a) => tb.append(el('tr', {}, el('td', { text: fmtDate(a.at) }), el('td', { text: a.action }), el('td', { class: 'ltr', text: a.target }), el('td', { class: 'ltr', text: a.details }))));
     });
   }
+
+  // ---------------- rewards-only builder (broadcast / personal gifts)
+  function mountRewardsOnly(host) {
+    host.textContent = '';
+    const tpl = $('commonTpl').content.cloneNode(true);
+    const h2 = tpl.querySelector('h2'); const list = tpl.querySelector('[data-f=rewards]'); const ctl = list.nextElementSibling;
+    host.append(h2, list, ctl);
+    host.querySelector('[data-f=addBtn]').onclick = () => list.append(rewardRow({ type: host.querySelector('[data-f=addType]').value }));
+    host.querySelector('[data-f=preset]').onchange = (e) => { const p = PRESETS[e.target.value]; if (p) { list.textContent = ''; p().forEach((r) => list.append(rewardRow(r))); } e.target.value = ''; };
+    list.append(rewardRow({ type: 'money', amount: 10000 }));
+  }
+  const ago = (t) => { if (!t) return '—'; const m = Math.round((Date.now() - t) / 60000); if (m < 1) return 'همین حالا'; if (m < 60) return m.toLocaleString('fa-IR') + ' دقیقه پیش'; const h = Math.round(m / 60); if (h < 48) return h.toLocaleString('fa-IR') + ' ساعت پیش'; return Math.round(h / 24).toLocaleString('fa-IR') + ' روز پیش'; };
+  const carLabel = (id) => { if (id >= catalog.mythicBase && id < catalog.mythicBase + catalog.mythicLevels) return 'افسانه‌ای ' + (id - catalog.mythicBase + 1); const c = catalog.cars.find((x) => x.id === id); return c ? c.fa : '#' + id; };
+  const grantText = (g) => ({ money: () => `${Number(g.amount).toLocaleString('fa-IR')} سکه`, money_unlimited: () => 'پول نامحدود', cars: () => 'ماشین: ' + g.ids.map(carLabel).join('، '), missions: () => `${g.ids.length} مرحله`, upgrade: () => 'ارتقا ' + g.cats.join(',') + ' → ' + g.level, upgrade_custom: () => 'ارتقای سفارشی', everything_max: () => 'همه‌چیز حداکثر', message: () => '💬 ' + g.text, mystery: () => `🎁 ${g.title || 'جعبهٔ شانس'}: «${g.label || ('گزینه ' + (g.pick + 1))}» (${g.chance}٪)`, coins_set: () => `سکه = ${Number(g.value).toLocaleString('fa-IR')}`, coins_add: () => `سکه ${g.value >= 0 ? '+' : ''}${Number(g.value).toLocaleString('fa-IR')}`, car_remove: () => 'گرفتن ' + carLabel(g.car), reset_progress: () => 'ریست کامل پیشرفت', reload_save: () => 'بارگذاری ذخیرهٔ سرور' }[g.g || g.op] || (() => JSON.stringify(g)))();
+
+  // ---------------- vault (second password) — decryption only happens here in the browser
+  let vaultKey = null; let vaultMeta = null;
+  const te = new TextEncoder();
+  const b64 = (u) => { const a = new Uint8Array(u); let s = ''; for (const x of a) s += String.fromCharCode(x); return btoa(s); };
+  const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  async function passKey(pass, salt, iter) {
+    const k = await crypto.subtle.importKey('raw', te.encode(pass), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: iter }, k, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  }
+  async function wrapPriv(privJwk, pass) {
+    const salt = crypto.getRandomValues(new Uint8Array(16)); const iv = crypto.getRandomValues(new Uint8Array(12)); const iter = 600000;
+    const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await passKey(pass, salt, iter), te.encode(JSON.stringify(privJwk)));
+    return { wrapped: { iv: b64(iv), ct: b64(ct) }, salt: b64(salt), iter };
+  }
+  async function openPii(envl) {
+    if (!vaultKey || !envl) return null;
+    const epk = await crypto.subtle.importKey('jwk', { kty: 'EC', crv: 'P-256', x: envl.epk.x, y: envl.epk.y, ext: true }, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+    const bits = await crypto.subtle.deriveBits({ name: 'ECDH', public: epk }, vaultKey.key, 256);
+    const hk = await crypto.subtle.importKey('raw', bits, 'HKDF', false, ['deriveKey']);
+    const key = await crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(16), info: te.encode('amin-pii-v1') }, hk, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(envl.iv) }, key, unb64(envl.ct))));
+  }
+  let vaultTimer = null;
+  function setVault(k) {
+    vaultKey = k; $('vaultBadge').classList.toggle('hidden', !k);
+    clearTimeout(vaultTimer); if (k) vaultTimer = setTimeout(() => { setVault(null); toast('گاوصندوق بعد از ۱۵ دقیقه خودکار قفل شد'); }, 15 * 60000);
+    if (curPlayer) openPlayer(curPlayer, true);
+  }
+  async function loadVault() {
+    await guard(null, async () => {
+      vaultMeta = (await api('/vault')).vault;
+      $('vNone').classList.toggle('hidden', !!vaultMeta); $('vHas').classList.toggle('hidden', !vaultMeta);
+      if (vaultMeta) $('vInfo').textContent = 'شناسهٔ کلید: ' + vaultMeta.kid + ' — آخرین تغییر: ' + fmtDate(vaultMeta.updatedAt) + (vaultKey ? ' — الان باز است' : ' — الان قفل است');
+    });
+  }
+  $('vSetup').onclick = () => guard($('vSetup'), async () => {
+    const a = $('vNew1').value, b = $('vNew2').value;
+    if (a.length < 12) throw new Error('رمز دوم باید حداقل ۱۲ حرف باشد');
+    if (a !== b) throw new Error('تکرار رمز یکی نیست');
+    const kp = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+    const pub = await crypto.subtle.exportKey('jwk', kp.publicKey); const priv = await crypto.subtle.exportKey('jwk', kp.privateKey);
+    await api('/vault', { method: 'POST', body: { publicJwk: { x: pub.x, y: pub.y }, ...(await wrapPriv(priv, a)) } });
+    $('vNew1').value = $('vNew2').value = '';
+    setVault({ key: await crypto.subtle.importKey('jwk', priv, { name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']) });
+    toast('گاوصندوق ساخته شد. رمز دوم را جایی امن نگه دار.'); loadVault();
+  });
+  async function unlockVault(pass) {
+    if (!vaultMeta) vaultMeta = (await api('/vault')).vault;
+    if (!vaultMeta) throw new Error('گاوصندوق هنوز ساخته نشده (تب 🔐)');
+    try {
+      const k = await passKey(pass, unb64(vaultMeta.salt), vaultMeta.iter);
+      const priv = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(vaultMeta.wrapped.iv) }, k, unb64(vaultMeta.wrapped.ct))));
+      setVault({ key: await crypto.subtle.importKey('jwk', priv, { name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']) });
+    } catch { throw new Error('رمز دوم اشتباه است'); }
+  }
+  $('vUnlock').onclick = () => guard($('vUnlock'), async () => { await unlockVault($('vPass').value); $('vPass').value = ''; toast('🔓 باز شد (۱۵ دقیقه)'); loadVault(); });
+  $('vPass').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('vUnlock').click(); });
+  $('vLock').onclick = () => { setVault(null); loadVault(); };
+  $('vChange').onclick = () => guard($('vChange'), async () => {
+    if (!vaultKey) throw new Error('اول گاوصندوق را باز کن');
+    const a = $('vChg1').value; if (a.length < 12 || a !== $('vChg2').value) throw new Error('رمز جدید حداقل ۱۲ حرف و تکرارش یکسان باشد');
+    const priv = await crypto.subtle.exportKey('jwk', vaultKey.key);
+    await api('/vault', { method: 'POST', body: { publicJwk: vaultMeta.publicJwk, ...(await wrapPriv(priv, a)) } });
+    $('vChg1').value = $('vChg2').value = ''; vaultMeta = null; toast('رمز دوم عوض شد'); loadVault();
+  });
+
+  // ---------------- players
+  let plOffset = 0; let curPlayer = null;
+  async function loadPlayers() {
+    await guard($('plBtn'), async () => {
+      const q = new URLSearchParams({ q: $('plQ').value.trim(), filter: $('plF').value, sort: $('plS').value, offset: plOffset, limit: 50 });
+      const j = await api('/players?' + q);
+      $('plCount').textContent = j.total.toLocaleString('fa-IR') + ' بازیکن';
+      const tb = $('plList'); tb.textContent = '';
+      j.items.forEach((p) => {
+        const name = el('td', {}, el('b', { text: p.username || 'مهمان' }), p.name ? ' · ' + p.name : '',
+          el('span', { class: 'badge ' + (p.hasAccount ? 'b-acc' : 'b-guest'), text: p.hasAccount ? 'حساب' : 'مهمان' }),
+          p.banned ? el('span', { class: 'badge b-ban', text: 'مسدود' }) : '', Date.now() - p.lastSeen < 15 * 60000 ? el('span', { class: 'badge b-on', text: 'آنلاین' }) : '',
+          el('div', { class: 'muted ltr', text: p.id }));
+        tb.append(el('tr', { class: 'pl-row', onclick: () => openPlayer(p.id) }, name, el('td', { text: Number(p.coins).toLocaleString('fa-IR') }), el('td', { text: p.cars }), el('td', { text: ago(p.lastSeen) })));
+      });
+      $('plNext').disabled = plOffset + 50 >= j.total; $('plPrev').disabled = plOffset === 0;
+    });
+  }
+  $('plBtn').onclick = () => { plOffset = 0; loadPlayers(); };
+  $('plQ').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('plBtn').click(); });
+  $('plNext').onclick = () => { plOffset += 50; loadPlayers(); };
+  $('plPrev').onclick = () => { plOffset = Math.max(0, plOffset - 50); loadPlayers(); };
+
+  async function openPlayer(id, quiet) {
+    curPlayer = id;
+    await guard(null, async () => {
+      const d = await api('/players/' + encodeURIComponent(id));
+      const p = d.player; const box = $('plDetail'); box.textContent = '';
+      let pii = null; if (d.pii && vaultKey) { try { pii = await openPii(d.pii); } catch { pii = { email: '(کلید دیگری)', phone: '' }; } }
+      const piiCell = (v) => d.pii ? (vaultKey ? el('span', { class: 'ltr', text: v || '—' }) : el('span', {}, el('span', { class: 'locked', text: 'xxxxxx@xxxx.xxx' }), ' ', el('button', { class: 'small', text: '🔐 باز کردن', onclick: () => document.querySelector('#tabs button[data-tab=vault]').click() }))) : el('span', { class: 'muted', text: p.hasAccount ? 'ذخیره نشده (گاوصندوق نبود)' : '—' });
+      box.append(el('h2', { text: (p.username || 'مهمان') + (p.name ? ' · ' + p.name : '') }));
+      if (p.banned) box.append(el('p', { style: 'color:var(--red)', text: `⛔ مسدود — دلیل: ${p.banReason || '—'} — تا: ${p.banUntil ? fmtDate(p.banUntil) : 'همیشه'}` }));
+      box.append(el('div', { class: 'kv' },
+        el('span', { text: 'شناسه' }), el('span', { class: 'ltr', text: p.id }),
+        el('span', { text: 'نام کاربری' }), el('span', { class: 'ltr', text: p.username || '—' }),
+        el('span', { text: 'ایمیل' }), piiCell(pii && pii.email),
+        el('span', { text: 'موبایل' }), piiCell(pii && pii.phone),
+        el('span', { text: 'ایمیل تأیید شده' }), el('span', { text: p.emailVerified ? 'بله ✅' : 'نه' }),
+        el('span', { text: 'رمز عبور' }), el('span', { class: 'muted', text: p.hasAccount ? 'هش یک‌طرفه — قابل دیدن نیست، فقط قابل تغییر' : '—' }),
+        el('span', { text: 'نصب اول' }), el('span', { text: fmtDate(p.createdAt) }),
+        el('span', { text: 'ساخت حساب' }), el('span', { text: fmtDate(p.registeredAt) }),
+        el('span', { text: 'آخرین بازدید' }), el('span', { text: fmtDate(p.lastSeen) + ' (' + ago(p.lastSeen) + ')' }),
+        el('span', { text: 'نسخهٔ بازی' }), el('span', { text: 'build ' + (p.appVersion || '?') }),
+        el('span', { text: 'دستگاه‌های واردشده' }), el('span', { text: d.sessions + (d.lastLogin ? ' — آخرین: ' + ago(d.lastLogin) : '') }),
+        el('span', { text: 'سکه / ماشین / داستان' }), el('span', { text: `${Number(p.coins).toLocaleString('fa-IR')} / ${p.cars} / ${p.story} (از آخرین ذخیرهٔ ابری)` }),
+        el('span', { text: 'ذخیرهٔ ابری' }), el('span', { text: d.save ? `نسخهٔ ${d.save.version} — ${fmtDate(d.save.updated_at)} — ${(d.save.size / 1024).toFixed(1)} KB` : 'ندارد' })));
+
+      const act = (label, cls, fn) => el('button', { class: 'small ' + (cls || ''), text: label, onclick: (e) => guard(e.target, fn) });
+      const reload = () => { openPlayer(id, true); loadPlayers(); };
+      box.append(el('h3', { text: 'ویرایش' }));
+      const nm = el('input', { value: p.name || '' }); const un = el('input', { class: 'ltr', value: p.username || '' }); const note = el('input', { value: p.note || '' });
+      box.append(el('div', { class: 'row' }, field('نام نمایشی', nm), p.hasAccount ? field('نام کاربری', un) : '', field('یادداشت مدیر (فقط برای تو)', note),
+        el('div', { style: 'flex:0' }, act('ذخیره', 'primary', async () => { const b = { name: nm.value, note: note.value }; if (p.hasAccount && un.value !== p.username) b.username = un.value; await api('/players/' + id, { method: 'PUT', body: b }); toast('ذخیره شد'); reload(); }))));
+      if (p.hasAccount && vaultKey) {
+        const em = el('input', { class: 'ltr', value: (pii && pii.email) || '' }); const ph = el('input', { class: 'ltr', value: (pii && pii.phone) || '' });
+        box.append(el('div', { class: 'row' }, field('ایمیل', em), field('موبایل', ph), el('div', { style: 'flex:0' }, act('ذخیرهٔ تماس', '', async () => { await api('/players/' + id, { method: 'PUT', body: { email: em.value, phone: ph.value } }); toast('ذخیره شد'); reload(); }))));
+      }
+
+      box.append(el('h3', { text: 'سکه و ماشین (در اتصال بعدی بازیکن اعمال می‌شود)' }));
+      const coins = el('input', { type: 'number', min: 0, value: p.coins }); const addc = el('input', { type: 'number', placeholder: '+/-' });
+      const carSel = el('select', {}); catalog.cars.forEach((c) => carSel.append(opt(c.id, c.fa))); for (let l = 1; l <= catalog.mythicLevels; l++) carSel.append(opt(catalog.mythicBase + l - 1, 'افسانه‌ای ' + l));
+      const sendOps = (ops, title) => api('/players/' + id + '/inbox', { method: 'POST', body: { kind: 'op', ops, title } }).then(() => { toast('در صف بازیکن قرار گرفت'); reload(); });
+      box.append(el('div', { class: 'row' },
+        field('سکه دقیق', coins), el('div', { style: 'flex:0' }, act('تنظیم', '', () => sendOps([{ op: 'coins_set', value: Number(coins.value) }], 'تغییر سکه'))),
+        field('افزودن/کم کردن', addc), el('div', { style: 'flex:0' }, act('اعمال', '', () => sendOps([{ op: 'coins_add', value: Number(addc.value) }], 'تغییر سکه')))));
+      box.append(el('div', { class: 'row' }, field('ماشین', carSel),
+        el('div', { style: 'flex:0' }, act('🎁 دادن', '', () => api('/players/' + id + '/inbox', { method: 'POST', body: { kind: 'gift', title: 'هدیهٔ مدیر', rewards: [{ type: 'vehicle', mode: 'specific', car: Number(carSel.value) }] } }).then(() => { toast('ارسال شد'); reload(); }))),
+        el('div', { style: 'flex:0' }, act('گرفتن', 'danger', () => { if (Number(carSel.value) === 0) throw new Error('ماشین اول قابل گرفتن نیست'); return sendOps([{ op: 'car_remove', car: Number(carSel.value) }], 'تغییر ماشین'); }))));
+
+      box.append(el('h3', { text: 'هدیه یا پیام شخصی' }));
+      const gHost = el('div'); mountRewardsOnly(gHost);
+      const gTitle = el('input', { placeholder: 'عنوان' }); const gBody = el('input', { placeholder: 'متن پیام' });
+      box.append(el('div', { class: 'row' }, field('عنوان', gTitle), field('متن', gBody)), gHost,
+        el('div', { class: 'row', style: 'margin-top:8px' },
+          el('div', { style: 'flex:0' }, act('🎁 ارسال هدیه', 'primary', async () => { await api('/players/' + id + '/inbox', { method: 'POST', body: { kind: 'gift', title: gTitle.value, body: gBody.value, rewards: readRewards(gHost) } }); toast('ارسال شد'); reload(); })),
+          el('div', { style: 'flex:0' }, act('💬 فقط پیام', '', async () => { await api('/players/' + id + '/inbox', { method: 'POST', body: { kind: 'message', title: gTitle.value, body: gBody.value } }); toast('ارسال شد'); reload(); }))));
+
+      box.append(el('h3', { text: 'امنیت و مسدودسازی' }));
+      const days = el('select', {}, opt('1', '۱ روز'), opt('3', '۳ روز'), opt('7', '۷ روز'), opt('30', '۳۰ روز'), opt('', 'همیشه', true)); const reason = el('input', { placeholder: 'دلیل (به بازیکن نشان داده می‌شود)' });
+      box.append(el('div', { class: 'row' }, ...(p.banned
+        ? [el('div', { style: 'flex:0' }, act('✅ رفع مسدودیت', 'primary', async () => { await api('/players/' + id + '/unban', { method: 'POST' }); toast('رفع شد'); reload(); }))]
+        : [field('مدت', days), field('دلیل', reason), el('div', { style: 'flex:0' }, act('⛔ مسدود کن', 'danger', async () => { if (!confirm('این بازیکن مسدود شود؟')) return; await api('/players/' + id + '/ban', { method: 'POST', body: { reason: reason.value, days: days.value || null } }); toast('مسدود شد'); reload(); }))])));
+      if (p.hasAccount) {
+        const np = el('input', { type: 'text', class: 'ltr', placeholder: 'رمز جدید (حداقل ۸)', autocomplete: 'off' }); const lo = el('select', {}, opt('1', 'خروج از همهٔ دستگاه‌ها', true), opt('0', 'دستگاه‌ها وارد بمانند'));
+        box.append(el('div', { class: 'row' }, field('گذاشتن رمز جدید', np), field('', lo), el('div', { style: 'flex:0' }, act('تغییر رمز', '', async () => { await api('/players/' + id + '/password', { method: 'POST', body: { password: np.value, logoutAll: lo.value === '1' } }); np.value = ''; toast('رمز جدید گذاشته شد'); reload(); }))));
+      }
+      box.append(el('div', { class: 'row', style: 'margin-top:8px' },
+        el('div', { style: 'flex:0' }, act('خروج از همهٔ دستگاه‌ها', '', async () => { const j = await api('/players/' + id + '/logout', { method: 'POST' }); toast(j.sessions + ' نشست بسته شد'); reload(); })),
+        el('div', { style: 'flex:0' }, act('ریست کامل پیشرفت', 'danger', () => { if (!confirm('همهٔ پیشرفت این بازیکن پاک شود؟')) return; return sendOps([{ op: 'reset_progress' }], 'ریست پیشرفت'); })),
+        el('div', { style: 'flex:0' }, act('حذف کامل بازیکن', 'danger', async () => { if (prompt('برای حذف دائمی بنویس: DELETE') !== 'DELETE') return; await api('/players/' + id, { method: 'DELETE' }); toast('حذف شد'); $('plDetail').textContent = ''; curPlayer = null; loadPlayers(); }))));
+
+      if (d.history.length) {
+        box.append(el('h3', { text: 'نسخه‌های قبلی ذخیره (بازگردانی)' }));
+        const t = el('table', {}, el('thead', {}, el('tr', {}, el('th', { text: 'زمان' }), el('th', { text: 'نسخه' }), el('th', { text: 'دلیل' }), el('th', { text: '' }))));
+        const tb = el('tbody'); t.append(tb);
+        d.history.forEach((h) => tb.append(el('tr', {}, el('td', { text: fmtDate(h.at) }), el('td', { text: h.version }), el('td', { text: h.reason }), el('td', {}, act('بازگردانی', '', async () => { if (!confirm('ذخیرهٔ فعلی با این نسخه جایگزین شود؟ (ذخیرهٔ فعلی هم نگه داشته می‌شود)')) return; await api('/players/' + id + '/save/restore', { method: 'POST', body: { historyId: h.id } }); toast('بازگردانی شد؛ بازی در اتصال بعدی بارگذاری می‌کند'); reload(); })))));
+        box.append(t);
+      }
+      box.append(el('h3', { text: 'صندوق بازیکن' }));
+      const it = el('table'); const itb = el('tbody'); it.append(itb);
+      d.inbox.forEach((x) => itb.append(el('tr', {}, el('td', { text: fmtDate(x.createdAt) }), el('td', { text: { gift: '🎁', message: '💬', op: '🛠' }[x.kind] + ' ' + (x.title || '') }), el('td', { text: x.payload.map(grantText).join('، ') || x.body }), el('td', { text: x.revoked ? 'لغو شد' : x.deliveredAt ? 'تحویل ' + ago(x.deliveredAt) : 'در انتظار' }), el('td', {}, !x.deliveredAt && !x.revoked ? act('لغو', 'danger', async () => { await api('/players/' + id + '/inbox/' + x.id, { method: 'DELETE' }); reload(); }) : ''))));
+      box.append(d.inbox.length ? it : el('p', { class: 'muted', text: 'خالی' }));
+      box.append(el('h3', { text: 'کدهای استفاده‌شده' }));
+      const rt = el('table'); const rtb = el('tbody'); rt.append(rtb);
+      d.redemptions.forEach((r) => rtb.append(el('tr', {}, el('td', { text: fmtDate(r.created_at) }), el('td', { class: 'code', text: r.code_display }), el('td', { text: r.grants.map(grantText).join('، ') }))));
+      box.append(d.redemptions.length ? rt : el('p', { class: 'muted', text: 'هیچ' }));
+      if (!quiet) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }
+
+  // ---------------- broadcasts
+  async function loadBroadcasts() {
+    await guard(null, async () => {
+      const j = await api('/broadcasts'); const tb = $('bList'); tb.textContent = '';
+      j.items.forEach((b) => tb.append(el('tr', {}, el('td', { text: fmtDate(b.createdAt) }), el('td', { text: b.kind === 'gift' ? '🎁 هدیه' : '💬 پیام' }), el('td', { text: (b.title || '') + (b.payload.length ? ' — ' + b.payload.map(grantText).join('، ') : '') }), el('td', { text: Number(b.claims).toLocaleString('fa-IR') }),
+        el('td', { text: b.revoked ? 'لغو شد' : b.expiresAt && b.expiresAt < Date.now() ? 'منقضی' : 'فعال' }),
+        el('td', {}, b.revoked ? '' : el('button', { class: 'small danger', text: 'لغو', onclick: (e) => guard(e.target, async () => { await api('/broadcasts/' + b.id, { method: 'DELETE' }); loadBroadcasts(); }) })))));
+    });
+  }
+  $('bKind').onchange = () => $('bRewards').classList.toggle('hidden', $('bKind').value !== 'gift');
+  $('bSend').onclick = () => guard($('bSend'), async () => {
+    const body = { kind: $('bKind').value, title: $('bTitle').value, body: $('bBody').value, expiresAt: $('bExp').value ? new Date($('bExp').value).getTime() : null };
+    if (body.kind === 'gift') body.rewards = readRewards($('bRewards'));
+    if (!confirm('برای همهٔ بازیکن‌ها ارسال شود؟')) return;
+    await api('/broadcasts', { method: 'POST', body }); toast('ارسال شد'); $('bTitle').value = $('bBody').value = ''; loadBroadcasts();
+  });
+
+  // ---------------- game settings
+  async function loadSettings() {
+    await guard(null, async () => {
+      const s = (await api('/settings')).settings;
+      $('sAnnFa').value = s.announcementFa || ''; $('sAnnEn').value = s.announcementEn || ''; $('sMaint').value = s.maintenanceOn ? '1' : '0'; $('sMaintFa').value = s.maintenanceFa || ''; $('sMinV').value = s.minVersion || 0;
+    });
+  }
+  $('sSave').onclick = () => guard($('sSave'), async () => {
+    await api('/settings', { method: 'PUT', body: { announcementFa: $('sAnnFa').value, announcementEn: $('sAnnEn').value, maintenanceOn: $('sMaint').value === '1', maintenanceFa: $('sMaintFa').value, minVersion: Number($('sMinV').value || 0) } });
+    toast('ذخیره شد');
+  });
 
   // already logged in?
   api('/stats').then(() => showApp()).catch(() => showLogin());
