@@ -1814,7 +1814,8 @@ class GameRenderer(
                 val wz = z - lx * sa + lz * ca
                 if (facingCamera) {
                     additive.add(wx, ly, wz, 2.4f * flare, 1f, 0.95f, 0.85f, 0.5f * lo * flare)
-                    additive.add(wx, ly, wz, 0.7f * (0.5f + 0.5f * flare), 1f, 1f, 1f, 0.95f * lo)
+                    // showroom (flare 0.3): a small lamp core instead of a white blob in front of the car
+                    additive.add(wx, ly, wz, 0.7f * (0.25f + 0.75f * flare), 1f, 1f, 1f, (0.45f + 0.5f * flare) * lo)
                 } else {
                     additive.add(wx, ly, wz, 0.9f, 1f, 0.95f, 0.85f, 0.35f * lo)
                 }

@@ -115,7 +115,31 @@ fun main(args: Array<String>) {
     for (name in names) {
         val caps = ArrayList<Captured>()
         MeshBuilder.capture = { v, n, i, g -> caps.add(Captured(v, n, i, g)) }
-        val m = Models::class.java.getMethod(name).invoke(Models) as com.amin.racing3d.render.VehicleModel
+        // names: "sports" (Models), "IranianModels.hatch206", "Mythic.3", "person.0" (body type, no wheels)
+        if (name.startsWith("person.")) {
+            val look = name.substringAfter('.').toInt()
+            Models.personTorso(look)
+            val legs = ArrayList<Captured>(); MeshBuilder.capture = { v, n, i, g -> legs.add(Captured(v, n, i, g)) }
+            Models.personLeg(); Models.personArm()
+            fun moved(c: Captured, dx: Float, dy: Float): Captured {
+                val v = c.v.copyOf(); for (k in 0 until c.n) { v[k * 14] += dx; v[k * 14 + 1] += dy }
+                return Captured(v, c.n, c.idx, c.glass)
+            }
+            caps.add(moved(legs[0], -0.1f, 0.92f)); caps.add(moved(legs[0], 0.1f, 0.92f))
+            caps.add(moved(legs[1], -0.27f, 1.42f)); caps.add(moved(legs[1], 0.27f, 1.42f))
+            for (c in caps) for (k in 0 until c.n) c.v[k * 14 + 1] -= 0.35f
+            render(caps, 25f, 6f, 2.6f, 0xFF3060A0.toInt(), File(out, "$name-front.png")); tiles.add(lastImage.copyOf())
+            for (c in caps) for (k in 0 until c.n) c.v[k * 14 + 1] -= 0.7f
+            render(caps, 20f, 4f, 0.75f, 0xFF3060A0.toInt(), File(out, "$name-face.png")); tiles.add(lastImage.copyOf())
+            for (c in caps) for (k in 0 until c.n) c.v[k * 14 + 1] += 0.7f
+            render(caps, 200f, 6f, 2.6f, 0xFF3060A0.toInt(), File(out, "$name-rear.png")); tiles.add(lastImage.copyOf())
+            continue
+        }
+        val m = when {
+            name.startsWith("IranianModels.") -> com.amin.racing3d.render.IranianModels::class.java.getMethod(name.substringAfter('.')).invoke(com.amin.racing3d.render.IranianModels)
+            name.startsWith("Mythic.") -> com.amin.racing3d.render.MythicModels.build(name.substringAfter('.').toInt())
+            else -> Models::class.java.getMethod(name).invoke(Models)
+        } as com.amin.racing3d.render.VehicleModel
         // wheels at the model's wheel positions
         val wheelCaps = ArrayList<Captured>()
         MeshBuilder.capture = { v, n, i, g -> wheelCaps.add(Captured(v, n, i, g)) }

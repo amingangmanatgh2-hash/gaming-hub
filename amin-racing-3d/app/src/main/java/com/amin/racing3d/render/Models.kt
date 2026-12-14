@@ -1352,7 +1352,7 @@ object Models {
         b.cylinderY(0f, 1.46f, 0f, 0.055f, 0.05f, 0.1f, 8)
         b.blob(0f, 1.66f, -0.005f, 0.102f, 0.125f, 0.113f, 8, 12, 0f, 1)
         b.blob(0f, 1.612f, -0.07f, 0.06f, 0.045f, 0.05f, 4, 8, 0f, 4)          // jaw / chin
-        b.box(0f, 1.635f, -0.118f, 0.028f, 0.045f, 0.03f)                       // nose
+        b.blob(0f, 1.637f, -0.112f, 0.016f, 0.03f, 0.022f, 3, 6, 0f, 16)        // nose
         if (look != 1) {
             b.blob(-0.103f, 1.65f, 0f, 0.016f, 0.03f, 0.024f, 3, 6, 0f, 5)      // ears
             b.blob(0.103f, 1.65f, 0f, 0.016f, 0.03f, 0.024f, 3, 6, 0f, 6)
@@ -1383,10 +1383,7 @@ object Models {
                 b.color(0xFF1F2433.toInt(), 0f, 0, 0.12f)
                 b.blob(0f, 1.69f, 0.018f, 0.125f, 0.135f, 0.13f, 6, 12, 0f, 8)
                 b.taper(-0.12f, 0.12f, -0.07f, 0.14f, 1.44f, -0.105f, 0.105f, -0.04f, 0.12f, 1.62f, true, false)
-                b.box(0f, 1.47f, -0.05f, 0.27f, 0.05f, 0.2f)
-                // a strand of hair at the forehead
-                b.color(HAIR, 0f, 0, 0.25f)
-                b.box(0.02f, 1.745f, -0.105f, 0.09f, 0.022f, 0.02f)
+                b.blob(0f, 1.475f, -0.02f, 0.15f, 0.045f, 0.13f, 4, 10, 0f, 15)
             }
             else -> {
                 // grey beard + moustache, flat cap
