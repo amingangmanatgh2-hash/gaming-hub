@@ -1082,7 +1082,8 @@ class CitySim {
         routeT -= dt
         if (routeT <= 0f || routeLen == 0) {
             routeT = 1f
-            routeLen = City.route(x, z, tx, tz, route)
+            // heading-aware start: plan from the junction ahead unless turning back is really shorter
+            routeLen = City.route(x, z, tx, tz, route, if (onFoot) Float.NaN else yaw)
             // the nearest junction may be one we just drove through: when the car is already on the
             // street between the first two route junctions, start from the second (no U-turn arrow)
             while (routeLen >= 1) {

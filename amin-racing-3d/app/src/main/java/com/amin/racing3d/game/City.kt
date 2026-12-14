@@ -1,6 +1,9 @@
 package com.amin.racing3d.game
 
 import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.floor
+import kotlin.math.sin
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
@@ -418,8 +421,9 @@ object City {
 
     // ---------------------------------------------------------------- routing on the junction grid
     /** shortest path over junctions (4-neighbour grid; every line is two-way). Returns node ids j*(N+1)+i. */
-    fun route(fromX: Float, fromZ: Float, toX: Float, toZ: Float, out: IntArray): Int {
-        val s = nearestNode(fromX, fromZ); val t = nearestNode(toX, toZ)
+    fun route(fromX: Float, fromZ: Float, toX: Float, toZ: Float, out: IntArray, yaw: Float = Float.NaN): Int {
+        val t = nearestNode(toX, toZ)
+        val s = if (yaw.isNaN()) nearestNode(fromX, fromZ) else startNode(fromX, fromZ, yaw, t)
         val nn = (N + 1) * (N + 1)
         val prev = IntArray(nn) { -1 }
         val seen = BooleanArray(nn)
@@ -444,6 +448,37 @@ object City {
         // BFS gives the fewest junctions; with equal pitch that is also the shortest grid distance
         for (k in 0 until min(n, out.size)) out[k] = tmp[n - 1 - k]
         return min(n, out.size)
+    }
+
+    /** extra cost (m) of turning around on a street instead of driving on to the next junction */
+    private const val UTURN_COST = 90f
+
+    /**
+     * Start junction for a car at (x, z) heading [yaw] (yaw convention: forward = (-sin, -cos)).
+     * On a street the two junctions at its ends are compared: distance to the junction + grid
+     * distance to [t], plus [UTURN_COST] for the one behind. Without this the nearest junction
+     * (often the one just passed) made the arrow ask for a U-turn.
+     */
+    fun startNode(x: Float, z: Float, yaw: Float, t: Int): Int {
+        val i = Math.round(x / P).coerceIn(0, N); val j = Math.round(z / P).coerceIn(0, N)
+        val offNS = abs(x - lineCoord(i)); val offEW = abs(z - lineCoord(j))
+        val fx = -sin(yaw); val fz = -cos(yaw)
+        val ti = t % (N + 1); val tj = t / (N + 1)
+        val a: Int; val b: Int; val aheadIsB: Boolean
+        if (offNS <= offEW) {
+            // on the north-south line i, between rows j0 and j0 + 1
+            val j0 = floor(z / P).toInt().coerceIn(0, N - 1)
+            a = j0 * (N + 1) + i; b = (j0 + 1) * (N + 1) + i; aheadIsB = fz > 0f
+        } else {
+            val i0 = floor(x / P).toInt().coerceIn(0, N - 1)
+            a = j * (N + 1) + i0; b = j * (N + 1) + i0 + 1; aheadIsB = fx > 0f
+        }
+        fun cost(n: Int, ahead: Boolean): Float {
+            val ni = n % (N + 1); val nj = n / (N + 1)
+            return abs(nodeX(n) - x) + abs(nodeZ(n) - z) + (abs(ni - ti) + abs(nj - tj)) * P + (if (ahead) 0f else UTURN_COST)
+        }
+        val ca = cost(a, !aheadIsB); val cb = cost(b, aheadIsB)
+        return if (ca <= cb) a else b
     }
 
     fun nearestNode(x: Float, z: Float): Int {

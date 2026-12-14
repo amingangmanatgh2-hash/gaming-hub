@@ -65,6 +65,27 @@ fun main() {
     check("courses are completed by a simple route-following bot", done >= total * 0.85f, "$done/$total")
     if (sorted.isNotEmpty()) println("s/km: min=%.0f median=%.0f max=%.0f".format(sorted.first(), sorted[sorted.size / 2], sorted.last()))
     // courses are deterministic per seed (story missions are repeatable)
+    // heading-aware routing: a car mid-street should be routed via the junction ahead unless the
+    // target is clearly behind. 400 random spots on north-south streets, targets far away.
+    run {
+        val r = java.util.Random(5)
+        var behind = 0; var uturnNeeded = 0
+        val out = IntArray(64)
+        for (k in 0 until 400) {
+            val i = 1 + r.nextInt(City.N - 1); val j = r.nextInt(City.N)
+            val x = City.lineCoord(i) + 3.5f; val z = City.lineCoord(j) + City.P * (0.3f + 0.4f * r.nextFloat())
+            val north = r.nextBoolean(); val yaw = if (north) 0f else Math.PI.toFloat()   // yaw 0 = towards -z
+            val tx = City.lineCoord(r.nextInt(City.N + 1)); val tz = City.lineCoord(r.nextInt(City.N + 1))
+            val n = City.route(x, z, tx, tz, out, yaw)
+            if (n == 0) continue
+            val fz = if (north) -1f else 1f
+            val ahead = (City.nodeZ(out[0]) - z) * fz > 0f
+            // turning back can only be right when the target is behind the car
+            val targetBehind = (tz - z) * fz < 0f
+            if (!ahead) { behind++; if (!targetBehind) uturnNeeded++ }
+        }
+        check("heading-aware start: no U-turn when the target isn't behind", uturnNeeded == 0, "behind=$behind, wrong=$uturnNeeded of 400")
+    }
     val a = CitySim(); a.reset(100f, 100f, 0f); a.startRun(4, 77L)
     val b = CitySim(); b.reset(100f, 100f, 0f); b.startRun(4, 77L)
     check("the same seed gives the same course", (0 until 20).all { a.runPts[it] == b.runPts[it] })

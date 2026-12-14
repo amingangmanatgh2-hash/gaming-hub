@@ -1592,7 +1592,7 @@ class HudView(context: Context, private val world: World, private val input: Inp
             pFill.color = if (k == m.course.count - 1) Ui.YELLOW else Ui.CYAN; canvas.drawPath(mpArrow, pFill)
             canvas.restore()
             pSmall.textAlign = Paint.Align.CENTER; pSmall.textSize = 11.5f * d; pSmall.color = Ui.TEXT
-            val lbl = (if (k == m.course.count - 1) t2("خط پایان ", "Finish ") else t2("ایست ", "Checkpoint ") + Lang.digits("" + (k + 1) + "/" + m.course.count) + "  ") + cityDist(cpD)
+            val lbl = (if (k == m.course.count - 1) t2("خط پایان ", "Finish ") else t2("نشانهٔ ", "Checkpoint ") + Lang.digits("" + (k + 1) + "/" + m.course.count) + "  ") + cityDist(cpD)
             canvas.drawText(lbl, acx, acy + 30f * d, pSmall)
         }
 
@@ -1702,7 +1702,7 @@ class HudView(context: Context, private val world: World, private val input: Inp
         pFill.color = acc; canvas.drawRoundRect(rect, 2f * d, 2f * d, pFill)
         pText.textAlign = al; pText.textSize = 13f * d; pText.color = acc
         val n = sim.runIndex + 1
-        canvas.drawText("🏁 " + t2("ایست ", "Checkpoint ") + Lang.num(n) + t2(" از ", " of ") + Lang.num(sim.runCount), tx, cy0 + 20f * d, pText)
+        canvas.drawText("🏁 " + t2("نشانهٔ ", "Checkpoint ") + Lang.num(n) + t2(" از ", " of ") + Lang.num(sim.runCount), tx, cy0 + 20f * d, pText)
         pSmall.textAlign = alOpp; pSmall.textSize = 11f * d; pSmall.color = Ui.DIM
         val ti = sim.runIndex.coerceAtMost(sim.runCount - 1) * 5
         canvas.drawText(City.placeName(sim.runPts[ti], sim.runPts[ti + 1], fa), ax, cy0 + 20f * d, pSmall)
