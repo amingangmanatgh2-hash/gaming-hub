@@ -31,6 +31,10 @@ numbers appear only in git tags (`amin-racing-v<internal>`).
   type. Pedestrians and taxi passengers mix all three.
 
 ### Polish
+- **City navigation (taxi and City Run):** routes now start from the junction ahead of the car.
+  Before, the arrow often said "turn around" right after a junction. A U-turn is only suggested
+  when the target is behind the car and turning back is really shorter (tested on 400 random
+  street positions). The route-following bot got faster too: 65 s/km median instead of 70.
 - Garage: the headlights show a small lamp core instead of a big white blob.
 - Taxi coins: removed a term that counted drift points (drifting is off in the taxi job).
 - `tools/model-preview` renders the Iranian and mythic cars and the body types without a GPU.
