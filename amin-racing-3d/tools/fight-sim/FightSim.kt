@@ -74,6 +74,33 @@ fun main() {
     check("thugs flee from the car and despawn", s.goons.none { it.active && it.state != CitySim.G_FLEE }, s.goons.filter { it.active }.joinToString { "state=${it.state}" })
     check("no new thugs while driving", run { step(60 * 40); s.goons.none { it.active } })
 
+    // 5) robustness: from 60 spots all over the city, do thugs actually reach the player?
+    //    (the emulator demo once had a thug stuck behind a building for the whole fight)
+    run {
+        val rng = java.util.Random(7)
+        var reached = 0; var onScreen = 0; var spots = 0
+        for (trial in 0 until 60) {
+            val q = CitySim()
+            fun st(n: Int) = repeat(n) { q.update(dt, 0f, 0f, 0f, false, 1f, 0.5f, 0.6f, 1f) }
+            val line = 1 + rng.nextInt(9); val cross = 1 + rng.nextInt(9)
+            q.reset(City.lineCoord(line) + City.laneOffset(line, 0), City.lineCoord(cross) - 14f - rng.nextFloat() * 40f, 0f)
+            q.fightEnabled = true
+            st(20); q.exitCar(); if (!q.onFoot) continue
+            spots++
+            q.debugGoons(); st(2)
+            val g = q.goons.firstOrNull { it.active } ?: continue
+            // spawned in front of the player (within ±60° of where they look)?
+            val fx = -kotlin.math.sin(q.footYaw); val fz = -kotlin.math.cos(q.footYaw)
+            val dx = g.x - q.footX; val dz = g.z - q.footZ
+            if ((dx * fx + dz * fz) / sqrt(dx * dx + dz * dz) > 0.5f) onScreen++
+            var tt = 0f
+            while (tt < 12f && q.hp >= 100f) { st(1); tt += dt }
+            if (q.hp < 100f) reached++
+        }
+        check("thugs reach the player from anywhere in the city", spots >= 40 && reached >= spots * 0.9f, "$reached/$spots reached in 12 s")
+        check("thugs usually appear in front of the player", onScreen >= spots * 0.7f, "$onScreen/$spots in view")
+    }
+
     println(if (fails == 0) "fight-sim: all checks passed" else "fight-sim: $fails FAILED")
     if (fails > 0) System.exit(1)
 }

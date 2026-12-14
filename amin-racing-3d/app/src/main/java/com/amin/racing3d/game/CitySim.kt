@@ -292,11 +292,27 @@ class CitySim {
         var hurt = 0f; var fall = 0f; var fade = 1f
         var windup = 0f; var strike = 0f
         var look = 0; var boss = false
+        // anti-stuck: best distance so far, time without progress, sidestep timer / side
+        var bestD = 1e9f; var noProg = 0f; var detour = 0f; var detourSide = 1f
     }
     val goons = Array(3) { Goon() }
 
+    /** soft lock-on: turn to the nearest thug within reach (touch controls cannot aim precisely) */
+    private fun autoAim() {
+        var bd = 2.8f * 2.8f; var yaw = footYaw; val fx = -sin(footYaw); val fz = -cos(footYaw)
+        for (g in goons) if (g.active && g.state != G_DOWN && g.state != G_FLEE) {
+            val dx = g.x - footX; val dz = g.z - footZ; val d2 = dx * dx + dz * dz
+            if (d2 >= bd || d2 < 1e-4f) continue
+            // anything not clearly behind the player (≈ ±115°)
+            if ((dx * fx + dz * fz) / sqrt(d2) < -0.42f) continue
+            bd = d2; yaw = atan2(-dx, -dz)
+        }
+        footYaw = yaw
+    }
+
     fun punch() {
         if (!onFoot || downT > 0f || attackT > 0f) return
+        autoAim()
         chain = if (time - lastPunch < 0.65f) (chain + 1) % 3 else 0
         lastPunch = time
         attackKind = if (chain == 1) 3 else 1
@@ -306,6 +322,7 @@ class CitySim {
 
     fun kick() {
         if (!onFoot || downT > 0f || attackT > 0f) return
+        autoAim()
         attackKind = 2; attackDur = 0.55f; attackT = attackDur; attackHit = false; chain = 0
     }
 
@@ -343,6 +360,12 @@ class CitySim {
             when (g.state) {
                 G_APPROACH -> {
                     g.yaw = atan2(-dx, -dz)
+                    if (d < g.bestD - 0.25f || d < 2f) { g.bestD = d; g.noProg = 0f } else g.noProg += dt
+                    if (g.noProg > 1.2f && g.detour <= 0f) {
+                        // blocked by a building corner: walk along it for a moment, alternate sides
+                        g.detour = 1.4f; g.detourSide = -g.detourSide; g.noProg = 0f; g.bestD = d
+                    }
+                    if (g.detour > 0f) { g.detour -= dt; g.yaw += g.detourSide * 1.45f }
                     val want = if (d > 1.05f) (if (d > 4f) 3.1f else 1.6f) else 0f
                     g.speed += (want - g.speed) * min(1f, 5f * dt)
                     if (d <= 1.15f && g.t <= 0f) { g.state = G_WINDUP; g.t = if (g.boss) 0.38f else 0.5f; g.speed = 0f }
@@ -427,15 +450,50 @@ class CitySim {
         }
     }
 
+    private var spawnX = 0f; private var spawnZ = 0f
+
+    /** clear walk from (x0,z0) to (x1,z1): no building in between (sampled every 0.8 m) */
+    private fun clearPath(x0: Float, z0: Float, x1: Float, z1: Float): Boolean {
+        val dx = x1 - x0; val dz = z1 - z0; val len = sqrt(dx * dx + dz * dz)
+        val n = (len / 0.8f).toInt().coerceAtLeast(1)
+        for (i in 1 until n) {
+            val f = i / n.toFloat()
+            City.collide(x0 + dx * f, z0 + dz * f, 0.3f, tmp)
+            if (tmp[0] * tmp[0] + tmp[1] * tmp[1] > 0.01f) return false
+        }
+        return true
+    }
+
+    /**
+     * Where a thug appears: on open ground with a straight walk to the player, preferably in front of
+     * them (so the fight is on screen). Falls back to any free spot nearby.
+     */
+    private fun pickSpawn(k: Int) {
+        val fwd = footYaw + 3.1416f   // footYaw points the model; the player walks along -sin/-cos
+        var fx = Float.NaN; var fz = 0f
+        for (tryN in 0 until 24) {
+            val spread = if (tryN < 10) 0.8f else if (tryN < 18) 1.9f else 3.1416f
+            val a = fwd + (rng.nextFloat() * 2f - 1f) * spread + k * 0.35f
+            val r = 9f + rng.nextFloat() * 6f
+            val x = footX + sin(a) * r; val z = footZ + cos(a) * r
+            City.collide(x, z, 0.35f, tmp)
+            if (tmp[2] > 0f) continue
+            if (fx.isNaN()) { fx = x; fz = z }
+            if (clearPath(x, z, footX, footZ)) { spawnX = x; spawnZ = z; return }
+        }
+        if (fx.isNaN()) { val a = rng.nextFloat() * 6.283f; fx = footX + sin(a) * 12f; fz = footZ + cos(a) * 12f }
+        spawnX = fx; spawnZ = fz
+    }
+
     private fun spawnGoons() {
         val n = 1 + (if (koCount >= 3) 1 else 0) + (if (koCount >= 8) 1 else 0)
         var made = 0
         for (k in 0 until n) {
             val g = goons.firstOrNull { !it.active } ?: break
-            val a = rng.nextFloat() * 6.283f
-            val r = 11f + rng.nextFloat() * 5f
-            g.x = footX + sin(a) * r; g.z = footZ + cos(a) * r
+            pickSpawn(k)
+            g.x = spawnX; g.z = spawnZ
             City.collide(g.x, g.z, 0.35f, tmp); g.x += tmp[0]; g.z += tmp[1]
+            g.bestD = 1e9f; g.noProg = 0f; g.detour = 0f
             g.boss = koCount >= 5 && k == 0 && rng.nextFloat() < 0.35f
             g.maxHp = if (g.boss) 110f else 55f + rng.nextFloat() * 15f
             g.hp = g.maxHp; g.state = G_APPROACH; g.t = 0.6f + k * 0.4f; g.speed = 0f
