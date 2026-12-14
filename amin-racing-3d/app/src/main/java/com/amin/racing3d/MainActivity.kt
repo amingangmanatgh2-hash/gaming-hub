@@ -439,6 +439,7 @@ class MainActivity : Activity(), GameHost, GameListener, RendererCallbacks, HudV
             }
             // v2.3 local multiplayer: screens, and a room with a scripted loopback second player
             "gift" -> { replaceAll(MainMenuScreen(this)); push(com.amin.racing3d.ui.GiftCodeScreen(this)) }
+            "account" -> { replaceAll(MainMenuScreen(this)); push(com.amin.racing3d.ui.AccountScreen(this)) }
             "mp" -> { leaveMultiplayer() }
             "mpbrowse" -> { leaveMultiplayer(); push(com.amin.racing3d.ui.MpBrowserScreen(this)) }
             "mphost" -> debugMpHost(i)

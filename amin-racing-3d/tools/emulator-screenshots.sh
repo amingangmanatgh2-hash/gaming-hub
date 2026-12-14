@@ -243,6 +243,21 @@ demo 8 --es demo garage --ei view 28
 shot 75-garage-mythic-15-jamshid
 demo 6 --es demo upgrades
 shot 76-upgrades-8-categories
+# build 7: Iranian street cars, accounts, story scenes with portraits and answers
+demo 8 --es demo garage --ei view 29
+shot 77-garage-iranian-206
+demo 8 --es demo garage --ei view 31
+shot 78-garage-iranian-peykan
+demo 8 --es demo garage --ei view 33
+shot 79-garage-iranian-pars
+demo 6 --es demo account
+shot 80-account-create
+demo 5 --es demo dialogue --ei mission 0
+shot 81-story-prologue-narrator
+W=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); CX=$(( ${W%x*} / 2 )); CY=$(( ${W#*x} / 3 ))
+for k in 1 2 3; do adb shell input tap $CX $CY; sleep 4; done
+shot 82-story-portrait-choice
+alive story-dialogue
 alive v23-ui || exit 1
 
 # ---------------------------------------------------------------- v2.3: local multiplayer

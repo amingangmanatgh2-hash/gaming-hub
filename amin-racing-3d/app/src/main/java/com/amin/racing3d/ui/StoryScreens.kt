@@ -129,15 +129,37 @@ class StoryScreen(host: GameHost) : Screen(host) {
 class DialogueScreen(host: GameHost, private val mission: Int, private val afterRace: Boolean = false) : Screen(host) {
     override val dim = 0.12f
 
-    private val lines: Array<StoryData.Line> =
-        if (mission < 0) StoryData.outro else StoryData.missions[mission].briefing
-    private var idx = 0
+    /** the whole scene: after-scene of the mission just won, the scene before this mission, the briefing */
+    private val lines = ArrayList<StoryData.Line>().also { q ->
+        fun add(arr: Array<StoryData.Line>) { for (l in arr) q.add(l) }
+        if (mission < 0) { add(com.amin.racing3d.game.StoryScenes.after(StoryData.missions.size - 1)); add(StoryData.outro) }
+        else {
+            if (afterRace && mission > 0) add(com.amin.racing3d.game.StoryScenes.after(mission - 1))
+            add(com.amin.racing3d.game.StoryScenes.before(mission))
+            add(StoryData.missions[mission].briefing)
+        }
+    }
+    private var idx = -1
     private var typing: ValueAnimator? = null
     private lateinit var nameView: TextView
     private lateinit var lineView: TextView
-    private lateinit var faceView: TextView
+    private lateinit var faceView: PortraitView
     private lateinit var hint: TextView
+    private lateinit var choiceBox: LinearLayout
+    private var choosing = false
     private var full = ""
+
+    /** "key=value" condition from an earlier answer */
+    private fun allowed(l: StoryData.Line): Boolean {
+        val c = l.cond ?: return true
+        val k = c.substringBefore('='); val v = c.substringAfter('=').toIntOrNull() ?: return true
+        return save.prefInt("story_c_$k", 0) == v
+    }
+    private fun nextIndex(from: Int): Int {
+        var i = from
+        while (i < lines.size && !allowed(lines[i])) i++
+        return i
+    }
 
     override fun build(): View {
         val root = FrameLayout(ctx)
@@ -175,9 +197,8 @@ class DialogueScreen(host: GameHost, private val mission: Int, private val after
         val box = Ui.hbox(ctx, Gravity.TOP)
         box.background = Ui.gradient(0xE6101830.toInt(), 0xE6060A16.toInt(), Ui.withAlpha(Ui.CYAN, 0x66), 16f, GradientDrawable.Orientation.TOP_BOTTOM)
         box.setPadding(Ui.dp(14f), Ui.dp(12f), Ui.dp(16f), Ui.dp(12f))
-        faceView = Ui.text(ctx, "", 26f, Ui.BG, Ui.black)
-        faceView.gravity = Gravity.CENTER
-        box.addView(faceView, LinearLayout.LayoutParams(Ui.dp(64f), Ui.dp(64f)).also { it.marginEnd = Ui.dp(14f) })
+        faceView = PortraitView(ctx)
+        box.addView(faceView, LinearLayout.LayoutParams(Ui.dp(84f), Ui.dp(84f)).also { it.marginEnd = Ui.dp(14f) })
         val txt = Ui.vbox(ctx, Gravity.START)
         nameView = Ui.text(ctx, "", 16f, Ui.CYAN, Ui.black)
         txt.addView(nameView)
@@ -193,7 +214,12 @@ class DialogueScreen(host: GameHost, private val mission: Int, private val after
         box.alpha = 0f; box.translationY = Ui.dp(40f).toFloat()
         box.animate().alpha(1f).translationY(0f).setStartDelay(250).setDuration(380).setInterpolator(DecelerateInterpolator(2f)).start()
 
-        root.postDelayed({ show(0) }, 300)
+        // answers (dialogue choices) appear above the box
+        choiceBox = Ui.vbox(ctx, Gravity.CENTER)
+        choiceBox.visibility = View.GONE
+        root.addView(choiceBox, FrameLayout.LayoutParams(w, Ui.WRAP, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).also { it.bottomMargin = barH + Ui.dp(8f) })
+
+        root.postDelayed({ val first = nextIndex(0); if (first < lines.size) show(first) else finish() }, 300)
         return root
     }
 
@@ -209,31 +235,38 @@ class DialogueScreen(host: GameHost, private val mission: Int, private val after
     }
 
     private fun show(i: Int) {
+        val prevWho = if (idx in lines.indices) lines[idx].who else -1
         idx = i
         val l = lines[i]
         val c = StoryData.characters[l.who]
         val name = if (Lang.isFa) c.fa else c.en
+        val narrator = l.who == StoryData.NARRATOR
         nameView.text = name
+        nameView.visibility = if (narrator) View.GONE else View.VISIBLE
         nameView.setTextColor(c.color)
-        faceView.text = name.trim().take(1)
-        val bg = GradientDrawable()
-        bg.shape = GradientDrawable.OVAL
-        bg.colors = intArrayOf(c.color, Ui.withAlpha(c.color, 0x77))
-        bg.setStroke(Ui.dp(2.5f), Ui.TEXT)
-        faceView.background = bg
-        faceView.scaleX = 0.6f; faceView.scaleY = 0.6f
-        faceView.animate().scaleX(1f).scaleY(1f).setDuration(220).start()
-        val car = carFor(l.who)
-        host.showroom(car, if (l.who == StoryData.PLAYER) save.paintColor(car) else (c.color or 0xFF000000.toInt()))
+        faceView.visibility = if (narrator) View.GONE else View.VISIBLE
+        lineView.setTypeface(lineView.typeface, if (narrator) android.graphics.Typeface.ITALIC else android.graphics.Typeface.NORMAL)
+        lineView.setTextColor(if (narrator) Ui.YELLOW else Ui.TEXT)
+        if (!narrator) {
+            faceView.who = l.who
+            faceView.mood = l.mood
+            if (prevWho != l.who) {
+                faceView.scaleX = 0.6f; faceView.scaleY = 0.6f
+                faceView.animate().scaleX(1f).scaleY(1f).setDuration(220).start()
+                val car = carFor(l.who)
+                host.showroom(car, if (l.who == StoryData.PLAYER) save.paintColor(car) else (c.color or 0xFF000000.toInt()))
+            }
+            faceView.talking = true
+        }
         full = if (Lang.isFa) l.fa else l.en
         hint.text = ""
-        typing?.cancel()
+        val old = typing; typing = null; old?.cancel()
         val anim = ValueAnimator.ofInt(0, full.length)
         anim.duration = (full.length * 28L).coerceIn(300L, 3200L)
         anim.interpolator = LinearInterpolator()
         anim.addUpdateListener { lineView.text = full.substring(0, it.animatedValue as Int) }
         anim.addListener(object : android.animation.AnimatorListenerAdapter() {
-            override fun onAnimationEnd(animation: android.animation.Animator) { onTyped() }
+            override fun onAnimationEnd(animation: android.animation.Animator) { if (typing === anim) onTyped() }
         })
         typing = anim
         anim.start()
@@ -242,17 +275,51 @@ class DialogueScreen(host: GameHost, private val mission: Int, private val after
 
     private fun onTyped() {
         lineView.text = full
-        hint.text = if (idx == lines.size - 1) str(if (mission >= 0) R.string.story_tap_start else R.string.story_tap_close) else str(R.string.story_tap_next)
+        faceView.talking = false
+        val l = lines[idx]
+        val ch = l.choices
+        if (ch != null && ch.isNotEmpty()) { showChoices(ch); return }
+        hint.text = if (nextIndex(idx + 1) >= lines.size) str(if (mission >= 0) R.string.story_tap_start else R.string.story_tap_close) else str(R.string.story_tap_next)
+    }
+
+    /** the player answers: buttons above the dialogue box; the answer is saved and its reply inserted */
+    private fun showChoices(ch: Array<StoryData.Choice>) {
+        choosing = true
+        hint.text = if (Lang.isFa) "جواب بده:" else "Your answer:"
+        choiceBox.removeAllViews()
+        for ((k, c) in ch.withIndex()) {
+            val b = Ui.button(ctx, "▸ " + (if (Lang.isFa) c.fa else c.en), if (k == 0) Ui.CYAN else if (k == 1) Ui.PINK else Ui.YELLOW, false, 14f) {
+                if (!choosing) return@button
+                choosing = false
+                save.putPrefInt("story_c_" + c.key, c.value)
+                choiceBox.visibility = View.GONE
+                lines.addAll(idx + 1, c.reply.toList())
+                show(nextIndex(idx + 1))
+            }
+            b.gravity = Gravity.CENTER_VERTICAL or Gravity.START
+            choiceBox.addView(b, Ui.lp(bottomDp = 6f))
+            b.alpha = 0f; b.translationY = Ui.dp(14f).toFloat()
+            b.animate().alpha(1f).translationY(0f).setStartDelay(80L * k).setDuration(220).start()
+        }
+        // lift the answers above the dialogue box
+        choiceBox.post {
+            val boxH = (lineView.parent.parent as View).height
+            (choiceBox.layoutParams as FrameLayout.LayoutParams).bottomMargin = Ui.dp(46f) + Ui.dp(16f) + boxH
+            choiceBox.requestLayout()
+            choiceBox.visibility = View.VISIBLE
+        }
     }
 
     private fun advance() {
+        if (choosing) return
         val t = typing
         if (t != null && t.isRunning) { t.end(); return }   // first tap completes the line
-        if (idx < lines.size - 1) show(idx + 1) else finish()
+        val n = nextIndex(idx + 1)
+        if (n < lines.size) show(n) else finish()
     }
 
     private fun finish() {
-        typing?.cancel()
+        val t = typing; typing = null; t?.cancel()
         if (mission >= 0) {
             host.leaveShowroom()
             host.startMission(mission)
@@ -263,12 +330,12 @@ class DialogueScreen(host: GameHost, private val mission: Int, private val after
     }
 
     override fun onBack() {
-        typing?.cancel()
+        val t = typing; typing = null; t?.cancel()
         host.leaveShowroom()
         if (afterRace) host.quitToMenu() else host.back()
     }
 
     override fun onHidden() {
-        typing?.cancel()
+        val t = typing; typing = null; t?.cancel()
     }
 }

@@ -14,6 +14,16 @@ object StoryData {
     const val SHAHIN = 4   // leader of the Night Crown crew
     const val MAHTAB = 5   // police captain
     const val PLAYER = 6
+    /** stage directions ("— Night, Reza's garage —") */
+    const val NARRATOR = 7
+
+    // facial expressions of the portrait
+    const val MOOD_NEUTRAL = 0
+    const val MOOD_HAPPY = 1
+    const val MOOD_ANGRY = 2
+    const val MOOD_SURPRISED = 3
+    const val MOOD_SAD = 4
+    const val MOOD_SMIRK = 5
 
     class Character(val fa: String, val en: String, val color: Int)
 
@@ -24,10 +34,19 @@ object StoryData {
         Character("کاوه «آهن»", "Kaveh \"Iron\"", 0xFFFF5252.toInt()),
         Character("شاهین", "Shahin", 0xFFFFD740.toInt()),
         Character("سروان مهتاب", "Captain Mahtab", 0xFF448AFF.toInt()),
-        Character("تو", "You", 0xFF69F0AE.toInt())
+        Character("تو", "You", 0xFF69F0AE.toInt()),
+        Character("", "", 0xFFFFD23F.toInt())
     )
 
-    class Line(val who: Int, val fa: String, val en: String)
+    /**
+     * One line of dialogue. [choices]: the player answers (the answer is saved and can change later
+     * scenes); [cond] "key=value": the line is only said when that earlier answer was given.
+     */
+    class Line(val who: Int, val fa: String, val en: String, val mood: Int = MOOD_NEUTRAL,
+               val choices: Array<Choice>? = null, val cond: String? = null)
+
+    /** an answer the player can pick; [reply] is said right after it */
+    class Choice(val fa: String, val en: String, val key: String, val value: Int, val reply: Array<Line>)
 
     class Mission(
         val chapter: Int,
