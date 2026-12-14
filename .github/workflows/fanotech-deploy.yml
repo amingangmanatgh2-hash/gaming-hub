@@ -27,6 +27,7 @@ jobs:
           SETUP_KEY: ${{ secrets.FANOTECH_SETUP_KEY }}
         run: node fanotech-site/prepare-deploy.cjs
       - run: npm ci --no-audit --no-fund
+      - run: node fanotech-site/build-class.mjs
       - run: node --test fanotech-site/tests/*.test.js
       - name: Deploy independent Worker
         shell: bash

@@ -1,3 +1,5 @@
+import {classApi} from './class-api.js';
+export {Room as Classroom} from './room.js';
 const enc = new TextEncoder();
 const json = (data, status = 200, extra = {}) => new Response(JSON.stringify(data), {status, headers: {'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff', ...extra}});
 const hex = bytes => Array.from(new Uint8Array(bytes), n => n.toString(16).padStart(2,'0')).join('');
@@ -14,7 +16,9 @@ function validPassword(s) { return typeof s==='string' && s.length>=12 && s.leng
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === '/api/room' || url.pathname.startsWith('/api/room/') || ['/api/ws','/api/ice','/api/health'].includes(url.pathname)) return classApi(request, env);
     if (url.pathname.startsWith('/api/')) return env.ADMIN.get(env.ADMIN.idFromName('admins')).fetch(request);
+    if (url.pathname === '/r' || url.pathname.startsWith('/r/')) return env.ASSETS.fetch(new Request(new URL('/room/',url),request));
     if (url.pathname === '/adminp' || url.pathname === '/adminp/') return env.ASSETS.fetch(new Request(new URL('/admin',url), request));
     return env.ASSETS.fetch(request);
   }
