@@ -1,4 +1,4 @@
-4d89406035afb23cba36ccc6e93f21e5b5d8d3e4c2d2c7ad5734dc4299ed4cf2  AminRacing3D-1.0.0-build6-direct-debug.apk
-6d5f39c22fa8c3f6232cc8b9934ab3c3528d89f206a34631035135bc00e715b9  AminRacing3D-1.0.0-build6-direct-release.apk
-9f62e23d49519e5fe421ce155d08143a3e23ef280b12efa71570af38c5c0cd15  AminRacing3D-1.0.0-build6-myket-release.apk
-5e3ac2338a681b4d418729e7af57482b6e04402d401d726b492006b963c091f6  update-manifest.json
+3664e637369fee1fa6bdfa44bd3e83978b138d892f23eb9fe60627f1b52cfb41  AminRacing3D-1.0.0-build6-direct-debug.apk
+df5f5044e59b36ef8b1469f98a772b007508c4ac9dc5abadd2530dac4d61348a  AminRacing3D-1.0.0-build6-direct-release.apk
+98f27af3aa4ba745e814e8bbf2fb2ba1d969e37fdeae1d36030be9b32df66c71  AminRacing3D-1.0.0-build6-myket-release.apk
+2da0ee7645ef9190fd4a0e5f8ed332fa01c40781e72332e8d3fd84f29f658f77  update-manifest.json
