@@ -5,6 +5,9 @@ name: AMIN RACING gift-code server (test + deploy)
 #   CF_API_TOKEN        Cloudflare API token (Workers Scripts: Edit, D1: Edit)
 #   CF_ACCOUNT_ID       Cloudflare account id
 #   GIFT_ADMIN_PASSWORD admin dashboard password (12+ characters)
+# Optional (free e-mail codes for account verification / password reset, via Brevo's free plan):
+#   BREVO_API_KEY       Brevo API key (xkeysib-...)
+#   MAIL_FROM           a sender address verified in Brevo, e.g. amin@example.com
 # The deployed URL is written to amin-racing-3d/gift-api-url.txt so the next APK build uses it.
 on:
   workflow_dispatch:
@@ -105,6 +108,19 @@ jobs:
       - name: Set admin password secret
         if: steps.sec.outputs.ok == 'true'
         run: printf '%s' "$ADMIN_PW" | npx wrangler secret put ADMIN_PASSWORD
+      - name: Set optional e-mail secrets (Brevo)
+        if: steps.sec.outputs.ok == 'true'
+        env:
+          BREVO_KEY: ${{ secrets.BREVO_API_KEY }}
+          MAIL_FROM: ${{ secrets.MAIL_FROM }}
+        run: |
+          if [ -n "$BREVO_KEY" ] && [ -n "$MAIL_FROM" ]; then
+            printf '%s' "$BREVO_KEY" | npx wrangler secret put BREVO_API_KEY
+            printf '%s' "$MAIL_FROM" | npx wrangler secret put MAIL_FROM
+            echo "E-mail codes enabled."
+          else
+            echo "::notice title=E-mail codes off::Add BREVO_API_KEY and MAIL_FROM repository secrets to enable e-mail verification and password reset."
+          fi
       - name: Smoke test the live service (no test data is created)
         if: steps.sec.outputs.ok == 'true'
         env:

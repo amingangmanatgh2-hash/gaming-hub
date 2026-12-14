@@ -651,7 +651,7 @@
       let pii = null; if (d.pii && vaultKey) { try { pii = await openPii(d.pii); } catch { pii = { email: '(کلید دیگری)', phone: '' }; } }
       const piiCell = (v) => d.pii ? (vaultKey ? el('span', { class: 'ltr', text: v || '—' }) : el('span', {}, el('span', { class: 'locked', text: 'xxxxxx@xxxx.xxx' }), ' ', el('button', { class: 'small', text: '🔐 باز کردن', onclick: () => document.querySelector('#tabs button[data-tab=vault]').click() }))) : el('span', { class: 'muted', text: p.hasAccount ? 'ذخیره نشده (گاوصندوق نبود)' : '—' });
       box.append(el('h2', { text: (p.username || 'مهمان') + (p.name ? ' · ' + p.name : '') }));
-      if (p.banned) box.append(el('p', { style: 'color:var(--red)', text: `⛔ مسدود — دلیل: ${p.banReason || '—'} — تا: ${p.banUntil ? fmtDate(p.banUntil) : 'همیشه'}` }));
+      if (p.banned) box.append(el('p', { style: 'color:var(--red)', text: `⛔ مسدود${p.banReason ? ' — دلیل: ' + p.banReason : ''} — تا: ${p.banUntil ? fmtDate(p.banUntil) : 'همیشه (دائمی)'}` }));
       box.append(el('div', { class: 'kv' },
         el('span', { text: 'شناسه' }), el('span', { class: 'ltr', text: p.id }),
         el('span', { text: 'نام کاربری' }), el('span', { class: 'ltr', text: p.username || '—' }),
