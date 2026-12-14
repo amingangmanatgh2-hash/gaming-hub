@@ -70,7 +70,7 @@ object CloudSave {
     /** "has this phone any real progress?" — decides whether logging in must ask which save to keep */
     fun hasProgress(save: SaveManager): Boolean {
         val p = save.raw
-        return p.getInt("coins", SaveManager.START_COINS) != SaveManager.START_COINS || p.getInt("owned_cars", 1) != 1 ||
+        return p.getInt("coins", SaveManager.START_COINS) != SaveManager.START_COINS || p.getInt("owned_cars", 1) != 1 || p.getInt("owned_cars2", 0) != 0 ||
             p.getInt(SaveManager.K_STORY_UNLOCKED, 0) != 0 || p.getInt("xp", 0) > 0
     }
 

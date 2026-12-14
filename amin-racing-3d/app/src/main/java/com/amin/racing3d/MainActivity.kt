@@ -1179,6 +1179,7 @@ class MainActivity : Activity(), GameHost, GameListener, RendererCallbacks, HudV
     private var lastCloud = 0L
     private var maintenanceShown = false
     private var updateAsked = false
+    private var banToastShown = false
 
     /** server config (announcement / maintenance / minimum version) and, when logged in, cloud save + inbox */
     private fun cloudTick(force: Boolean = false) {
@@ -1222,6 +1223,7 @@ class MainActivity : Activity(), GameHost, GameListener, RendererCallbacks, HudV
                 toast(sb.toString().trim(), Ui.YELLOW)
                 sfx(AudioEngine.SFX_COIN)
             }
+            if (r.error == "BANNED" && !banToastShown) { banToastShown = true; toast("⛔ " + r.message(Lang.isFa), Ui.RED) }
             if (r.error == "SAVE_CONFLICT") toast(if (Lang.isFa) "☁ ذخیرهٔ ابری با گوشی دیگری فرق دارد؛ «حساب کاربری» را باز کن" else "☁ Cloud save differs from another phone; open Account", Ui.YELLOW)
             applyCloudReload()
         }

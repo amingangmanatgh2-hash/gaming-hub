@@ -41,6 +41,7 @@ class GiftClient(private val save: SaveManager) {
 
     /** the API base URL: update manifest override, else the build-time URL (written by the deploy workflow) */
     fun baseUrl(): String? {
+        testBaseUrl?.let { return it }
         val m = UpdateService.lastManifest?.giftApi
         val u = (m ?: BuildConfig.GIFT_API_URL).trim().trimEnd('/')
         return if (u.startsWith("https://") && u.length in 12..200) u else null
@@ -176,7 +177,6 @@ class GiftClient(private val save: SaveManager) {
                 val bytes = body.toByteArray(Charsets.UTF_8)
                 c.doOutput = true
                 c.setRequestProperty("Content-Type", "application/json; charset=utf-8")
-                c.setFixedLengthStreamingMode(bytes.size)
                 c.outputStream.use { it.write(bytes) }
             }
             val status = c.responseCode
@@ -205,6 +205,8 @@ class GiftClient(private val save: SaveManager) {
         const val ERR_SERVER = 5
         const val ERR_IO = 6
         private const val MAX_RESPONSE = 768 * 1024
+        /** JVM test harness only (tools/account-test); never set in the app */
+        @Volatile internal var testBaseUrl: String? = null
         internal const val K_PID = "gift_player_id"
         internal const val K_TOKEN = "gift_player_token"
         private const val K_PENDING_CODE = "gift_pending_code"

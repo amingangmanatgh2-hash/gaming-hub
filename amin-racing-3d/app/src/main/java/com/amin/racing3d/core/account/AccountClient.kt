@@ -110,6 +110,8 @@ class AccountClient(private val save: SaveManager) {
             val up = upload(base, auth, force = false)
             if (!up.ok) return@run Result(up.error == null, up.error, up.fa, up.en, JSONObject().put("applied", applied))
         }
+        if (banned) return@run Result(false, "BANNED", "این حساب مسدود شده است" + (if (banReason.isNotBlank()) " — دلیل: $banReason" else ""),
+            "This account is blocked" + (if (banReason.isNotBlank()) " — reason: $banReason" else ""), JSONObject().put("applied", applied))
         Result(true, data = JSONObject().put("applied", applied))
     }
 
