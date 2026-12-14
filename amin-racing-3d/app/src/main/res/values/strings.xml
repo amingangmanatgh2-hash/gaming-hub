@@ -392,6 +392,9 @@
     <string name="res_drift_legendary">دریفت‌های افسانه‌ای</string>
     <string name="taxi_note">%1$s سفر · %2$s سکه درآمد</string>
     <string name="mode_taxi">تاکسی</string>
+    <string name="mode_cityrun">مسابقهٔ شهری</string>
+    <string name="mode_cityrun_desc">نشانه‌های روی نقشهٔ شهر گلرخ را به ترتیب رد کن، قبل از تمام شدن وقت. فلش و نقطه‌های روی آسفالت راه را نشان می‌دهند. هر بار مسیر تازه است.</string>
+    <string name="obj_cityrun">از %1$s نشانه در شهر رد شو، قبل از تمام شدن وقت</string>
     <string name="mode_speedtrap">دوربین سرعت</string>
     <string name="mode_speedtrap_desc">از زیر دوربین‌های کنترل سرعت با بیشترین سرعت رد شو. هر دوربین سرعتت را امتیاز می‌کند؛ بالای ۲۵۰ کیلومتر امتیاز ×۱٫۵.</string>
     <string name="obj_speedtrap">%1$s ثانیه: امتیاز دوربین‌ها برای طلا %2$s</string>

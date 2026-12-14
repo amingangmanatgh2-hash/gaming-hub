@@ -1831,7 +1831,15 @@ class World(private val input: InputState) {
         } else {
             city.reset(City.lineCoord(City.AVENUE) + City.laneOffset(City.AVENUE, 0), City.lineCoord(7) - 24f, 0f)
             city.remoteCount = 0
+            if (mode == GameData.MODE_CITY_RUN) {
+                // story missions always get the same course; quick play a fresh one every time
+                val seed = if (cfg.missionId >= 0) 7001L + cfg.missionId * 97L else System.nanoTime()
+                city.startRun(cfg.goal.toInt().coerceAtLeast(1), seed)
+                cityRunLimit = city.runLength / 1000f * cfg.timeLimit + 15f
+                timeLeft = cityRunLimit
+            }
         }
+        cityRunSeen = city.runSeq
         taxiAnswer = 0; taxiToggle = 0
         cityHitSeen = 0; cityLineSeen = city.lineSeq; cityPaySeen = city.payoutSeq; cityDistrict = -1
         hudSubtitle = ""
@@ -1955,6 +1963,7 @@ class World(private val input: InputState) {
             if (m.cpSeq != mpCpSeen) { mpCpSeen = m.cpSeq; audio?.trigger(AudioEngine.SFX_CHECKPOINT) }
         }
         if (mode == GameData.MODE_TAXI) score = city.earned.toDouble() + driftPoints * 0.0
+        if (mode == GameData.MODE_CITY_RUN && m == null && racing) cityRunLogic(dt)
         if (city.lineSeq != cityLineSeen) { cityLineSeen = city.lineSeq; hudSubtitle = city.line; hudSubtitleSpeaker = city.lineSpeaker; hudSubtitleSeq++ }
         if (city.payoutSeq != cityPaySeen) {
             cityPaySeen = city.payoutSeq; hudPayoutSeq++; audio?.trigger(AudioEngine.SFX_FARE)
@@ -1980,10 +1989,34 @@ class World(private val input: InputState) {
         publish()
     }
 
+    /** City Run: time allowed for the whole course (s), set when the course is built */
+    var cityRunLimit = 0f; private set
+    private var cityRunSeen = 0
+
+    private fun cityRunLogic(dt: Float) {
+        timeLeft -= dt
+        if (city.runSeq != cityRunSeen) {
+            cityRunSeen = city.runSeq
+            audio?.trigger(AudioEngine.SFX_CHECKPOINT)
+            listener?.onCheckpoint(0)
+        }
+        // score for the leaderboard: checkpoints first, then the time left
+        score = city.runIndex * 1000.0 + max(0f, timeLeft) * 10.0
+        if (city.runDone) {
+            medal = medalFor((timeLeft / cityRunLimit).coerceAtLeast(0f)); success = true
+            if (medal == 0) medal = 1
+            finishRace(REASON_FINISH)
+        } else if (timeLeft <= 0f) {
+            timeLeft = 0f; medal = 0; success = false
+            finishRace(REASON_TIME)
+        }
+    }
+
     fun endFreeRoam() {
         if (state == STATE_RACING || state == STATE_CRASHED || state == STATE_COUNTDOWN) {
             if (state == STATE_RACING) bankDrift()
-            success = true
+            // giving up a City Run is not a win
+            success = mode != GameData.MODE_CITY_RUN
             paused = false
             finishRace(REASON_FINISH)
         }
@@ -2873,6 +2906,7 @@ class World(private val input: InputState) {
             GameData.MODE_COIN_RUSH -> coinsCollected * (COIN_VALUE / 3) + medal * 300
             GameData.MODE_FREE -> base + (distance / 40f).toInt() + (driftPoints / 600L).toInt()
             GameData.MODE_TAXI -> base + (distance / 60f).toInt() + (driftPoints / 900L).toInt()
+            GameData.MODE_CITY_RUN -> base + city.runIndex * 80 + medal * 300
             else -> base + (score / 55.0).toInt()
         }
     }

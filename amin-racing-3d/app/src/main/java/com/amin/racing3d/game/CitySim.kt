@@ -62,6 +62,7 @@ class CitySim {
         for (g in goons) g.active = false
         hp = 100f; attackKind = 0; attackT = 0f; downT = 0f; hurtT = 0f; goonTimer = 9f; koCount = 0
         taxiReset()
+        runOn = false; runCount = 0; runIndex = 0
         time = 0f
     }
 
@@ -82,6 +83,7 @@ class CitySim {
         updateTraffic(dt, trafficScale)
         updatePeds(dt, pedScale)
         updateTaxi(dt)
+        updateRun(dt)
         updateFight(dt)
     }
 
@@ -840,6 +842,73 @@ class CitySim {
         p.x = b.x0; p.z = b.z0
     }
 
+    // ------------------------------------------------------------------ city run (checkpoints)
+    /** checkpoint run (City Run mode and the city story missions): kerb road points in order */
+    var runOn = false; private set
+    val runPts = FloatArray(5 * MAX_RUN)
+    var runCount = 0; private set
+    var runIndex = 0; private set
+    /** Manhattan length of the whole course from the start (sets the time limit) */
+    var runLength = 0f; private set
+    /** bumps every time a checkpoint is reached */
+    var runSeq = 0; private set
+    val runDone: Boolean get() = runOn && runIndex >= runCount
+
+    /**
+     * Builds a course of [n] checkpoints, each 260..640 m (by road) after the previous one, starting
+     * from the car. The same [seed] gives the same course (story missions are repeatable).
+     */
+    fun startRun(n: Int, seed: Long) {
+        val r = java.util.Random(seed)
+        runCount = n.coerceIn(1, MAX_RUN); runIndex = 0; runLength = 0f; runOn = true
+        var px = x; var pz = z
+        val q = FloatArray(5)
+        for (i in 0 until runCount) {
+            var best = -1f
+            for (attempt in 0 until 40) {
+                City.kerbPoint(r, q)
+                val d = abs(q[3] - px) + abs(q[4] - pz)
+                // in range and not doubling back onto an earlier checkpoint
+                var nearOld = false
+                for (k in 0 until i) if (abs(runPts[k * 5 + 3] - q[3]) + abs(runPts[k * 5 + 4] - q[4]) < 150f) nearOld = true
+                if (d in 260f..640f && !nearOld) { System.arraycopy(q, 0, runPts, i * 5, 5); best = d; break }
+                if (best < 0f || abs(d - 450f) < abs(best - 450f)) { System.arraycopy(q, 0, runPts, i * 5, 5); best = d }
+            }
+            runLength += abs(runPts[i * 5 + 3] - px) + abs(runPts[i * 5 + 4] - pz)
+            px = runPts[i * 5 + 3]; pz = runPts[i * 5 + 4]
+        }
+        routeLen = 0; routeT = 0f
+    }
+
+    fun runTargetX(): Float = runPts[runIndex.coerceAtMost(runCount - 1) * 5 + 3]
+    fun runTargetZ(): Float = runPts[runIndex.coerceAtMost(runCount - 1) * 5 + 4]
+
+    private fun updateRun(dt: Float) {
+        if (!runOn || runIndex >= runCount) return
+        val tx = runTargetX(); val tz = runTargetZ()
+        updateRoute(dt, tx, tz)
+        val dx = x - tx; val dz = z - tz
+        // drive through: no need to stop, but on foot does not count
+        if (!onFoot && dx * dx + dz * dz < RUN_RADIUS * RUN_RADIUS) {
+            runIndex++; runSeq++; routeLen = 0; routeT = 0f
+        }
+    }
+
+    /**
+     * Current navigation target for the minimap, the route arrow and the 3D marker:
+     * 0 none, 1 taxi pick-up, 2 taxi drop-off, 3 run checkpoint. Writes it into [navX] / [navZ].
+     */
+    var navX = 0f; private set
+    var navZ = 0f; private set
+    fun nav(): Int {
+        if (runOn && runIndex < runCount) { navX = runTargetX(); navZ = runTargetZ(); return 3 }
+        return when (taxiState) {
+            TAXI_PICKUP -> { navX = pick[3]; navZ = pick[4]; 1 }
+            TAXI_RIDING -> { navX = drop[3]; navZ = drop[4]; 2 }
+            else -> 0
+        }
+    }
+
     // ------------------------------------------------------------------ taxi jobs
     var taxiEnabled = false
     var taxiState = TAXI_OFF; private set
@@ -892,6 +961,8 @@ class CitySim {
     }
 
     fun setTaxi(on: Boolean) {
+        // a City Run uses the route planner for its checkpoints: no taxi shift on top
+        if (on && runOn) return
         taxiEnabled = on
         if (!on) { taxiState = TAXI_OFF; routeLen = 0 }
         else if (taxiState == TAXI_OFF) { taxiState = TAXI_SEARCH; stateTimer = 2.5f }
@@ -1012,6 +1083,19 @@ class CitySim {
         if (routeT <= 0f || routeLen == 0) {
             routeT = 1f
             routeLen = City.route(x, z, tx, tz, route)
+            // the nearest junction may be one we just drove through: when the car is already on the
+            // street between the first two route junctions, start from the second (no U-turn arrow)
+            while (routeLen >= 1) {
+                val ax = City.nodeX(route[0]); val az = City.nodeZ(route[0])
+                // the last junction is followed by the target itself
+                val bx = if (routeLen >= 2) City.nodeX(route[1]) else tx
+                val bz = if (routeLen >= 2) City.nodeZ(route[1]) else tz
+                if (routeLen == 1 && abs(ax - bx) > 14f && abs(az - bz) > 14f) break
+                val between = if (abs(ax - bx) < 1f) abs(x - ax) < 14f && (z - az) * (z - bz) <= 0f
+                              else abs(z - az) < 14f && (x - ax) * (x - bx) <= 0f
+                if (!between) break
+                System.arraycopy(route, 1, route, 0, routeLen - 1); routeLen--
+            }
         }
         // remaining distance: to the first junction, along the route, then to the target
         var d = 0f
@@ -1035,6 +1119,8 @@ class CitySim {
     }
 
     companion object {
+        const val MAX_RUN = 10
+        const val RUN_RADIUS = 12f
         const val G_APPROACH = 0
         const val G_WINDUP = 1
         const val G_RECOVER = 2

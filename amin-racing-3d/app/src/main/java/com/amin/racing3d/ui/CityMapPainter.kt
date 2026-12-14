@@ -105,6 +105,21 @@ class CityMapPainter(private val density: Float) {
             pin(cv, sx(tx), sy(tz), col, headingUp, heading)
             if (ts == CitySim.TAXI_OFFER || ts == CitySim.TAXI_PICKUP) pin(cv, sx(sim.drop[3]), sy(sim.drop[4]), Ui.withAlpha(Ui.GREEN, 0x88), headingUp, heading)
         }
+        // City Run: the route to the current checkpoint, the next one dimmed
+        if (sim.runOn && !sim.runDone) {
+            val i = sim.runIndex
+            val tx = sim.runTargetX(); val tz = sim.runTargetZ()
+            route.rewind()
+            route.moveTo(sx(sim.x), sy(sim.z))
+            for (k in 0 until sim.routeLen) route.lineTo(sx(City.nodeX(sim.route[k])), sy(City.nodeZ(sim.route[k])))
+            route.lineTo(sx(tx), sy(tz))
+            p.style = Paint.Style.STROKE; p.strokeJoin = Paint.Join.ROUND; p.strokeCap = Paint.Cap.ROUND
+            p.strokeWidth = max(4f * density, 3.2f * ppm); p.color = 0xAA000000.toInt(); cv.drawPath(route, p)
+            p.strokeWidth = max(2.4f * density, 2f * ppm); p.color = Ui.CYAN; cv.drawPath(route, p)
+            p.style = Paint.Style.FILL
+            if (i + 1 < sim.runCount) pin(cv, sx(sim.runPts[(i + 1) * 5 + 3]), sy(sim.runPts[(i + 1) * 5 + 4]), Ui.withAlpha(Ui.CYAN, 0x66), headingUp, heading)
+            pin(cv, sx(tx), sy(tz), Ui.CYAN, headingUp, heading)
+        }
         // local multiplayer: next checkpoints and the other players
         val mpm = w.mp
         if (mpm != null) {
@@ -184,16 +199,17 @@ class CityMapPainter(private val density: Float) {
 
     /** heading-relative direction (radians, 0 = straight ahead, + = right) to the next route point */
     fun routeTurn(sim: CitySim): Float? {
-        val ts = sim.taxiState
-        val riding = ts == CitySim.TAXI_RIDING
-        if (ts != CitySim.TAXI_PICKUP && !riding) return null
-        val tx: Float; val tz: Float
+        if (sim.nav() == 0) return null
+        var tx = sim.navX; var tz = sim.navZ
         if (sim.routeLen > 0) {
             var k = 0
             // skip a node we are already standing on
             while (k < sim.routeLen - 1 && abs(City.nodeX(sim.route[k]) - sim.x) + abs(City.nodeZ(sim.route[k]) - sim.z) < 14f) k++
-            tx = City.nodeX(sim.route[k]); tz = City.nodeZ(sim.route[k])
-        } else { tx = if (riding) sim.drop[3] else sim.pick[3]; tz = if (riding) sim.drop[4] else sim.pick[4] }
+            val nx = City.nodeX(sim.route[k]); val nz = City.nodeZ(sim.route[k])
+            // past the last junction (or the target is nearer than it): point at the target itself
+            val lastDone = k == sim.routeLen - 1 && abs(nx - sim.x) + abs(nz - sim.z) < 14f
+            if (!lastDone && abs(tx - sim.x) + abs(tz - sim.z) > abs(nx - sim.x) + abs(nz - sim.z)) { tx = nx; tz = nz }
+        }
         val dx = tx - sim.x; val dz = tz - sim.z
         val want = Math.atan2(-dx.toDouble(), -dz.toDouble()).toFloat()   // same convention as yaw
         var d = sim.yaw - want

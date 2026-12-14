@@ -164,7 +164,8 @@ class GameRenderer(
     private lateinit var groundBatch: InstanceBatch
     private lateinit var showroomBatch: InstanceBatch
     // v2.0: people (walking driver, taxi passengers) and taxi markers
-    private lateinit var torsoBatch: InstanceBatch
+    /** one batch per body type (Models.PERSON_LOOKS) */
+    private lateinit var torsoBatches: Array<InstanceBatch>
     private lateinit var legBatch: InstanceBatch
     private lateinit var armBatch: InstanceBatch
     private lateinit var markerBatch: InstanceBatch
@@ -440,7 +441,7 @@ class GameRenderer(
         st.add { mountainBatch = InstanceBatch(Models.mountains(7), 1) }
         st.add {
             // v2.1: the open city shows up to 44 pedestrians + the driver + a passenger
-            torsoBatch = InstanceBatch(Models.personTorso(), 52)
+            torsoBatches = Array(Models.PERSON_LOOKS) { InstanceBatch(Models.personTorso(it), 52) }
             legBatch = InstanceBatch(Models.personLeg(), 104)
             armBatch = InstanceBatch(Models.personArm(), 104)
             markerBatch = InstanceBatch(Models.markerRing(), 2)
@@ -453,7 +454,7 @@ class GameRenderer(
                 trafficBatches[0], trafficBatches[1], trafficBatches[2], trafficBatches[3], trafficBatches[4],
                 buildingBatch, pineBatch, snowPineBatch, treeBatch, cactusBatch, lampBatch, sign1Batch, sign2Batch,
                 billboardBatch, checkpointBatch, railBatch, palmBatch, warehouseBatch, chimneyBatch, tankBatch,
-                tunnelBatch, portalBatch, bridgeBatch, gasBatch, dealerBatch, torsoBatch, legBatch, armBatch, curbBatch
+                tunnelBatch, portalBatch, bridgeBatch, gasBatch, dealerBatch, *torsoBatches, legBatch, armBatch, curbBatch
             )
             allSceneBatches = arrayOf(*playerBatches,
                 trafficBatches[0], trafficBatches[1], trafficBatches[2], trafficBatches[3], trafficBatches[4],
@@ -462,7 +463,7 @@ class GameRenderer(
                 treeBatch, bushBatch, cactusBatch, rockBatch, sign1Batch, sign2Batch, billboardBatch, checkpointBatch,
                 palmBatch, warehouseBatch, chimneyBatch, tankBatch, tunnelBatch, portalBatch, bridgeBatch, waterBatch,
                 gasBatch, parkingBatch, dealerBatch, sidewalkBatch, curbBatch,
-                mountainBatch, roadBatch, groundBatch, showroomBatch, torsoBatch, legBatch, armBatch, markerBatch
+                mountainBatch, roadBatch, groundBatch, showroomBatch, *torsoBatches, legBatch, armBatch, markerBatch
             )
 
             // shadows are only drawn on High/Ultra: Low/Medium never allocate the 2048² depth map
@@ -1016,7 +1017,8 @@ class GameRenderer(
             val walk = (abs(w.footSpeed) / 2.5f).coerceIn(0f, 1.3f)
             addPerson(w.footX, w.footS, w.footYaw, w.footPhase, walk, 0f, w.footFallK, DRIVER_SHIRT, DRIVER_PANTS, 1f)
         }
-        if (w.paxVisible) addPerson(w.paxX, w.paxS, w.paxYaw, w.paxPhase, w.paxWalk, w.paxWave, 0f, w.paxShirt, w.paxPants, 0.97f)
+        if (w.paxVisible) addPerson(w.paxX, w.paxS, w.paxYaw, w.paxPhase, w.paxWalk, w.paxWave, 0f, w.paxShirt, w.paxPants, 0.97f,
+            look = pedLook(w.paxShirt and 0xFF, (w.paxPants shr 8) and 0xFF))
         when (w.taxiState) {
             World.TAXI_WAITING, World.TAXI_BOARDING -> addMarker(w.taxiPickSide * (GameData.ROAD_HALF - 0.4f), w.taxiPickS, 1f, 0.78f, 0.1f, w.ps + drawDist)
             World.TAXI_RIDING -> addMarker(w.taxiDropSide * (GameData.ROAD_HALF - 0.4f), w.taxiDropS, 0.2f, 1f, 0.45f, w.ps + drawDist)
@@ -1294,7 +1296,9 @@ class GameRenderer(
             val dx = p.x - fx; val dz = p.z - fz
             if (dx * dx + dz * dz > pedR * pedR) continue
             val walk = if (p.idle > 0f) 0f else (p.speed / 1.6f).coerceIn(0f, 1.6f)
-            addPerson(p.x, -p.z, p.yaw, p.phase, walk, 0f, 0f, PED_SHIRTS[p.shirt % PED_SHIRTS.size], PED_PANTS[p.pants % PED_PANTS.size], p.scale)
+            val lookP = pedLook(p.shirt, p.pants)
+            addPerson(p.x, -p.z, p.yaw, p.phase, walk, 0f, 0f, PED_SHIRTS[p.shirt % PED_SHIRTS.size], PED_PANTS[p.pants % PED_PANTS.size],
+                if (lookP == 1) p.scale * 0.95f else p.scale, look = lookP)
         }
 
         // other players (local multiplayer), interpolated by MpMatch; name tags are projected for the HUD
@@ -1370,16 +1374,20 @@ class GameRenderer(
             if (g.fade < 0.05f) continue
             addPerson(g.x, -g.z, g.yaw, g.phase, walkG * (1f - g.fall), 0f, g.fall, shirtG, 0x15151A, sc,
                 punch = g.strike, guard = if (g.state == CitySim.G_FLEE || g.state == CitySim.G_DOWN) 0f else 0.8f + g.windup * 0.2f,
-                flinch = g.hurt, leftPunch = g.look % 2 == 0)
+                flinch = g.hurt, leftPunch = g.look % 2 == 0, look = if (g.boss) 2 else 0)
         }
         // taxi: waiting / walking / dropped-off passenger, markers and the route trail
         val ts = sim.taxiState
         if (ts == CitySim.TAXI_PICKUP || ts == CitySim.TAXI_BOARDING || ts == CitySim.TAXI_PAID) {
             addPerson(sim.paxX, -sim.paxZ, sim.paxYaw, sim.paxPhase, sim.paxWalk, sim.paxWave, 0f,
-                PED_SHIRTS[sim.paxShirt % PED_SHIRTS.size], PED_PANTS[sim.paxPants % PED_PANTS.size], 0.97f)
+                PED_SHIRTS[sim.paxShirt % PED_SHIRTS.size], PED_PANTS[sim.paxPants % PED_PANTS.size], 0.97f, look = pedLook(sim.paxShirt, sim.paxPants))
         }
         if (ts == CitySim.TAXI_PICKUP) { addCityMarker(sim.pick[3], sim.pick[4], 1f, 0.78f, 0.1f); addRouteTrail(sim, sim.pick[3], sim.pick[4], 1f, 0.8f, 0.15f) }
         if (ts == CitySim.TAXI_RIDING) { addCityMarker(sim.drop[3], sim.drop[4], 0.2f, 1f, 0.45f); addRouteTrail(sim, sim.drop[3], sim.drop[4], 0.25f, 1f, 0.5f) }
+        if (sim.runOn && !sim.runDone) {
+            val tx = sim.runTargetX(); val tz = sim.runTargetZ()
+            addCityMarker(tx, tz, 0.2f, 0.85f, 1f); addRouteTrail(sim, tx, tz, 0.3f, 0.85f, 1f)
+        }
     }
 
     private fun addCityMarker(x: Float, z: Float, r: Float, g: Float, b: Float) {
@@ -1605,7 +1613,8 @@ class GameRenderer(
      * [guard] raises both fists (fighting stance), [flinch] leans back after a hit.
      */
     private fun addPerson(x: Float, s: Float, yaw: Float, phase: Float, walk: Float, wave: Float, fall: Float, shirt: Int, pants: Int, scale: Float,
-                          punch: Float = 0f, kick: Float = 0f, guard: Float = 0f, flinch: Float = 0f, leftPunch: Boolean = false) {
+                          punch: Float = 0f, kick: Float = 0f, guard: Float = 0f, flinch: Float = 0f, leftPunch: Boolean = false,
+                          look: Int = 0) {
         val z = -s
         val sr = ((shirt shr 16) and 0xFF) / 255f; val sg = ((shirt shr 8) and 0xFF) / 255f; val sb = (shirt and 0xFF) / 255f
         val pr = ((pants shr 16) and 0xFF) / 255f; val pg = ((pants shr 8) and 0xFF) / 255f; val pb = (pants and 0xFF) / 255f
@@ -1614,7 +1623,7 @@ class GameRenderer(
         val cb = cos(bodyPitch); val sbp = sin(bodyPitch)
         val bob = abs(sin(phase)) * 0.045f * walk * (1f - fall)
         val by = bob + fall * 0.12f
-        torsoBatch.add(x, by, z, yaw, bodyPitch, 0f, scale, scale, scale, sr, sg, sb, 1f, 0f, 0f, 0f, 0f)
+        torsoBatches[look.coerceIn(0, Models.PERSON_LOOKS - 1)].add(x, by, z, yaw, bodyPitch, 0f, scale, scale, scale, sr, sg, sb, 1f, 0f, 0f, 0f, 0f)
         // joint world position from body-local (lx, ly): column0 * lx + column1 * ly
         val swing = sin(phase) * 0.62f * walk * (1f - fall)
         for (side in 0..1) {
@@ -1693,6 +1702,12 @@ class GameRenderer(
             val z = camZ - uz + 5f
             alphaSprites.add(x, y, z, size * (0.7f + h1), r, g, b, a)
         }
+    }
+
+    /** stable body type for a pedestrian / passenger from its clothing indices (~45 % men, 35 % women, 20 % older men) */
+    private fun pedLook(shirt: Int, pants: Int): Int {
+        val h = ((shirt * 7 + pants * 13) and 0x7FFFFFFF) % 20
+        return if (h < 9) 0 else if (h < 16) 1 else 2
     }
 
     private fun hash(n: Int): Float {
@@ -1952,7 +1967,8 @@ class GameRenderer(
         caliperBatch.draw()
         showroomBatch.draw()
         if (ready) {
-            torsoBatch.draw(); legBatch.draw(); armBatch.draw(); markerBatch.draw()
+            for (tb in torsoBatches) tb.draw()
+            legBatch.draw(); armBatch.draw(); markerBatch.draw()
             drawWorldOpaque(w)
         }
 

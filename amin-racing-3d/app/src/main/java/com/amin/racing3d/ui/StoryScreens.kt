@@ -115,6 +115,7 @@ class StoryScreen(host: GameHost) : Screen(host) {
                 GameData.MODE_DRIFT -> f(R.string.obj_drift, Lang.num(c.bronze.toInt()), Lang.num(c.timeLimit.toInt()))
                 GameData.MODE_CHALLENGE -> f(R.string.obj_challenge, Lang.num(c.bronze.toInt()), Lang.num(c.timeLimit.toInt()))
                 GameData.MODE_POLICE -> f(R.string.obj_police, Lang.num(c.goal.toInt()))
+                GameData.MODE_CITY_RUN -> f(R.string.obj_cityrun, Lang.num(c.goal.toInt()))
                 else -> f(R.string.obj_score, Lang.num(c.goal.toInt()))
             }
         }

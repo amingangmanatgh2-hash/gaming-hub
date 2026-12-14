@@ -526,6 +526,7 @@ class HudView(context: Context, private val world: World, private val input: Inp
     private fun phoneAvailable(): Boolean {
         val st = world.hudState
         return (world.mode == GameData.MODE_ENDLESS || GameData.isOpenWorld(world.mode)) && world.cfg.missionId < 0 &&
+            world.mode != GameData.MODE_CITY_RUN &&
             (st == World.STATE_RACING || st == World.STATE_CRASHED)
     }
 
@@ -630,7 +631,7 @@ class HudView(context: Context, private val world: World, private val input: Inp
     private fun scoreHidden(): Boolean {
         val m = world.mode
         return m == GameData.MODE_STREET || m == GameData.MODE_TIME_TRIAL || m == GameData.MODE_POLICE || m == GameData.MODE_FREE ||
-            m == GameData.MODE_TAXI || m == GameData.MODE_COIN_RUSH || world.mp != null
+            m == GameData.MODE_TAXI || m == GameData.MODE_COIN_RUSH || m == GameData.MODE_CITY_RUN || world.mp != null
     }
 
     /** writes m:ss.t into [chars] at [start]; returns the new length */
@@ -1668,6 +1669,80 @@ class HudView(context: Context, private val world: World, private val input: Inp
     }
 
     /** Minimap, taxi request / job card with accept–decline, route arrow, district banner, passenger subtitles. */
+    /** route arrow (top centre) towards the next junction of the planned route */
+    private fun drawRouteArrow(canvas: Canvas, sim: CitySim, w: Float, top: Float, acc: Int) {
+        val turn = mapPainter.routeTurn(sim)
+        if (turn != null && !sim.onFoot) {
+            val acx = w / 2; val acy = top + (if (scoreHidden() && world.mp == null) 34f else 92f) * d
+            canvas.save(); canvas.translate(acx, acy); canvas.rotate(Math.toDegrees(-turn.toDouble()).toFloat())
+            val s = 16f * d
+            path.rewind()
+            path.moveTo(0f, -s); path.lineTo(s * 0.8f, s * 0.2f); path.lineTo(s * 0.3f, s * 0.2f); path.lineTo(s * 0.3f, s)
+            path.lineTo(-s * 0.3f, s); path.lineTo(-s * 0.3f, s * 0.2f); path.lineTo(-s * 0.8f, s * 0.2f); path.close()
+            pFill.color = 0xAA000000.toInt(); canvas.drawCircle(0f, 0f, s * 1.35f, pFill)
+            pFill.color = acc; canvas.drawPath(path, pFill)
+            canvas.restore()
+        }
+    }
+
+    private var runSeqSeen = -1
+    private var runFlashAt = 0L
+
+    /** City Run card: checkpoint n of N, where it is, distance by road, the clock; flash on each checkpoint */
+    private fun drawRunCard(canvas: Canvas, sim: CitySim, cx0: Float, cy0: Float, cw: Float, tx: Float, al: Paint.Align,
+                            ax: Float, alOpp: Paint.Align, w: Float, h: Float, top: Float, now: Long) {
+        val fa = Lang.isFa
+        val acc = Ui.CYAN
+        val ch = 82f * d
+        rect.set(cx0, cy0, cx0 + cw, cy0 + ch)
+        pFill.color = 0xCC0B0F1C.toInt(); canvas.drawRoundRect(rect, 14f * d, 14f * d, pFill)
+        pStroke.strokeWidth = 1.6f * d; pStroke.color = Ui.withAlpha(acc, 0xAA)
+        canvas.drawRoundRect(rect, 14f * d, 14f * d, pStroke)
+        rect.set(cx0, cy0 + 10f * d, cx0 + 4f * d, cy0 + ch - 10f * d)
+        pFill.color = acc; canvas.drawRoundRect(rect, 2f * d, 2f * d, pFill)
+        pText.textAlign = al; pText.textSize = 13f * d; pText.color = acc
+        val n = sim.runIndex + 1
+        canvas.drawText("🏁 " + t2("ایست ", "Checkpoint ") + Lang.num(n) + t2(" از ", " of ") + Lang.num(sim.runCount), tx, cy0 + 20f * d, pText)
+        pSmall.textAlign = alOpp; pSmall.textSize = 11f * d; pSmall.color = Ui.DIM
+        val ti = sim.runIndex.coerceAtMost(sim.runCount - 1) * 5
+        canvas.drawText(City.placeName(sim.runPts[ti], sim.runPts[ti + 1], fa), ax, cy0 + 20f * d, pSmall)
+        pBig.textAlign = al; pBig.textSize = 19f * d; pBig.color = Ui.TEXT
+        canvas.drawText(cityDist(sim.routeDist), tx, cy0 + 44f * d, pBig)
+        val left = world.hudTime
+        val kk = writeClock(left, 0)
+        pText.textAlign = al; pText.textSize = 15f * d
+        pText.color = if (left < 15f) Ui.withAlpha(Ui.RED, (170 + 85 * sin(now / 120.0)).toInt().coerceIn(0, 255)) else Ui.YELLOW
+        canvas.drawText(chars, 0, kk, tx, cy0 + 70f * d, pText)
+        // progress dots
+        val dotR = 3.2f * d
+        for (i in 0 until sim.runCount) {
+            val k = if (fa) i else sim.runCount - 1 - i
+            val x = ax + (if (fa) 1f else -1f) * (dotR + k * dotR * 3f)
+            pFill.color = if (i < sim.runIndex) Ui.GREEN else if (i == sim.runIndex) acc else Ui.withAlpha(Ui.TEXT, 0x44)
+            canvas.drawCircle(x, cy0 + 66f * d, dotR, pFill)
+        }
+        drawRouteArrow(canvas, sim, w, top, acc)
+        // checkpoint flash
+        if (runSeqSeen < 0) runSeqSeen = sim.runSeq
+        if (sim.runSeq != runSeqSeen) { runSeqSeen = sim.runSeq; runFlashAt = now }
+        val age = now - runFlashAt
+        if (runFlashAt != 0L && age < 1600L) {
+            val a = if (age < 1100L) 1f else (1600L - age) / 500f
+            pText.textAlign = Paint.Align.CENTER; pText.textSize = 24f * d
+            pText.color = Ui.withAlpha(Ui.GREEN, (255 * a).toInt())
+            pText.setShadowLayer(10f * d, 0f, 0f, Ui.withAlpha(Ui.GREEN, (200 * a).toInt()))
+            canvas.drawText(sCheckpoint, w / 2, h * 0.24f, pText)
+            pText.clearShadowLayer()
+        }
+        if (sim.routeDist < 60f && world.hudSpeed > 8) {
+            pText.textAlign = Paint.Align.CENTER; pText.textSize = 14f * d
+            pText.color = Ui.withAlpha(acc, (180 + 75 * sin(now / 140.0)).toInt().coerceIn(0, 255))
+            pText.setShadowLayer(6f * d, 0f, 0f, 0xFF000000.toInt())
+            canvas.drawText(t2("از وسط نشانه رد شو!", "Drive through the marker!"), w / 2, h * 0.31f, pText)
+            pText.clearShadowLayer()
+        }
+    }
+
     private fun drawCity(canvas: Canvas, w: Float, h: Float, now: Long) {
         val st = world.hudState
         if (st != World.STATE_RACING) { offerShown = false; return }
@@ -1751,7 +1826,8 @@ class HudView(context: Context, private val world: World, private val input: Inp
         val ax = if (fa) cx0 + 14f * d else cx0 + cw - 14f * d
         val alOpp = if (fa) Paint.Align.LEFT else Paint.Align.RIGHT
         offerShown = false
-        when (ts) {
+        if (sim.runOn && !sim.runDone) drawRunCard(canvas, sim, cx0, cy0, cw, tx, al, ax, alOpp, w, h, top, now)
+        else when (ts) {
             CitySim.TAXI_SEARCH -> {
                 rect.set(cx0, cy0, cx0 + cw, cy0 + 34f * d)
                 pFill.color = 0xAA0B0F1C.toInt(); canvas.drawRoundRect(rect, 12f * d, 12f * d, pFill)
@@ -1833,19 +1909,7 @@ class HudView(context: Context, private val world: World, private val input: Inp
                     pText.textAlign = alOpp; pText.color = Ui.YELLOW
                     canvas.drawText("≈" + Lang.num(sim.fareEstimate), ax, cy0 + 44f * d, pText)
                 }
-                // route arrow (top centre)
-                val turn = mapPainter.routeTurn(sim)
-                if (turn != null && !sim.onFoot) {
-                    val acx = w / 2; val acy = top + (if (scoreHidden() && world.mp == null) 34f else 92f) * d
-                    canvas.save(); canvas.translate(acx, acy); canvas.rotate(Math.toDegrees(-turn.toDouble()).toFloat())
-                    val s = 16f * d
-                    path.rewind()
-                    path.moveTo(0f, -s); path.lineTo(s * 0.8f, s * 0.2f); path.lineTo(s * 0.3f, s * 0.2f); path.lineTo(s * 0.3f, s)
-                    path.lineTo(-s * 0.3f, s); path.lineTo(-s * 0.3f, s * 0.2f); path.lineTo(-s * 0.8f, s * 0.2f); path.close()
-                    pFill.color = 0xAA000000.toInt(); canvas.drawCircle(0f, 0f, s * 1.35f, pFill)
-                    pFill.color = acc; canvas.drawPath(path, pFill)
-                    canvas.restore()
-                }
+                drawRouteArrow(canvas, sim, w, top, acc)
                 if (sim.routeDist < 45f && world.hudSpeed > 8) {
                     pText.textAlign = Paint.Align.CENTER; pText.textSize = 15f * d
                     pText.color = Ui.withAlpha(acc, (180 + 75 * sin(now / 140.0)).toInt().coerceIn(0, 255))

@@ -114,7 +114,7 @@ object StoryScenes {
         ),
         // 8 — Night Rain
         arrayOf(
-            n("— شب بارانی. منطقهٔ صنعتی. دودکش‌ها در مه —", "— A rainy night. The industrial zone. Chimneys in the mist —"),
+            n("— شب بارانی در گلرخ. نور نئون‌ها در چاله‌های آب —", "— A rainy night in Golrokh. Neon light in the puddles —"),
             Line(KAVEH, "هی، رفیق. ماشینی که بهت دادم… ترمزهاش رو عوض کن. شاهین تو بارون عمداً جلوی آدم ترمز می‌کنه.", "Hey, friend. That car I gave you… change its brakes. Shahin brakes in front of people in the rain on purpose.", cond = "kaveh=2"),
             Line(LEILA, "…کاوه داره کمکمون می‌کنه؟ دنیا داره عوض می‌شه.", "…Kaveh is helping us? The world is changing.", MOOD_SURPRISED, cond = "kaveh=2"),
             Line(LEILA, "این اولین باره که شاهین شخصاً پیدا می‌شه. آروم بمون. هر کاری کرد، تو جواب نده.", "This is the first time Shahin shows up in person. Stay calm. Whatever he does, don't answer.")

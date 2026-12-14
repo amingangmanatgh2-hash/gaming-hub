@@ -269,6 +269,10 @@ shot 85-mode-speed-trap
 demo 10 --es demo race --ei mode 11 --ei env 0 --ei tod 1 --ei weather 0 --ei car 31 --ei gfx 2 --ez autogas true --ei control 1
 shot 86-mode-coin-rush
 alive new-modes
+# build 8: City Run (checkpoints across Golrokh, route arrow, trail and marker)
+demo 12 --es demo race --ei mode 12 --ei env 0 --ei tod 1 --ei weather 0 --ei car 29 --ei gfx 2 --ez autogas false --ei control 1
+shot 87-city-run
+alive city-run
 alive v23-ui || exit 1
 
 # ---------------------------------------------------------------- v2.3: local multiplayer

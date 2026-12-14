@@ -1299,34 +1299,106 @@ object Models {
     private const val SKIN = 0xFFC9946E.toInt()
     private const val HAIR = 0xFF2A1E18.toInt()
 
-    fun personTorso(): Mesh {
+    /** v2.5 (build 8): three body types so a crowd doesn't look cloned.
+     *  0 = young man (open jacket over a T-shirt), 1 = woman (headscarf + manteau),
+     *  2 = older man (beard, flat cap, buttoned coat). Tinted part = jacket / manteau / coat. */
+    const val PERSON_LOOKS = 3
+
+    fun personTorso(look: Int = 0): Mesh {
         val b = MeshBuilder()
-        // belt / hips (dark denim)
+        val skin = when (look) { 1 -> 0xFFD7A887.toInt(); 2 -> 0xFFB98463.toInt(); else -> SKIN }
+        // belt / hips
         b.color(0xFF262A33.toInt(), 0f, 0, 0.1f)
         b.taper(-0.17f, 0.17f, -0.1f, 0.1f, 0.86f, -0.18f, 0.18f, -0.11f, 0.11f, 1.0f)
-        // shirt: waist → chest → shoulders
+        // body: waist → chest → shoulders (tinted), slightly narrower for the woman
+        val sh = if (look == 1) 0.225f else 0.25f
         b.color(WHITE, 1f, 0, 0.12f)
-        b.taper(-0.18f, 0.18f, -0.11f, 0.11f, 0.98f, -0.21f, 0.21f, -0.13f, 0.12f, 1.28f)
-        b.taper(-0.21f, 0.21f, -0.13f, 0.12f, 1.28f, -0.25f, 0.25f, -0.12f, 0.11f, 1.44f)
-        b.taper(-0.25f, 0.25f, -0.12f, 0.11f, 1.44f, -0.12f, 0.12f, -0.07f, 0.07f, 1.5f)
-        // collar
-        b.color(0xFFE8E8E8.toInt(), 0f, 0, 0.1f)
-        b.box(0f, 1.49f, -0.02f, 0.16f, 0.03f, 0.12f)
-        // neck + head
-        b.color(SKIN, 0f, 0, 0.15f)
+        if (look == 1) {
+            // manteau: flares from the chest to mid-thigh (the legs swing inside it)
+            b.taper(-0.2f, 0.2f, -0.13f, 0.13f, 0.66f, -0.17f, 0.17f, -0.11f, 0.11f, 1.0f)
+        }
+        b.taper(-0.18f, 0.18f, -0.11f, 0.11f, 0.98f, -0.2f, 0.2f, -0.13f, 0.12f, 1.28f)
+        b.taper(-0.2f, 0.2f, -0.13f, 0.12f, 1.28f, -sh, sh, -0.12f, 0.11f, 1.44f)
+        b.taper(-sh, sh, -0.12f, 0.11f, 1.44f, -0.12f, 0.12f, -0.07f, 0.07f, 1.5f)
+        // rounded shoulders + chest so the silhouette isn't a box
+        b.blob(-sh + 0.05f, 1.42f, -0.005f, 0.075f, 0.065f, 0.11f, 4, 8, 0f, 11)
+        b.blob(sh - 0.05f, 1.42f, -0.005f, 0.075f, 0.065f, 0.11f, 4, 8, 0f, 12)
+        b.blob(0f, 1.3f, -0.03f, 0.17f, 0.13f, 0.1f, 4, 10, 0f, 13)
+        when (look) {
+            0 -> {
+                // T-shirt showing between the open jacket, plus the jacket's lapels and zip line
+                b.color(0xFFE9E6DF.toInt(), 0f, 0, 0.08f)
+                b.taper(-0.07f, 0.07f, -0.137f, -0.12f, 0.99f, -0.085f, 0.085f, -0.142f, -0.12f, 1.42f, true, false)
+                b.color(0xFF1E2128.toInt(), 0f, 0, 0.3f)
+                b.box(-0.083f, 1.2f, -0.137f, 0.012f, 0.42f, 0.01f)
+                b.box(0.083f, 1.2f, -0.137f, 0.012f, 0.42f, 0.01f)
+            }
+            1 -> {
+                // buttons + belt of the manteau
+                b.color(0xFF2A2420.toInt(), 0f, 0, 0.4f)
+                for (k in 0 until 4) b.box(0f, 1.36f - k * 0.13f, -0.137f, 0.018f, 0.018f, 0.01f)
+                b.box(0f, 1.0f, 0f, 0.37f, 0.035f, 0.245f)
+            }
+            else -> {
+                // collared shirt + coat buttons
+                b.color(0xFFDCD7CC.toInt(), 0f, 0, 0.08f)
+                b.taper(-0.045f, 0.045f, -0.137f, -0.12f, 1.3f, -0.07f, 0.07f, -0.14f, -0.12f, 1.46f, true, false)
+                b.color(0xFF2A2420.toInt(), 0f, 0, 0.4f)
+                for (k in 0 until 3) b.box(0f, 1.24f - k * 0.12f, -0.137f, 0.018f, 0.018f, 0.01f)
+            }
+        }
+        // neck + head (smoother than before: 8 rings x 12 segments)
+        b.color(skin, 0f, 0, 0.15f)
         b.cylinderY(0f, 1.46f, 0f, 0.055f, 0.05f, 0.1f, 8)
-        b.blob(0f, 1.66f, -0.005f, 0.105f, 0.125f, 0.115f, 6, 10, 0f, 1)
-        b.box(0f, 1.63f, -0.12f, 0.035f, 0.05f, 0.03f)     // nose
-        b.box(-0.105f, 1.65f, 0f, 0.025f, 0.05f, 0.04f)    // ears
-        b.box(0.105f, 1.65f, 0f, 0.025f, 0.05f, 0.04f)
-        // eyes
-        b.color(0xFF141414.toInt(), 0f, 0, 0.6f)
-        b.box(-0.04f, 1.68f, -0.108f, 0.025f, 0.018f, 0.01f)
-        b.box(0.04f, 1.68f, -0.108f, 0.025f, 0.018f, 0.01f)
-        // hair cap
-        b.color(HAIR, 0f, 0, 0.25f)
-        b.blob(0f, 1.73f, 0.012f, 0.112f, 0.075f, 0.122f, 5, 10, 0f, 2)
-        b.box(0f, 1.7f, 0.08f, 0.2f, 0.1f, 0.06f)
+        b.blob(0f, 1.66f, -0.005f, 0.102f, 0.125f, 0.113f, 8, 12, 0f, 1)
+        b.blob(0f, 1.612f, -0.07f, 0.06f, 0.045f, 0.05f, 4, 8, 0f, 4)          // jaw / chin
+        b.box(0f, 1.635f, -0.118f, 0.028f, 0.045f, 0.03f)                       // nose
+        if (look != 1) {
+            b.blob(-0.103f, 1.65f, 0f, 0.016f, 0.03f, 0.024f, 3, 6, 0f, 5)      // ears
+            b.blob(0.103f, 1.65f, 0f, 0.016f, 0.03f, 0.024f, 3, 6, 0f, 6)
+        }
+        // eyes: white + dark iris, brows and mouth give the face an expression
+        b.color(0xFFF1EDE6.toInt(), 0f, 0, 0.5f)
+        b.box(-0.04f, 1.682f, -0.106f, 0.03f, 0.017f, 0.008f)
+        b.box(0.04f, 1.682f, -0.106f, 0.03f, 0.017f, 0.008f)
+        b.color(0xFF2B1C12.toInt(), 0f, 0, 0.7f)
+        b.box(-0.04f, 1.682f, -0.111f, 0.015f, 0.016f, 0.006f)
+        b.box(0.04f, 1.682f, -0.111f, 0.015f, 0.016f, 0.006f)
+        val brow = if (look == 2) 0xFF8E8A84.toInt() else HAIR
+        b.color(brow, 0f, 0, 0.2f)
+        b.box(-0.042f, 1.708f, -0.108f, 0.036f, 0.009f, 0.01f)
+        b.box(0.042f, 1.708f, -0.108f, 0.036f, 0.009f, 0.01f)
+        b.color(0xFF8A4B3E.toInt(), 0f, 0, 0.3f)
+        b.box(0f, 1.592f, -0.108f, 0.04f, 0.009f, 0.008f)
+        when (look) {
+            0 -> {
+                // short hair with a fade, styled up at the front
+                b.color(HAIR, 0f, 0, 0.25f)
+                b.blob(0f, 1.735f, 0.012f, 0.11f, 0.07f, 0.12f, 5, 12, 0f, 2)
+                b.blob(0f, 1.76f, -0.06f, 0.075f, 0.035f, 0.05f, 3, 8, 0f, 7)
+                b.box(0f, 1.69f, 0.085f, 0.2f, 0.11f, 0.05f)
+            }
+            1 -> {
+                // headscarf framing the face, falling onto the shoulders
+                b.color(0xFF1F2433.toInt(), 0f, 0, 0.12f)
+                b.blob(0f, 1.69f, 0.018f, 0.125f, 0.135f, 0.13f, 6, 12, 0f, 8)
+                b.taper(-0.12f, 0.12f, -0.07f, 0.14f, 1.44f, -0.105f, 0.105f, -0.04f, 0.12f, 1.62f, true, false)
+                b.box(0f, 1.47f, -0.05f, 0.27f, 0.05f, 0.2f)
+                // a strand of hair at the forehead
+                b.color(HAIR, 0f, 0, 0.25f)
+                b.box(0.02f, 1.745f, -0.105f, 0.09f, 0.022f, 0.02f)
+            }
+            else -> {
+                // grey beard + moustache, flat cap
+                b.color(0xFF9A958D.toInt(), 0f, 0, 0.15f)
+                b.blob(0f, 1.6f, -0.07f, 0.085f, 0.06f, 0.06f, 4, 10, 0f, 9)
+                b.box(0f, 1.608f, -0.112f, 0.06f, 0.014f, 0.012f)
+                b.box(0f, 1.66f, 0.09f, 0.19f, 0.06f, 0.04f)
+                b.color(0xFF4A4036.toInt(), 0f, 0, 0.15f)
+                b.blob(0f, 1.745f, 0.0f, 0.118f, 0.05f, 0.125f, 4, 12, 0f, 10)
+                b.taper(-0.1f, 0.1f, -0.2f, -0.06f, 1.735f, -0.09f, 0.09f, -0.19f, -0.06f, 1.75f)   // peak
+            }
+        }
         return b.build()
     }
 
@@ -1347,6 +1419,7 @@ object Models {
         val b = MeshBuilder()
         b.color(WHITE, 1f, 0, 0.1f)
         b.taper(-0.05f, 0.05f, -0.055f, 0.055f, -0.27f, -0.065f, 0.065f, -0.065f, 0.065f, 0.03f)   // sleeve
+        b.blob(0f, -0.005f, 0f, 0.07f, 0.065f, 0.07f, 4, 8, 0f, 14)                                  // shoulder cap
         b.color(SKIN, 0f, 0, 0.15f)
         b.taper(-0.04f, 0.04f, -0.042f, 0.042f, -0.55f, -0.047f, 0.047f, -0.048f, 0.048f, -0.26f)   // forearm
         b.blob(0f, -0.6f, 0f, 0.045f, 0.06f, 0.05f, 4, 8, 0f, 3)                                      // hand

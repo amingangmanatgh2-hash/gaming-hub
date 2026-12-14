@@ -972,8 +972,8 @@ class MainActivity : Activity(), GameHost, GameListener, RendererCallbacks, HudV
         val levelBefore = save.level()
         save.recordRun(score, distance, near, topSpeed)
         // street races / time trials only count on the leaderboard when they were finished
-        val counts = extra == null || GameData.isOpenWorld(mode) ||
-            !((mode == GameData.MODE_STREET || mode == GameData.MODE_TIME_TRIAL) && !extra.success)
+        val counts = extra == null || (GameData.isOpenWorld(mode) && mode != GameData.MODE_CITY_RUN) ||
+            !((mode == GameData.MODE_STREET || mode == GameData.MODE_TIME_TRIAL || mode == GameData.MODE_CITY_RUN) && !extra.success)
         val record = counts && score > 0 && save.submitScore(mode, ScoreEntry(score, car, env, distance.toInt(), System.currentTimeMillis()))
         if (extra != null && currentMission < 0) save.submitMedal(mode, extra.medal)
         // story: pass/fail, one-time reward and car unlock

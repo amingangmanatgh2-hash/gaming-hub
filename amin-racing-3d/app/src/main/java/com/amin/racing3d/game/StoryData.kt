@@ -82,16 +82,19 @@ object StoryData {
     val missions: Array<Mission> = arrayOf(
         // ================================================================ chapter 1
         Mission(0, "اولین قدم", "First Step",
-            cfg(GameData.MODE_ENDLESS, GameData.ENV_CITY, GameData.TOD_DAY, GameData.W_CLEAR, goal = 1500f, id = 0),
+            // build 8: played in the open city of Golrokh (4 checkpoints, generous clock)
+            cfg(GameData.MODE_CITY_RUN, GameData.ENV_CITY, GameData.TOD_DAY, GameData.W_CLEAR, goal = 4f,
+                gold = 0.30f, silver = 0.15f, bronze = 0.001f, time = 115f, id = 0),
             600, -1, 0,
             arrayOf(
                 Line(REZA, "پس تو همونی هستی که لیلا ازش حرف می‌زد. این گاراژ سی ساله مال منه… ولی شاید دیگه نباشه.", "So you're the one Leila told me about. This garage has been mine for thirty years… maybe not for long."),
                 Line(LEILA, "یه گروه به اسم «تاج شب» می‌خوان گاراژ رو بگیرن. هر کی تو مسابقه‌هاشون ببازه، همه‌چیزش رو می‌ده.", "A crew called the Night Crown wants the garage. Whoever loses their races loses everything."),
-                Line(REZA, "قبل از هر چیز باید ببینم رانندگی بلدی. برو تو ترافیک شهر و ۱۵۰۰ امتیاز بگیر. تصادف نکن.", "First I need to see you drive. Hit the city traffic and score 1,500 points. Don't crash."),
+                Line(REZA, "قبل از هر چیز باید ببینم شهر رو می‌شناسی یا نه. چهار جا تو گلرخ برات علامت زدم: قطعه‌فروشی، رنگ‌کاری، لاستیک‌فروشی و قهوه‌خونهٔ سر بلوار.", "First I need to see if you know the city. I've marked four places in Golrokh: the parts shop, the paint shop, the tyre shop and the café on the boulevard."),
+                Line(LEILA, "فلش بالای صفحه و نقطه‌های روی آسفالت راه رو نشون می‌دن. لازم نیست وایستی؛ فقط از وسط نشانه‌ها رد شو.", "The arrow at the top and the dots on the road show the way. No need to stop — just drive through the markers."),
                 Line(PLAYER, "ماشین گرمه. بریم.", "Engine's warm. Let's go.")
             ),
-            Line(REZA, "بد نبود. دست‌هات آرومه. این یعنی می‌شه روت حساب کرد.", "Not bad. Calm hands. That means I can count on you."),
-            Line(REZA, "عجله کردی. ترافیک شهر بخشنده نیست. دوباره امتحان کن.", "You rushed it. City traffic doesn't forgive. Try again.")),
+            Line(REZA, "به‌موقع رسیدی و یه خط هم رو ماشین نیفتاد. این یعنی می‌شه روت حساب کرد.", "On time, and not a scratch on the car. That means I can count on you."),
+            Line(REZA, "دیر کردی. تو این شهر کسی منتظر نمی‌مونه. دوباره امتحان کن.", "Too late. Nobody waits in this city. Try again.")),
         Mission(0, "نبض شهر", "City Pulse",
             cfg(GameData.MODE_CHALLENGE, GameData.ENV_CITY, GameData.TOD_SUNSET, GameData.W_CLEAR,
                 gold = 26f, silver = 20f, bronze = 15f, time = 75f, id = 1),
@@ -163,16 +166,18 @@ object StoryData {
                 Line(KAVEH, "اگه بردی، می‌گم شاهین کجاست. اگه باختی، ماشینت مال من.", "Win, and I tell you where Shahin is. Lose, and your car is mine."),
                 Line(LEILA, "ماشین کاوه تو خط مستقیم وحشیه. از نیترو درست استفاده کن.", "Kaveh's car is a beast on the straights. Use your nitro wisely.")
             ),
-            Line(KAVEH, "…منطقهٔ صنعتی، شب بارانی. شاهین اون‌جا منتظر کسیه که جرئت داشته باشه. ماشینم هم مال تو — قول، قوله.", "…The industrial zone, a rainy night. Shahin waits there for anyone brave enough. And my car is yours — a deal's a deal."),
+            Line(KAVEH, "…گلرخ، یه شب بارونی. شاهین اون‌جا منتظر کسیه که جرئت داشته باشه. ماشینم هم مال تو — قول، قوله.", "…Golrokh, a rainy night. Shahin waits there for anyone brave enough. And my car is yours — a deal's a deal."),
             Line(KAVEH, "آهن خم نمی‌شه.", "Iron doesn't bend.")),
         // ================================================================ chapter 3
         Mission(2, "باران شبانه", "Night Rain",
-            cfg(GameData.MODE_TWO_WAY, GameData.ENV_CITY, GameData.TOD_NIGHT, GameData.W_HEAVY_RAIN, goal = 4000f, id = 8),
+            // build 8: across the open city at night in heavy rain (6 checkpoints, tighter clock)
+            cfg(GameData.MODE_CITY_RUN, GameData.ENV_CITY, GameData.TOD_NIGHT, GameData.W_HEAVY_RAIN, goal = 6f,
+                gold = 0.30f, silver = 0.15f, bronze = 0.001f, time = 98f, id = 8),
             2000, -1, 0,
             arrayOf(
                 Line(SHAHIN, "پس تو همونی که رضای پیر روش شرط بسته. خوبه. دوست دارم اول بترسونمت.", "So you're the one old Reza bet on. Good. I like to scare people first."),
-                Line(SHAHIN, "خیابون دوطرفه، بارون شدید. ۴۰۰۰ امتیاز بگیر. اگه نتونی، اصلاً لیاقت مسابقه با منو نداری.", "Two-way street, heavy rain. Score 4,000. If you can't, you don't deserve to race me."),
-                Line(REZA, "لاین مخالف امتیاز دو برابر داره… ولی تو بارون، ترمز تقریباً هیچ کاری نمی‌کنه.", "The oncoming lane pays double… but in this rain, your brakes barely work.")
+                Line(SHAHIN, "شش جا تو گلرخ، زیر همین بارون. بچه‌های من سر هر کدوم منتظرن. قبل از تموم شدن وقت به همه برس، وگرنه لیاقت مسابقه با منو نداری.", "Six places across Golrokh, in this rain. My boys wait at each one. Reach them all before the clock runs out, or you don't deserve to race me."),
+                Line(REZA, "تو بارون ترمز تقریباً هیچ کاری نمی‌کنه. قبل از پیچ‌ها زودتر سرعت کم کن.", "In this rain your brakes barely work. Slow down earlier before the corners.")
             ),
             Line(SHAHIN, "جالبه. شاید ارزشش رو داشته باشی.", "Interesting. Maybe you're worth it."),
             Line(SHAHIN, "همونی که فکر می‌کردم. یه تازه‌کار.", "Just as I thought. A rookie.")),

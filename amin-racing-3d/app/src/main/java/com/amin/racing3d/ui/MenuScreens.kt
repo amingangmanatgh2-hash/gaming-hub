@@ -108,7 +108,7 @@ class MainMenuScreen(host: GameHost) : Screen(host) {
         class G(val icon: String, val t: Int, val s: Int, val modes: IntArray, val accent: Int, val badge: Boolean)
         val groups = arrayOf(
             G("🚦", R.string.menu_traffic, R.string.menu_traffic_sub, intArrayOf(GameData.MODE_TWO_WAY, GameData.MODE_ENDLESS, GameData.MODE_CHALLENGE, GameData.MODE_COIN_RUSH), Ui.CYAN, true),
-            G("🗺", R.string.mode_free, R.string.menu_free_sub, intArrayOf(GameData.MODE_FREE, GameData.MODE_TAXI), Ui.GREEN, true),
+            G("🗺", R.string.mode_free, R.string.menu_free_sub, intArrayOf(GameData.MODE_FREE, GameData.MODE_TAXI, GameData.MODE_CITY_RUN), Ui.GREEN, true),
             G("🏁", R.string.mode_street, R.string.menu_street_sub, intArrayOf(GameData.MODE_STREET), Ui.PINK, false),
             G("💨", R.string.mode_drift, R.string.menu_drift_sub, intArrayOf(GameData.MODE_DRIFT), 0xFFB388FF.toInt(), false),
             G("⏱", R.string.menu_time_trial, R.string.menu_time_trial_sub, intArrayOf(GameData.MODE_TIME_TRIAL, GameData.MODE_TIME_ATTACK, GameData.MODE_SPEED_TRAP), 0xFFFFB347.toInt(), true),
@@ -404,6 +404,7 @@ class ModeSelectScreen(
             GameData.MODE_POLICE -> str(R.string.obj_police)
             GameData.MODE_CHALLENGE -> str(R.string.obj_challenge, Lang.num(c.gold.toInt()), Lang.num(c.timeLimit.toInt()))
             GameData.MODE_SPEED_TRAP -> str(R.string.obj_speedtrap, Lang.num(c.timeLimit.toInt()), Lang.num(c.gold.toInt()))
+            GameData.MODE_CITY_RUN -> str(R.string.obj_cityrun, Lang.num(c.goal.toInt()))
             GameData.MODE_COIN_RUSH -> str(R.string.obj_coinrush, Lang.num(c.timeLimit.toInt()), Lang.num(c.gold.toInt()))
             else -> ""
         }
@@ -620,7 +621,9 @@ class PauseScreen(host: GameHost) : Screen(host) {
         p.gravity = Gravity.CENTER_HORIZONTAL
         p.addView(Ui.glowTitle(ctx, str(R.string.pause_title), 30f), Ui.lp(Ui.WRAP, bottomDp = 14f))
         p.addView(Ui.button(ctx, str(R.string.resume), Ui.GREEN, true, 19f) { host.resumeRace() }, Ui.lp())
-        if (GameData.isOpenWorld(save.selectedMode)) {
+        // the mode actually being played (a story mission can differ from the selected quick-play mode)
+        val playing = host.gameWorld.mode
+        if (GameData.isOpenWorld(playing) && playing != GameData.MODE_CITY_RUN) {
             // free roam: change car on the spot, or end the drive and collect the rewards
             p.addView(Ui.text(ctx, str(R.string.pause_change_car), 13f, Ui.CYAN, Ui.bold), Ui.lp(Ui.WRAP, topDp = 12f))
             val cars = Ui.hbox(ctx)
@@ -665,7 +668,7 @@ class GameOverScreen(host: GameHost, private val r: RunResult) : Screen(host) {
         p.gravity = Gravity.CENTER_HORIZONTAL
         val titleRes = when {
             r.reason == World.REASON_BUSTED -> R.string.busted
-            GameData.isOpenWorld(r.mode) -> R.string.drive_over
+            GameData.isOpenWorld(r.mode) && r.mode != GameData.MODE_CITY_RUN -> R.string.drive_over
             r.reason == World.REASON_FINISH || (r.success && r.reason == World.REASON_TIME) -> R.string.finished
             else -> R.string.gameover_title
         }

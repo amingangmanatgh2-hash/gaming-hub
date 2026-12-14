@@ -389,6 +389,9 @@
     <string name="res_drift_legendary">Legendary drifts</string>
     <string name="taxi_note">%1$s rides · %2$s coins earned</string>
     <string name="mode_taxi">Taxi</string>
+    <string name="mode_cityrun">City Run</string>
+    <string name="mode_cityrun_desc">Hit the checkpoints across Golrokh in order before the clock runs out. The arrow and the dots on the road show the way. A new course every time.</string>
+    <string name="obj_cityrun">Drive through %1$s checkpoints in the city before time runs out</string>
     <string name="mode_speedtrap">Speed Trap</string>
     <string name="mode_speedtrap_desc">Blast under the speed cameras as fast as you can. Every camera scores your speed; over 250 km/h scores ×1.5.</string>
     <string name="obj_speedtrap">%1$s s: camera score %2$s for gold</string>

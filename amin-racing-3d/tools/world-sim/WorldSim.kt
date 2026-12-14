@@ -66,6 +66,25 @@ fun main(args: Array<String>) {
         println("coinrush t=${t.toInt()} car=$car upg=$upg coins=${w.coinsCollected} medal=${w.medal} earned=${w.coinsEarned()}")
         if (w.isRacing) { fails++; println("FAIL coin rush never ends") }
     }
+    // City Run (World level): the clock is set from the course, standing still runs out of time = fail,
+    // and a story mission always gets the same course
+    run {
+        val inp = InputState(); val w = World(inp)
+        w.configureCar(0, 0, IntArray(GameData.NUM_UPG) { 0 })
+        w.startRace(GameData.defaultConfig(GameData.MODE_CITY_RUN, 0, 0, 0))
+        val limit = w.cityRunLimit
+        val okStart = w.city.runOn && w.city.runCount == 5 && limit > 60f && w.timeLeft == limit
+        var t = 0f
+        while (t < limit + 5f && w.isRacing) { w.update(1f / 60f); t += 1f / 60f }
+        println("cityrun: limit=${limit.toInt()} s length=${w.city.runLength.toInt()} m, idle → over=${!w.isRacing} success=${w.success} medal=${w.medal}")
+        if (!okStart || w.isRacing || w.success || w.medal != 0) { fails++; println("FAIL city run start/timeout") }
+        val m0 = com.amin.racing3d.game.StoryData.missions[0].config
+        val a = World(InputState()); a.configureCar(0, 0, IntArray(GameData.NUM_UPG)); a.startRace(m0)
+        val b = World(InputState()); b.configureCar(0, 0, IntArray(GameData.NUM_UPG)); b.startRace(m0)
+        val same = (0 until a.city.runCount * 5).all { a.city.runPts[it] == b.city.runPts[it] } && a.city.runCount == 4
+        println("cityrun: story mission 0 course repeatable=$same (${a.city.runCount} checkpoints, ${a.city.runLength.toInt()} m)")
+        if (!same) { fails++; println("FAIL story city course not repeatable") }
+    }
     println("runs=$runs fails=$fails")
     if (fails > 0) System.exit(1)
 }
