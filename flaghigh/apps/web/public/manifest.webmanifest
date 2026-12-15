@@ -1,0 +1,12 @@
+{
+  "name": "FlagHigh — Raise your city's flag",
+  "short_name": "FlagHigh",
+  "description": "Cities, countries, teams and users compete in a live global flag-raising race.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#070c18",
+  "theme_color": "#070c18",
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

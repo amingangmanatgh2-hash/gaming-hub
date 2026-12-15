@@ -1,0 +1,32 @@
+1
+00:00:00,150 --> 00:00:05,100
+Raise your city’s flag
+
+2
+00:00:05,400 --> 00:00:13,126
+A live global race
+Cities, countries, teams and users compete on a real world map.
+
+3
+00:00:13,426 --> 00:00:20,228
+One flag every 4 hours
+Every valid participation adds a point to your city. One per 4 hours.
+
+4
+00:00:20,528 --> 00:00:27,339
+Live leaderboard
+Watch your city, country, team and your own rank climb.
+
+5
+00:00:27,639 --> 00:00:33,992
+Build a team, take a challenge
+Create a team, invite friends and join timed challenges.
+
+6
+00:00:34,292 --> 00:00:41,266
+Challenges
+Timed competitions between cities, countries, teams and users
+
+7
+00:00:41,566 --> 00:00:47,350
+Raise your city’s flag

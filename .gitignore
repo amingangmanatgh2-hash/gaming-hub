@@ -24,3 +24,18 @@ amin-chess-ai/android/local.properties
 amin-chess-ai/android/.gradle/
 amin-chess-ai/release.keystore
 amin-chess-ai/*.keystore
+
+# FlagHigh local tooling & runtime data (not committed)
+flaghigh/.tools/
+flaghigh/.data/
+flaghigh/apps/web/dist/
+flaghigh/dist/
+flaghigh/FlagHigh_Promotion/**/*.mp4
+flaghigh/FlagHigh_Promotion/**/*.wav
+flaghigh/FlagHigh_Promotion/assets/frames/**/*.png
+flaghigh/FlagHigh_Promotion/assets/screenshots/*.jpg
+flaghigh/tests/e2e/screenshots/*.png
+
+# Python runtime cache
+__pycache__/
+*.py[cod]

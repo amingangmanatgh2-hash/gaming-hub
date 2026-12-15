@@ -1,0 +1,32 @@
+1
+00:00:00,150 --> 00:00:05,228
+Hissez le drapeau de votre ville
+
+2
+00:00:05,528 --> 00:00:13,410
+Une course mondiale en direct
+Villes, pays, équipes et utilisateurs s’affrontent sur une vraie carte du monde.
+
+3
+00:00:13,710 --> 00:00:20,624
+Un drapeau toutes les 4 heures
+Chaque participation valide ajoute un point à votre ville. Une toutes les 4 heures.
+
+4
+00:00:20,924 --> 00:00:27,507
+Classement en direct
+Suivez votre ville, votre pays, votre équipe et votre propre rang.
+
+5
+00:00:27,807 --> 00:00:34,320
+Créez une équipe, relevez un défi
+Formez une équipe, invitez vos amis et rejoignez des défis chronométrés.
+
+6
+00:00:34,620 --> 00:00:41,133
+Défis
+Compétitions chronométrées entre villes, pays, équipes et utilisateurs
+
+7
+00:00:41,433 --> 00:00:47,350
+Hissez le drapeau de votre ville
