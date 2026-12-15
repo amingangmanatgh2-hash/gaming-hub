@@ -926,9 +926,13 @@
   }
   $('mTest').onclick = () => guard($('mTest'), async () => {
     $('mErr').textContent = '';
-    const r = await api('/mail/test', { method: 'POST', body: { to: $('mTo').value } });
-    if (r.ok) toast('✅ ایمیل آزمایشی فرستاده شد — صندوق ورودی (و Spam) را نگاه کن');
-    else $('mErr').textContent = '❌ ارسال نشد: ' + (r.error || '') + (/535|534|Username and Password/i.test(r.error || '') ? ' — آدرس Gmail یا App password اشتباه است (رمز معمولی Gmail کار نمی‌کند، باید App password باشد).' : '');
+    let err = '';
+    try { await api('/mail/test', { method: 'POST', body: { to: $('mTo').value } }); } catch (e) { err = e.message || String(e); }
+    if (!err) { toast('✅ ایمیل آزمایشی فرستاده شد — صندوق ورودی (و Spam) را نگاه کن'); return; }
+    const hint = /535|534|Username and Password|BadCredentials/i.test(err) ? ' — آدرس Gmail یا App password اشتباه است. رمز معمولی Gmail کار نمی‌کند؛ باید «App password» شانزده‌حرفی باشد.'
+      : /no e-mail provider/i.test(err) ? ' — هنوز GMAIL_ADDRESS و GMAIL_APP_PASSWORD در Secrets گذاشته نشده (یا بعد از گذاشتن، workflow سرور دوباره اجرا نشده).'
+      : /BAD_EMAIL|valid e-mail/i.test(err) ? ' — آدرس گیرنده درست نیست.' : '';
+    $('mErr').textContent = '❌ ارسال نشد: ' + err + hint;
   });
 
   // ---------------- game settings
