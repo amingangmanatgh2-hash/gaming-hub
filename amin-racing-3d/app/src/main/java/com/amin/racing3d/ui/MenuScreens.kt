@@ -383,6 +383,8 @@ class ModeSelectScreen(
     private val modes: IntArray = intArrayOf(GameData.MODE_TWO_WAY, GameData.MODE_ENDLESS, GameData.MODE_CHALLENGE),
     private val titleRes: Int = R.string.modes_title
 ) : Screen(host) {
+    // list pages hide most of the garage scene so the cards read cleanly
+    override val dim = 0.82f
     private var mode = save.selectedMode.let { if (it in modes) it else modes[0] }
     private var env = save.selectedEnv.let { if (it in GameData.envs.indices && save.isEnvUnlocked(it)) it else 0 }
     private var tod = save.selectedTod
@@ -424,7 +426,8 @@ class ModeSelectScreen(
 
     private fun buildPage(): View = page(str(titleRes), 760f) { col ->
         // ---- modes
-        col.addView(sectionTitle(str(R.string.modes_title)), Ui.lp())
+        // the page header already says "choose mode"; only label the row when the header differs
+        if (titleRes != R.string.modes_title) col.addView(sectionTitle(str(R.string.modes_title)), Ui.lp())
         val modeRow = if (portrait) Ui.vbox(ctx) else Ui.hbox(ctx, Gravity.TOP)
         val palette = intArrayOf(Ui.CYAN, Ui.PINK, Ui.YELLOW)
         for ((idx, m) in modes.withIndex()) {
@@ -571,6 +574,7 @@ class ModeSelectScreen(
 
 // =====================================================================================
 class ScoresScreen(host: GameHost) : Screen(host) {
+    override val dim = 0.82f
     private var mode = save.selectedMode
     private lateinit var list: LinearLayout
 

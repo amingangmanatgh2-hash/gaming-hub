@@ -3,6 +3,44 @@
 Players always see version **1.0.0**. Builds are told apart by `versionCode`. Internal release
 numbers appear only in git tags (`amin-racing-v<internal>`).
 
+## Build 9 — internal 2.6.0 (`amin-racing-v2.6.0`)
+
+### Main menu
+- Nothing overlaps any more on phones that are only ~360 dp tall: the six shortcuts (garage, story,
+  progress, gift code, multiplayer, account) are compact tiles in two rows of three, the mode cards
+  at the bottom are shorter, and the version moved into the header of the mode strip.
+- The "3D" logo is a pink→purple chip that stays readable on any background.
+
+### Settings
+- New layout: a tab rail (General · Graphics · Sound · Updates & about) with each group in its own
+  card with an icon. On narrow screens the tabs sit on top. The last tab you opened is remembered.
+- The settings, controls, account and gift-code pages darken the 3D scene behind them much more,
+  so the text is easy to read. Same for mode select and the scoreboard.
+- "Reset progress" is in its own red card with the warning shown up front.
+- The credits line no longer claims the game is "fully offline" (accounts and gift codes use the
+  internet).
+
+### Mode select
+- No more duplicated "choose mode" title; the garage scene no longer shows through the cards.
+
+### Admin panel — the vault (گاوصندوق)
+- Redesigned: a lock that opens and closes, the state in words, a live auto-lock countdown with
+  "+15 minutes" and "lock now", and counts of accounts with and without stored contact info.
+- Wrong second password: a clear red message right under the field (and a hint that it is the
+  *second* password, not the panel login), instead of a toast that disappeared.
+- Unlock pops up right on the player page; the e-mail and phone appear in place.
+- Stays open for its 15 minutes across a page refresh or a mobile tab reload. The unwrapped key is
+  kept as a non-extractable browser key, so even page scripts cannot read it out. Logging out locks
+  it at once.
+- Changing the second password now asks for the current one.
+- Accounts created **before** the vault existed had no stored e-mail, so they always showed
+  "not stored". Now the e-mail is sealed into the vault the first time the player proves it:
+  logging in with the e-mail and the correct password, a password reset, or a verification request.
+  It never overwrites existing data. A username login cannot do this, because the server never
+  sees the e-mail then.
+- Tested: 75 server checks (10 new for the back-fill) and a 21-step browser test (setup, wrong
+  password, refresh, pop-up unlock, change password, logout) on phone and desktop sizes.
+
 ## Build 8 — internal 2.5.0 (`amin-racing-v2.5.0`)
 
 ### New mode: City Run (مسابقهٔ شهری)
