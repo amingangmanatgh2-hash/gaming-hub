@@ -17,4 +17,7 @@ try {
   const host=await open(code,{id:'smokehost',name:'Host',hostKey});assert.equal((await host.wait(m=>m.t==='welcome')).you.role,'host');
   const guest=await open(code,{id:'smokeguest',name:'Guest'});await guest.wait(m=>m.t==='waiting');await host.wait(m=>m.t==='knock');host.send({t:'host',op:'approve',id:'smokeguest'});await guest.wait(m=>m.t==='welcome');guest.send({t:'chat',m:{id:'smoketest',text:'test'}});await host.wait(m=>m.t==='chat'&&m.m?.id==='smoketest');host.send({t:'host',op:'end'});await guest.wait(m=>m.t==='bye');
   console.log('Live classroom creation, waiting room and chat passed.');
+} catch (error) {
+  console.error('::error::Live verification failed: ' + String(error.message || 'unknown error').replace(/[\r\n]/g, ' ').slice(0, 300));
+  process.exitCode = 1;
 } finally {for(const ws of sockets)ws.terminate();}
