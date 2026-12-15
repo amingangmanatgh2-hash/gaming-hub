@@ -95,6 +95,18 @@ export async function sealPii(env, obj) {
   return JSON.stringify({ v: 1, kid: v.kid || '', epk: { x: epk.x, y: epk.y }, iv: b64(iv), ct: b64(ct) });
 }
 
+/**
+ * Players who registered before the vault existed have no encrypted contact info. Whenever such a
+ * player proves an e-mail address that matches their account (login with e-mail + password, reset
+ * code, verification request) it is sealed into the vault then — never overwriting existing data.
+ */
+async function backfillPii(env, id, email) {
+  try {
+    const sealed = await sealPii(env, { email: normEmail(email), phone: '' });
+    if (sealed) await env.DB.prepare('UPDATE players SET pii = ? WHERE id = ? AND pii IS NULL').bind(sealed, id).run();
+  } catch { /* best effort: never blocks the login */ }
+}
+
 // ------------------------------------------------------------------ auth
 /** Player from "Bearer p_id.token": the device token (players.token_hash) or a login token. */
 export async function authPlayerToken(req, env) {
@@ -225,6 +237,7 @@ export async function accountRoutes(req, env, url) {
       : await env.DB.prepare('SELECT * FROM players WHERE username = ?').bind(login).first();
     if (!row || !(await checkPassword(row, String(b.password || '')))) return perr('BAD_LOGIN');
     if (row.banned && (!row.ban_until || row.ban_until > now)) return bannedResp(row);
+    if (login.includes('@') && !row.pii) await backfillPii(env, row.id, login);
     const token = randomToken(32);
     await env.DB.batch([
       env.DB.prepare('INSERT INTO player_tokens (token_hash, player_id, created_at, last_used, device) VALUES (?, ?, ?, ?, ?)').bind(await sha256Hex(token), row.id, now, now, str(b.device, 60)),
@@ -256,8 +269,9 @@ export async function accountRoutes(req, env, url) {
     const email = vEmail(b.email);
     if (!email) return perr('BAD_EMAIL');
     if (!vPassword(b.password)) return perr('WEAK_PASSWORD');
-    const row = await env.DB.prepare('SELECT id FROM players WHERE email_hash = ? AND username IS NOT NULL').bind(await emailHash(email)).first();
+    const row = await env.DB.prepare('SELECT id, pii FROM players WHERE email_hash = ? AND username IS NOT NULL').bind(await emailHash(email)).first();
     if (!row || !(await useEmailCode(env, row.id, 'reset', String(b.code || '')))) return perr('BAD_CODE');
+    if (!row.pii) await backfillPii(env, row.id, email);
     const f = await newPasswordFields(b.password);
     await env.DB.batch([
       env.DB.prepare('UPDATE players SET pass_hash = ?, pass_salt = ?, pass_iter = ?, email_verified = 1 WHERE id = ?').bind(f.pass_hash, f.pass_salt, f.pass_iter, row.id),
@@ -343,6 +357,7 @@ export async function accountRoutes(req, env, url) {
     const b = await readJson(req, 4096);
     const email = vEmail(b.email);
     if (!email || (await emailHash(email)) !== me.email_hash) return perr('EMAIL_MISMATCH');
+    if (!me.pii) await backfillPii(env, me.id, email);
     const code = await issueEmailCode(env, me.id, 'verify');
     const sent = await sendMail(env, email, 'AMIN RACING 3D – کد تأیید', `کد تأیید ایمیل حساب «${me.username}»: ${code}\nاین کد ۱۵ دقیقه اعتبار دارد.\n\nVerification code for "${me.username}": ${code}`);
     return sent ? json({ ok: true }) : perr('EMAIL_DISABLED');
@@ -491,7 +506,13 @@ export async function adminPlayerRoutes(req, env, url, path, audit) {
   }
 
   // ---- vault (second password). Only wrapped key material reaches the server.
-  if (path === '/vault' && m === 'GET') return json({ ok: true, vault: await getSetting(env, 'vault') });
+  if (path === '/vault' && m === 'GET') {
+    const [sealed, missing] = await Promise.all([
+      env.DB.prepare('SELECT COUNT(*) n FROM players WHERE username IS NOT NULL AND pii IS NOT NULL').first(),
+      env.DB.prepare('SELECT COUNT(*) n FROM players WHERE username IS NOT NULL AND pii IS NULL').first(),
+    ]);
+    return json({ ok: true, vault: await getSetting(env, 'vault'), sealed: sealed ? sealed.n : 0, missing: missing ? missing.n : 0 });
+  }
   if (path === '/vault' && m === 'POST') {
     const b = await readJson(req, 32768); const cur = await getSetting(env, 'vault');
     const pj = b.publicJwk || {};

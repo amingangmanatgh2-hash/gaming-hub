@@ -53,12 +53,44 @@
   .opt { border:1px solid #2c3d66; border-radius:10px; padding:8px; margin:6px 0; background:#0b1120; }
   .locked { filter: blur(4px); user-select:none; }
   h3 { font-size:14px; color:var(--cyan); margin:14px 0 6px; }
+  /* ---- vault */
+  .vhero { display:flex; gap:22px; align-items:center; padding:22px; border-radius:18px; border:1px solid var(--line);
+           background: radial-gradient(120% 140% at 85% 0%, #1b1036 0%, #0f1628 55%, #0b1120 100%); position:relative; overflow:hidden; margin-bottom:16px; }
+  .vhero.open { border-color:#1f6b45; background: radial-gradient(120% 140% at 85% 0%, #0d3324 0%, #0f1628 55%, #0b1120 100%); }
+  .vhero.none { border-color:#5a4a12; }
+  .vlock { width:92px; height:104px; flex:0 0 92px; position:relative; }
+  .vlock .shackle { position:absolute; left:20px; top:0; width:52px; height:56px; border:9px solid #8a97b8; border-bottom:0; border-radius:30px 30px 0 0; transition: transform .45s cubic-bezier(.5,1.8,.5,1), border-color .3s; transform-origin: 86% 100%; }
+  .vlock .body { position:absolute; left:0; bottom:0; width:92px; height:62px; border-radius:16px; background: linear-gradient(160deg, #ff2d95, #8a2be2); box-shadow: 0 10px 30px #ff2d9555, inset 0 2px 0 #ffffff44; transition: background .3s, box-shadow .3s; }
+  .vlock .hole { position:absolute; left:39px; top:16px; width:14px; height:14px; border-radius:50%; background:#0b1120; }
+  .vlock .hole::after { content:''; position:absolute; left:4px; top:10px; width:6px; height:14px; border-radius:0 0 3px 3px; background:#0b1120; }
+  .vhero.open .vlock .shackle { transform: translateY(-12px) rotate(-28deg); border-color:var(--green); }
+  .vhero.open .vlock .body { background: linear-gradient(160deg, #39ff88, #00b3a4); box-shadow: 0 10px 30px #39ff8855, inset 0 2px 0 #ffffff55; }
+  .vhero.none .vlock .body { background: linear-gradient(160deg, #ffd23f, #ff8a00); box-shadow: 0 10px 30px #ffd23f44; }
+  .vhero h2 { font-size:21px; margin:0 0 4px; color:var(--text); }
+  .vhero .sub { color:var(--dim); font-size:13px; margin:0; }
+  .vtimer { font: bold 26px/1 ui-monospace, monospace; color:var(--green); direction:ltr; display:inline-block; margin-top:8px; letter-spacing:1px; }
+  .vstats { display:flex; gap:10px; margin-top:12px; flex-wrap:wrap; }
+  .vstats div { background:#0b1222cc; border:1px solid var(--line); border-radius:12px; padding:6px 12px; font-size:12px; color:var(--dim); }
+  .vstats b { color:var(--text); font-size:16px; margin-inline-end:4px; }
+  .pw { position:relative; } .pw input { padding-inline-end:44px; font-size:16px; }
+  .pw .eye { position:absolute; inset-inline-end:4px; top:50%; transform:translateY(-50%); border:0; background:transparent; padding:6px 8px; font-size:16px; color:var(--dim); }
+  .verr { color:var(--red); font-size:13px; min-height:20px; margin-top:6px; }
+  .shake { animation: shake .4s; } @keyframes shake { 20%,60% { transform: translateX(-8px); } 40%,80% { transform: translateX(8px); } }
+  .meter { height:5px; border-radius:4px; background:#1d2438; margin-top:6px; overflow:hidden; } .meter i { display:block; height:100%; width:0; transition: width .2s, background .2s; }
+  button.big { padding:11px 22px; font-size:15px; border-radius:12px; }
+  .vsteps { display:grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap:10px; }
+  .vsteps div { background:#0b1222; border:1px solid var(--line); border-radius:12px; padding:10px 12px; font-size:12.5px; color:var(--dim); }
+  .vsteps b { display:block; color:var(--text); font-size:13.5px; margin-bottom:2px; }
+  #vModal { position:fixed; inset:0; background:#000b; display:flex; align-items:center; justify-content:center; z-index:30; padding:16px; }
+  #vModal .card { width:100%; max-width:400px; margin:0; border-color:var(--pink); box-shadow: 0 20px 60px #000; }
+  #vaultBadge { cursor:pointer; font-size:12px; padding:2px 10px; background:#0b3d22; border-color:#1f6b45; }
+  @media (max-width:560px) { .vhero { flex-direction:column; text-align:center; padding:18px 14px; } .vstats { justify-content:center; } }
 </style>
 </head>
 <body>
 <header>
   <h1>AMIN RACING 3D · پنل مدیریت</h1>
-  <span id="vaultBadge" class="pill hidden" style="color:var(--green)">🔓 گاوصندوق باز</span>
+  <span id="vaultBadge" class="pill hidden" style="color:var(--green)" title="گاوصندوق باز است — برای مدیریت بزن">🔓 <span id="vaultBadgeT">باز</span></span>
   <span class="sp"></span>
   <button id="logoutBtn" class="small hidden">خروج</button>
 </header>
@@ -213,21 +245,58 @@
     </div>
 
     <div id="tab-vault" class="hidden">
-      <div class="card">
-        <h2>🔐 گاوصندوق اطلاعات بازیکن‌ها (رمز دوم)</h2>
-        <p class="muted">ایمیل و شمارهٔ بازیکن‌ها روی سرور <b>رمزگذاری‌شده</b> ذخیره می‌شود. کلید باز کردنش فقط با «رمز دوم» تو و فقط داخل همین مرورگر ساخته می‌شود؛ سرور (و هر کس که به دیتابیس دسترسی پیدا کند) نمی‌تواند آن را بخواند. رمز دوم هیچ‌جا ذخیره نمی‌شود — اگر فراموشش کنی، ایمیل‌های ذخیره‌شده قابل بازیابی نیستند.</p>
-        <p class="muted">رمز عبور بازیکن‌ها به‌صورت هش یک‌طرفه (PBKDF2) ذخیره می‌شود و هیچ‌کس، حتی مدیر، نمی‌تواند آن را ببیند؛ ولی از صفحهٔ هر بازیکن می‌توانی رمز جدید برایش بگذاری.</p>
-        <div id="vNone" class="hidden">
-          <h3>راه‌اندازی (یک بار)</h3>
-          <div class="row"><div><label>رمز دوم (حداقل ۱۲ حرف، متفاوت با رمز ورود)</label><input id="vNew1" type="password" autocomplete="new-password"></div><div><label>تکرار رمز دوم</label><input id="vNew2" type="password" autocomplete="new-password"></div></div>
-          <button id="vSetup" class="primary" style="margin-top:10px">ساخت گاوصندوق</button>
+      <div class="vhero" id="vHero">
+        <div class="vlock" aria-hidden="true"><div class="shackle"></div><div class="body"><div class="hole"></div></div></div>
+        <div style="flex:1">
+          <h2 id="vTitle">گاوصندوق اطلاعات بازیکن‌ها</h2>
+          <p class="sub" id="vSub">در حال بارگذاری…</p>
+          <div id="vTimerBox" class="hidden"><span class="vtimer" id="vTimer">15:00</span> <button id="vExtend" class="small">+۱۵ دقیقه</button> <button id="vLock" class="small danger">🔒 قفل کن</button></div>
+          <div class="vstats"><div><b id="vSealed">–</b>حساب با اطلاعات رمزگذاری‌شده</div><div><b id="vMissing">–</b>حساب بدون اطلاعات ذخیره‌شده</div></div>
         </div>
-        <div id="vHas" class="hidden">
-          <div class="row"><div><label>رمز دوم</label><input id="vPass" type="password" autocomplete="off"></div><div style="flex:0"><button id="vUnlock" class="primary">باز کردن</button></div><div style="flex:0"><button id="vLock" class="small">قفل کردن</button></div></div>
+      </div>
+
+      <div id="vNone" class="card hidden">
+        <h2>🛠 ساخت گاوصندوق (فقط یک بار)</h2>
+        <p class="muted">یک «رمز دوم» انتخاب کن — حداقل ۱۲ حرف و متفاوت با رمز ورود پنل. این رمز هیچ‌جا ذخیره نمی‌شود؛ اگر فراموشش کنی، اطلاعات ذخیره‌شده دیگر باز نمی‌شود.</p>
+        <div class="row">
+          <div><label>رمز دوم</label><div class="pw"><input id="vNew1" type="password" autocomplete="new-password"><button class="eye" type="button" tabindex="-1">👁</button></div><div class="meter"><i id="vMeter"></i></div></div>
+          <div><label>تکرار رمز دوم</label><div class="pw"><input id="vNew2" type="password" autocomplete="new-password"><button class="eye" type="button" tabindex="-1">👁</button></div></div>
+        </div>
+        <div class="verr" id="vNoneErr"></div>
+        <button id="vSetup" class="primary big">🔐 ساخت گاوصندوق</button>
+      </div>
+
+      <div id="vHas" class="hidden">
+        <div class="card" id="vUnlockCard">
+          <h2>🔑 باز کردن</h2>
+          <div class="row">
+            <div style="min-width:220px"><label>رمز دوم</label><div class="pw"><input id="vPass" type="password" autocomplete="off" placeholder="رمز دوم (نه رمز ورود پنل)"><button class="eye" type="button" tabindex="-1">👁</button></div></div>
+            <div style="flex:0"><button id="vUnlock" class="primary big">باز کن</button></div>
+          </div>
+          <div class="verr" id="vErr"></div>
+        </div>
+        <div class="card">
+          <h2>🔁 تغییر رمز دوم</h2>
+          <p class="muted">کلید رمزگذاری همان می‌ماند؛ فقط رمزی که آن را قفل می‌کند عوض می‌شود. اطلاعات قبلی سالم می‌ماند.</p>
+          <div class="row">
+            <div><label>رمز دوم فعلی</label><div class="pw"><input id="vChg0" type="password" autocomplete="off"><button class="eye" type="button" tabindex="-1">👁</button></div></div>
+            <div><label>رمز دوم جدید</label><div class="pw"><input id="vChg1" type="password" autocomplete="new-password"><button class="eye" type="button" tabindex="-1">👁</button></div></div>
+            <div><label>تکرار رمز جدید</label><div class="pw"><input id="vChg2" type="password" autocomplete="new-password"><button class="eye" type="button" tabindex="-1">👁</button></div></div>
+            <div style="flex:0"><button id="vChange">تغییر رمز</button></div>
+          </div>
+          <div class="verr" id="vChgErr"></div>
           <p class="muted" id="vInfo"></p>
-          <h3>تغییر رمز دوم</h3>
-          <p class="muted">اول گاوصندوق را باز کن؛ کلید همان می‌ماند و فقط رمز عوض می‌شود.</p>
-          <div class="row"><div><input id="vChg1" type="password" placeholder="رمز دوم جدید" autocomplete="new-password"></div><div><input id="vChg2" type="password" placeholder="تکرار" autocomplete="new-password"></div><div style="flex:0"><button id="vChange" class="small">تغییر رمز</button></div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>این گاوصندوق چطور کار می‌کند؟</h2>
+        <div class="vsteps">
+          <div><b>📧 ایمیل و موبایل</b>موقع ساخت حساب در بازی، روی سرور با کلید عمومی گاوصندوق رمزگذاری می‌شود. سرور خودش نمی‌تواند بازش کند.</div>
+          <div><b>🔑 فقط با رمز دوم تو</b>کلید باز کردن، داخل همین مرورگر و فقط با رمز دوم ساخته می‌شود. نه سرور، نه کسی که به دیتابیس برسد، نمی‌تواند بخواندش.</div>
+          <div><b>⏱ قفل خودکار</b>بعد از باز شدن ۱۵ دقیقه باز می‌ماند (حتی با رفرش صفحه)، بعد خودش قفل می‌شود. خروج از پنل هم قفلش می‌کند.</div>
+          <div><b>🧩 حساب‌های قدیمی</b>حساب‌هایی که قبل از ساخت گاوصندوق ساخته شده‌اند، اولین باری که بازیکن با <b style="display:inline">ایمیل</b> وارد شود (یا رمزش را بازیابی کند) خودکار کامل می‌شوند. یا خودت از صفحهٔ بازیکن واردشان کن.</div>
+          <div><b>🔒 رمز عبور بازیکن‌ها</b>به‌صورت هش یک‌طرفه (PBKDF2) ذخیره می‌شود و برای هیچ‌کس قابل دیدن نیست — ولی از صفحهٔ بازیکن می‌توانی رمز جدید بگذاری.</div>
         </div>
       </div>
     </div>
@@ -235,6 +304,15 @@
   </section>
 </main>
 <div id="toast"></div>
+<div id="vModal" class="hidden">
+  <div class="card">
+    <h2>🔐 باز کردن گاوصندوق</h2>
+    <p class="muted">برای دیدن ایمیل و موبایل بازیکن‌ها رمز دوم را وارد کن. ۱۵ دقیقه باز می‌ماند.</p>
+    <div class="pw"><input id="vmPass" type="password" autocomplete="off" placeholder="رمز دوم"><button class="eye" type="button" tabindex="-1">👁</button></div>
+    <div class="verr" id="vmErr"></div>
+    <div class="row" style="margin-top:4px"><button id="vmGo" class="primary big">باز کن</button><button id="vmCancel" class="big">انصراف</button></div>
+  </div>
+</div>
 
 <template id="commonTpl">
   <div class="row">
@@ -292,12 +370,13 @@
   async function showApp() {
     $('login').classList.add('hidden'); $('app').classList.remove('hidden'); $('logoutBtn').classList.remove('hidden');
     catalog = (await api('/catalog')).catalog;
+    api('/vault').then((r) => { vaultMeta = r.vault; if (vaultMeta) restoreVault(); }).catch(() => {});
     mountCommon($('commonFields')); mountCommon($('genCommon')); mountRewardsOnly($('bRewards'));
     loadStats();
   }
   $('loginBtn').onclick = () => guard($('loginBtn'), async () => { await api('/login', { method: 'POST', body: { password: $('pw').value } }); $('pw').value = ''; await showApp(); });
   $('pw').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('loginBtn').click(); });
-  $('logoutBtn').onclick = () => guard(null, async () => { await api('/logout', { method: 'POST' }); showLogin(); });
+  $('logoutBtn').onclick = () => guard(null, async () => { curPlayer = null; $('plDetail').textContent = ''; setVault(null); await api('/logout', { method: 'POST' }); showLogin(); });
 
   // tabs
   document.querySelectorAll('#tabs button').forEach((b) => b.onclick = () => {
@@ -554,11 +633,16 @@
   const carLabel = (id) => { if (id >= catalog.mythicBase && id < catalog.mythicBase + catalog.mythicLevels) return 'افسانه‌ای ' + (id - catalog.mythicBase + 1); const c = catalog.cars.find((x) => x.id === id); return c ? c.fa : '#' + id; };
   const grantText = (g) => ({ money: () => `${Number(g.amount).toLocaleString('fa-IR')} سکه`, money_unlimited: () => 'پول نامحدود', cars: () => 'ماشین: ' + g.ids.map(carLabel).join('، '), missions: () => `${g.ids.length} مرحله`, upgrade: () => 'ارتقا ' + g.cats.join(',') + ' → ' + g.level, upgrade_custom: () => 'ارتقای سفارشی', everything_max: () => 'همه‌چیز حداکثر', message: () => '💬 ' + g.text, mystery: () => `🎁 ${g.title || 'جعبهٔ شانس'}: «${g.label || ('گزینه ' + (g.pick + 1))}» (${g.chance}٪)`, coins_set: () => `سکه = ${Number(g.value).toLocaleString('fa-IR')}`, coins_add: () => `سکه ${g.value >= 0 ? '+' : ''}${Number(g.value).toLocaleString('fa-IR')}`, car_remove: () => 'گرفتن ' + carLabel(g.car), reset_progress: () => 'ریست کامل پیشرفت', reload_save: () => 'بارگذاری ذخیرهٔ سرور' }[g.g || g.op] || (() => JSON.stringify(g)))();
 
-  // ---------------- vault (second password) — decryption only happens here in the browser
-  let vaultKey = null; let vaultMeta = null;
+  // ---------------- vault (second password) — decryption only happens here in the browser.
+  // The unwrapped private key is imported NON-extractable: page code can use it to decrypt, but can
+  // never read it back out. For the 15-minute window it is also kept in IndexedDB (a CryptoKey object,
+  // still non-extractable) so a refresh or a mobile tab reload does not lock it again.
+  let vaultKey = null; let vaultMeta = null; let vaultExp = 0;
+  const VAULT_MS = 15 * 60000;
   const te = new TextEncoder();
   const b64 = (u) => { const a = new Uint8Array(u); let s = ''; for (const x of a) s += String.fromCharCode(x); return btoa(s); };
   const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  const faNum = (n) => Number(n).toLocaleString('fa-IR');
   async function passKey(pass, salt, iter) {
     const k = await crypto.subtle.importKey('raw', te.encode(pass), 'PBKDF2', false, ['deriveKey']);
     return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: iter }, k, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
@@ -568,6 +652,17 @@
     const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await passKey(pass, salt, iter), te.encode(JSON.stringify(privJwk)));
     return { wrapped: { iv: b64(iv), ct: b64(ct) }, salt: b64(salt), iter };
   }
+  const importPriv = (jwk) => crypto.subtle.importKey('jwk', jwk, { name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveBits']);
+  /** second password → private JWK (throws a friendly error when it is wrong) */
+  async function unwrapPriv(pass) {
+    if (!vaultMeta) vaultMeta = (await api('/vault')).vault;
+    if (!vaultMeta) throw new Error('گاوصندوق هنوز ساخته نشده (تب 🔐)');
+    if (!pass) throw new Error('رمز دوم را وارد کن');
+    try {
+      const k = await passKey(pass, unb64(vaultMeta.salt), vaultMeta.iter);
+      return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(vaultMeta.wrapped.iv) }, k, unb64(vaultMeta.wrapped.ct))));
+    } catch { throw new Error('رمز دوم اشتباه است — دقت کن این رمزِ دوم است، نه رمز ورود پنل.'); }
+  }
   async function openPii(envl) {
     if (!vaultKey || !envl) return null;
     const epk = await crypto.subtle.importKey('jwk', { kty: 'EC', crv: 'P-256', x: envl.epk.x, y: envl.epk.y, ext: true }, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
@@ -576,49 +671,111 @@
     const key = await crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(16), info: te.encode('amin-pii-v1') }, hk, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
     return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(envl.iv) }, key, unb64(envl.ct))));
   }
-  let vaultTimer = null;
-  function setVault(k) {
-    vaultKey = k; $('vaultBadge').classList.toggle('hidden', !k);
-    clearTimeout(vaultTimer); if (k) vaultTimer = setTimeout(() => { setVault(null); toast('گاوصندوق بعد از ۱۵ دقیقه خودکار قفل شد'); }, 15 * 60000);
+  // --- session copy in IndexedDB (best effort: private mode / old browsers simply skip it)
+  function idb(mode, fn) {
+    return new Promise((res) => {
+      try {
+        const r = indexedDB.open('amin-admin', 1);
+        r.onupgradeneeded = () => r.result.createObjectStore('vault');
+        r.onerror = () => res(null);
+        r.onsuccess = () => { try { const tx = r.result.transaction('vault', mode); const q = fn(tx.objectStore('vault')); tx.oncomplete = () => res(q && q.result); tx.onerror = () => res(null); } catch { res(null); } };
+      } catch { res(null); }
+    });
+  }
+  const idbSave = (v) => idb('readwrite', (st) => st.put(v, 'k'));
+  const idbClear = () => idb('readwrite', (st) => st.delete('k'));
+  const idbLoad = () => idb('readonly', (st) => st.get('k'));
+
+  let vaultTick = null;
+  function fmtLeft(ms) { const t = Math.max(0, Math.ceil(ms / 1000)); return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); }
+  function paintTimer() {
+    const left = vaultExp - Date.now();
+    if (vaultKey && left <= 0) { setVault(null); toast('🔒 گاوصندوق بعد از ۱۵ دقیقه خودکار قفل شد'); return; }
+    $('vTimer').textContent = fmtLeft(left); $('vaultBadgeT').textContent = 'باز · ' + fmtLeft(left);
+  }
+  function setVault(key, exp, quiet) {
+    vaultKey = key ? { key } : null; vaultExp = key ? (exp || Date.now() + VAULT_MS) : 0;
+    $('vaultBadge').classList.toggle('hidden', !key);
+    clearInterval(vaultTick);
+    if (key) { vaultTick = setInterval(paintTimer, 1000); paintTimer(); if (!quiet) idbSave({ key, exp: vaultExp }); } else idbClear();
+    paintVault();
     if (curPlayer) openPlayer(curPlayer, true);
+  }
+  async function restoreVault() {
+    const v = await idbLoad();
+    if (v && v.key && v.exp > Date.now()) setVault(v.key, v.exp, true); else if (v) idbClear();
+  }
+  function paintVault() {
+    const hero = $('vHero'); const has = !!vaultMeta;
+    hero.classList.toggle('open', !!vaultKey); hero.classList.toggle('none', !has);
+    $('vNone').classList.toggle('hidden', has); $('vHas').classList.toggle('hidden', !has);
+    $('vUnlockCard').classList.toggle('hidden', !!vaultKey); $('vTimerBox').classList.toggle('hidden', !vaultKey);
+    $('vTitle').textContent = !has ? 'گاوصندوق هنوز ساخته نشده' : vaultKey ? 'گاوصندوق باز است' : 'گاوصندوق قفل است';
+    $('vSub').textContent = !has ? 'تا وقتی ساخته نشود، ایمیل و موبایل بازیکن‌های جدید ذخیره نمی‌شود. همین پایین بسازش — یک دقیقه کار دارد.'
+      : vaultKey ? 'ایمیل و موبایل بازیکن‌ها الان در تب «بازیکنان» دیده می‌شود. خودکار قفل می‌شود در:'
+      : 'برای دیدن ایمیل و موبایل بازیکن‌ها، رمز دوم را وارد کن.';
+    if (has) $('vInfo').textContent = 'شناسهٔ کلید: ' + vaultMeta.kid + ' · آخرین تغییر رمز: ' + fmtDate(vaultMeta.updatedAt);
   }
   async function loadVault() {
     await guard(null, async () => {
-      vaultMeta = (await api('/vault')).vault;
-      $('vNone').classList.toggle('hidden', !!vaultMeta); $('vHas').classList.toggle('hidden', !vaultMeta);
-      if (vaultMeta) $('vInfo').textContent = 'شناسهٔ کلید: ' + vaultMeta.kid + ' — آخرین تغییر: ' + fmtDate(vaultMeta.updatedAt) + (vaultKey ? ' — الان باز است' : ' — الان قفل است');
+      const r = await api('/vault'); vaultMeta = r.vault;
+      $('vSealed').textContent = faNum(r.sealed || 0); $('vMissing').textContent = faNum(r.missing || 0);
+      paintVault();
     });
   }
+  function fail(box, input, msg) {
+    const e = $(box); e.textContent = msg; const card = e.closest('.card'); card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');
+    if (input) { $(input).select(); $(input).focus(); }
+  }
+  async function doUnlock(pass) { setVault(await importPriv(await unwrapPriv(pass))); }
+
+  document.querySelectorAll('.pw .eye').forEach((b) => b.addEventListener('click', () => { const i = b.previousElementSibling; i.type = i.type === 'password' ? 'text' : 'password'; b.textContent = i.type === 'password' ? '👁' : '🙈'; }));
+  $('vNew1').addEventListener('input', () => {
+    const v = $('vNew1').value; let sc = Math.min(v.length, 20) / 20; if (/[0-9]/.test(v)) sc += .15; if (/[^A-Za-z0-9]/.test(v)) sc += .15; if (/[A-Z]/.test(v) && /[a-z]/.test(v)) sc += .1;
+    sc = Math.min(1, sc) * (v.length >= 12 ? 1 : .45); const m = $('vMeter'); m.style.width = (sc * 100) + '%'; m.style.background = sc > .75 ? 'var(--green)' : sc > .45 ? 'var(--yellow)' : 'var(--red)';
+  });
   $('vSetup').onclick = () => guard($('vSetup'), async () => {
+    $('vNoneErr').textContent = '';
     const a = $('vNew1').value, b = $('vNew2').value;
-    if (a.length < 12) throw new Error('رمز دوم باید حداقل ۱۲ حرف باشد');
-    if (a !== b) throw new Error('تکرار رمز یکی نیست');
+    if (a.length < 12) return fail('vNoneErr', 'vNew1', 'رمز دوم باید حداقل ۱۲ حرف باشد');
+    if (a !== b) return fail('vNoneErr', 'vNew2', 'تکرار رمز یکی نیست');
     const kp = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
     const pub = await crypto.subtle.exportKey('jwk', kp.publicKey); const priv = await crypto.subtle.exportKey('jwk', kp.privateKey);
     await api('/vault', { method: 'POST', body: { publicJwk: { x: pub.x, y: pub.y }, ...(await wrapPriv(priv, a)) } });
-    $('vNew1').value = $('vNew2').value = '';
-    setVault({ key: await crypto.subtle.importKey('jwk', priv, { name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']) });
-    toast('گاوصندوق ساخته شد. رمز دوم را جایی امن نگه دار.'); loadVault();
+    $('vNew1').value = $('vNew2').value = ''; vaultMeta = null;
+    await loadVault(); setVault(await importPriv(priv));
+    toast('✅ گاوصندوق ساخته شد و باز است. رمز دوم را جایی امن نگه دار.');
   });
-  async function unlockVault(pass) {
-    if (!vaultMeta) vaultMeta = (await api('/vault')).vault;
-    if (!vaultMeta) throw new Error('گاوصندوق هنوز ساخته نشده (تب 🔐)');
-    try {
-      const k = await passKey(pass, unb64(vaultMeta.salt), vaultMeta.iter);
-      const priv = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(vaultMeta.wrapped.iv) }, k, unb64(vaultMeta.wrapped.ct))));
-      setVault({ key: await crypto.subtle.importKey('jwk', priv, { name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']) });
-    } catch { throw new Error('رمز دوم اشتباه است'); }
-  }
-  $('vUnlock').onclick = () => guard($('vUnlock'), async () => { await unlockVault($('vPass').value); $('vPass').value = ''; toast('🔓 باز شد (۱۵ دقیقه)'); loadVault(); });
+  $('vUnlock').onclick = () => guard($('vUnlock'), async () => {
+    $('vErr').textContent = '';
+    try { await doUnlock($('vPass').value); } catch (e) { return fail('vErr', 'vPass', e.message); }
+    $('vPass').value = ''; toast('🔓 گاوصندوق باز شد (۱۵ دقیقه)');
+  });
   $('vPass').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('vUnlock').click(); });
-  $('vLock').onclick = () => { setVault(null); loadVault(); };
+  $('vLock').onclick = () => { setVault(null); toast('🔒 قفل شد'); };
+  $('vExtend').onclick = () => { if (vaultKey) { vaultExp = Math.min(Date.now() + 60 * 60000, vaultExp + VAULT_MS); idbSave({ key: vaultKey.key, exp: vaultExp }); paintTimer(); toast('⏱ تا ' + fmtLeft(vaultExp - Date.now()) + ' دیگر باز می‌ماند'); } };
+  $('vaultBadge').onclick = () => document.querySelector('#tabs button[data-tab=vault]').click();
   $('vChange').onclick = () => guard($('vChange'), async () => {
-    if (!vaultKey) throw new Error('اول گاوصندوق را باز کن');
-    const a = $('vChg1').value; if (a.length < 12 || a !== $('vChg2').value) throw new Error('رمز جدید حداقل ۱۲ حرف و تکرارش یکسان باشد');
-    const priv = await crypto.subtle.exportKey('jwk', vaultKey.key);
+    $('vChgErr').textContent = '';
+    const a = $('vChg1').value;
+    if (a.length < 12) return fail('vChgErr', 'vChg1', 'رمز جدید باید حداقل ۱۲ حرف باشد');
+    if (a !== $('vChg2').value) return fail('vChgErr', 'vChg2', 'تکرار رمز جدید یکی نیست');
+    let priv; try { priv = await unwrapPriv($('vChg0').value); } catch (e) { return fail('vChgErr', 'vChg0', e.message); }
     await api('/vault', { method: 'POST', body: { publicJwk: vaultMeta.publicJwk, ...(await wrapPriv(priv, a)) } });
-    $('vChg1').value = $('vChg2').value = ''; vaultMeta = null; toast('رمز دوم عوض شد'); loadVault();
+    $('vChg0').value = $('vChg1').value = $('vChg2').value = ''; vaultMeta = null; toast('✅ رمز دوم عوض شد'); loadVault();
   });
+  // pop-up unlock, usable from anywhere (player page); resolves when opened or cancelled
+  function askUnlock() {
+    $('vmErr').textContent = ''; $('vmPass').value = ''; $('vModal').classList.remove('hidden'); setTimeout(() => $('vmPass').focus(), 50);
+  }
+  const closeModal = () => $('vModal').classList.add('hidden');
+  $('vmGo').onclick = () => guard($('vmGo'), async () => {
+    try { await doUnlock($('vmPass').value); } catch (e) { return fail('vmErr', 'vmPass', e.message); }
+    $('vmPass').value = ''; closeModal(); toast('🔓 گاوصندوق باز شد (۱۵ دقیقه)');
+  });
+  $('vmPass').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('vmGo').click(); if (e.key === 'Escape') closeModal(); });
+  $('vmCancel').onclick = closeModal;
+  $('vModal').addEventListener('click', (e) => { if (e.target.id === 'vModal') closeModal(); });
 
   // ---------------- players
   let plOffset = 0; let curPlayer = null;
@@ -649,7 +806,7 @@
       const d = await api('/players/' + encodeURIComponent(id));
       const p = d.player; const box = $('plDetail'); box.textContent = '';
       let pii = null; if (d.pii && vaultKey) { try { pii = await openPii(d.pii); } catch { pii = { email: '(کلید دیگری)', phone: '' }; } }
-      const piiCell = (v) => d.pii ? (vaultKey ? el('span', { class: 'ltr', text: v || '—' }) : el('span', {}, el('span', { class: 'locked', text: 'xxxxxx@xxxx.xxx' }), ' ', el('button', { class: 'small', text: '🔐 باز کردن', onclick: () => document.querySelector('#tabs button[data-tab=vault]').click() }))) : el('span', { class: 'muted', text: p.hasAccount ? 'ذخیره نشده (گاوصندوق نبود)' : '—' });
+      const piiCell = (v) => d.pii ? (vaultKey ? el('span', { class: 'ltr', text: v || '—' }) : el('span', {}, el('span', { class: 'locked', text: 'xxxxxx@xxxx.xxx' }), ' ', el('button', { class: 'small', text: '🔐 باز کردن', onclick: () => askUnlock() }))) : el('span', { class: 'muted', text: p.hasAccount ? 'هنوز ذخیره نشده — با اولین ورود بازیکن با ایمیل کامل می‌شود' + (vaultKey ? '، یا همین پایین واردش کن' : '') : '—' });
       box.append(el('h2', { text: (p.username || 'مهمان') + (p.name ? ' · ' + p.name : '') }));
       if (p.banned) box.append(el('p', { style: 'color:var(--red)', text: `⛔ مسدود${p.banReason ? ' — دلیل: ' + p.banReason : ''} — تا: ${p.banUntil ? fmtDate(p.banUntil) : 'همیشه (دائمی)'}` }));
       box.append(el('div', { class: 'kv' },

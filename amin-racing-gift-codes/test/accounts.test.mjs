@@ -51,6 +51,14 @@ check((await req('GET', '/admin/api/players')).status === 401, 'player list need
 let vault = (await admin('GET', '/vault')).j.vault;
 const VPASS = 'second-vault-pass-' + run;
 let priv;
+// an account created BEFORE the vault exists has no stored contact info (legacy players)
+let legacy = null;
+if (!vault) {
+  const ld = await device(); const lu = ('old_' + run).slice(0, 20); const le = `Old.${run}@Example.com`;
+  const lr = await as(ld, 'POST', '/v1/account/register', { username: lu, name: 'قدیمی', email: le, password: 'pass-' + run });
+  check(lr.status === 200, 'legacy account registered before the vault exists');
+  legacy = { id: ld.id, user: lu, email: le };
+}
 if (!vault) {
   const kp = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
   const pubJ = await crypto.subtle.exportKey('jwk', kp.publicKey);
@@ -75,6 +83,22 @@ if (!vault) {
   let wrongOk = true;
   try { const k = await wrapKey('wrong-pass', unb64(vault.salt), vault.iter); await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(vault.wrapped.iv) }, k, unb64(vault.wrapped.ct)); } catch { wrongOk = false; }
   check(!wrongOk, 'wrong second password cannot open the vault');
+}
+
+if (legacy) {
+  check(!(await admin('GET', '/players/' + legacy.id)).j.pii, 'legacy account starts without contact info');
+  const v0 = (await admin('GET', '/vault')).j;
+  check(v0.missing >= 1 && typeof v0.sealed === 'number', 'vault reports sealed / missing counts', v0);
+  check((await req('POST', '/v1/account/login', { login: legacy.user, password: 'pass-' + run })).status === 200, 'legacy login by username');
+  check(!(await admin('GET', '/players/' + legacy.id)).j.pii, 'username login cannot backfill (e-mail unknown)');
+  check((await req('POST', '/v1/account/login', { login: legacy.email.toUpperCase(), password: 'wrong-pass' })).j.error === 'BAD_LOGIN', 'wrong password never backfills');
+  check(!(await admin('GET', '/players/' + legacy.id)).j.pii, 'still empty after a failed login');
+  check((await req('POST', '/v1/account/login', { login: legacy.email.toUpperCase(), password: 'pass-' + run })).status === 200, 'legacy login by e-mail');
+  const ld = await admin('GET', '/players/' + legacy.id);
+  check(ld.j.pii && !JSON.stringify(ld.j).includes(legacy.email.toLowerCase()), 'e-mail login backfills the vault (encrypted)');
+  if (priv && ld.j.pii) { const lp = await openPii(priv, ld.j.pii); check(lp.email === legacy.email.toLowerCase(), 'backfilled e-mail decrypts', lp); }
+  const v1 = (await admin('GET', '/vault')).j;
+  check(v1.missing === v0.missing - 1 && v1.sealed === v0.sealed + 1, 'counts move after the backfill', { v0, v1 });
 }
 
 console.log('accounts');
