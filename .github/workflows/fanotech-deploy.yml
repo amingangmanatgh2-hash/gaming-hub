@@ -40,7 +40,9 @@ jobs:
         env:
           SETUP_KEY: ${{ secrets.FANOTECH_SETUP_KEY }}
         run: printf '%s' "$SETUP_KEY" | npx wrangler secret put ADMIN_SETUP_KEY --config fanotech-site/wrangler.toml
-      - name: Verify live class signaling
+      - name: Verify live class signaling and admin hashing
+        env:
+          SETUP_KEY: ${{ secrets.FANOTECH_SETUP_KEY }}
         run: node fanotech-site/smoke-live.mjs
       - name: Next steps
         run: echo 'Open the Worker URL shown above, visit /adminp and enter FANOTECH_SETUP_KEY to register amin.' >> "$GITHUB_STEP_SUMMARY"
