@@ -83,3 +83,18 @@ npm test
 - توضیح امنیتی بیشتر: [SECURITY.md](SECURITY.md). مستندات سرویس قبلی: [docs/LEGACY-HAMKALAM.md](docs/LEGACY-HAMKALAM.md).
 
 **لایسنس:** MIT · دادهٔ نمونه و رمز/توکن واقعی در مخزن قرار نگرفته‌اند.
+
+---
+
+## ENGLISH ARENA desktop app (additional project)
+
+A separate native Windows learning app by Amin KarimPour is implemented in [`desktop/`](desktop/README.md). It includes an offline-first SQLite roster and 20 playable activity modes, a conservative Amin Easy Practice profile, teacher reports, optional microphone capture, a Cloudflare Workers AI backend in `worker/english-arena/`, and Windows build/deploy/release workflow definitions. It does not replace the repository's existing Madar Connect or other applications.
+
+Start locally with Python 3.11+:
+
+```bash
+python -m pip install -r desktop/requirements.txt
+python desktop/main.py
+```
+
+Run the English Arena unit suite with `python -m unittest discover -s tests/english_arena -v`. The Windows installer workflow is `.github/workflows/build-windows.yml`; deployment and tagged release workflows are in `.github/workflows/`. Set GitHub Actions secrets `CF_ACCOUNT_ID` and `CF_API_TOKEN` for Cloudflare deployment. Feature boundaries, setup, worker configuration, and accurate build-status notes are documented in [`desktop/README.md`](desktop/README.md).

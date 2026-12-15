@@ -1,0 +1,12 @@
+name = "english-arena-ai"
+main = "src/index.ts"
+compatibility_date = "2025-01-01"
+workers_dev = true
+
+[ai]
+binding = "AI"
+
+[vars]
+ALLOWED_ORIGIN = "*"
+MAX_AUDIO_BYTES = "8000000"
+RATE_LIMIT_PER_MINUTE = "30"

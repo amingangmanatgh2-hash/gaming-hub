@@ -1,0 +1,36 @@
+name: Build ENGLISH ARENA for Windows
+on:
+  push:
+    paths: ['desktop/**', 'installer/**', 'tests/english_arena/**', '.github/workflows/build-windows.yml']
+  pull_request:
+    paths: ['desktop/**', 'installer/**', 'tests/english_arena/**', '.github/workflows/build-windows.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12', cache: pip, cache-dependency-path: desktop/requirements.txt}
+      - name: Upgrade pip
+        run: python -m pip install --upgrade pip
+      - name: Install dependencies
+        run: python -m pip install -r desktop/requirements.txt
+      - name: Run automated tests
+        env: {QT_QPA_PLATFORM: offscreen}
+        run: python -m unittest discover -s tests/english_arena -v
+      - name: Package desktop app
+        run: python -m PyInstaller --clean --noconfirm desktop/EnglishArena.spec
+      - name: Install Inno Setup
+        run: choco install innosetup --yes --no-progress
+      - name: Compile installer
+        shell: cmd
+        run: '"C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer\setup.iss'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ENGLISH-ARENA-Setup
+          path: dist/installer/ENGLISH-ARENA-Setup.exe
+          if-no-files-found: error
+          retention-days: 14

@@ -24,3 +24,11 @@ amin-chess-ai/android/local.properties
 amin-chess-ai/android/.gradle/
 amin-chess-ai/release.keystore
 amin-chess-ai/*.keystore
+
+# ENGLISH ARENA Python packaging and runtime
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+build/
+dist/

@@ -1,0 +1,30 @@
+name: Release ENGLISH ARENA
+on:
+  push:
+    tags: ['v*.*.*']
+permissions:
+  contents: write
+jobs:
+  windows-release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: python -m pip install --upgrade pip
+      - run: python -m pip install -r desktop/requirements.txt
+      - name: Test
+        env: {QT_QPA_PLATFORM: offscreen}
+        run: python -m unittest discover -s tests/english_arena -v
+      - run: python -m PyInstaller --clean --noconfirm desktop/EnglishArena.spec
+      - run: choco install innosetup --yes --no-progress
+      - name: Installer
+        shell: cmd
+        run: '"C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer\setup.iss'
+      - name: Create GitHub Release and attach installer
+        uses: softprops/action-gh-release@v2
+        with:
+          name: ENGLISH ARENA ${{ github.ref_name }}
+          body: "ENGLISH ARENA Windows desktop installer. Review the repository README for feature status and configuration requirements."
+          files: dist/installer/ENGLISH-ARENA-Setup.exe
+          generate_release_notes: true
