@@ -232,6 +232,16 @@
 
     <div id="tab-settings" class="hidden">
       <div class="card">
+        <h2>📧 ارسال ایمیل (کد تأیید و بازیابی رمز)</h2>
+        <p id="mStatus" class="muted">…</p>
+        <div class="row">
+          <div><label>ایمیل گیرندهٔ آزمایشی (مثلاً ایمیل خودت)</label><input id="mTo" class="ltr" type="email" placeholder="you@gmail.com"></div>
+          <div style="flex:0"><button id="mTest" class="primary">ارسال ایمیل آزمایشی</button></div>
+        </div>
+        <div class="verr" id="mErr"></div>
+        <p class="muted">راه‌اندازی رایگان با Gmail: در حساب گوگل «تأیید دومرحله‌ای» را روشن کن، بعد از myaccount.google.com/apppasswords یک «App password» بساز و آن را همراه آدرس Gmail در Secrets گیت‌هاب با نام‌های <span class="ltr">GMAIL_ADDRESS</span> و <span class="ltr">GMAIL_APP_PASSWORD</span> بگذار.</p>
+      </div>
+      <div class="card">
         <h2>اطلاعیه داخل بازی</h2>
         <p class="muted">در منوی اصلی بازی نمایش داده می‌شود (هر بار که متن عوض شود دوباره نشان داده می‌شود). خالی = بدون اطلاعیه.</p>
         <label>متن فارسی</label><input id="sAnnFa">
@@ -904,8 +914,26 @@
     await api('/broadcasts', { method: 'POST', body }); toast('ارسال شد'); $('bTitle').value = $('bBody').value = ''; loadBroadcasts();
   });
 
+  // ---------------- e-mail status + test
+  async function loadMail() {
+    await guard(null, async () => {
+      const o = (await api('/overview')).overview;
+      const st = $('mStatus');
+      if (o.mailProvider === 'smtp') { st.textContent = '✅ روشن — از طریق Gmail / SMTP، فرستنده: ' + (o.mailFrom || '?'); st.style.color = 'var(--green)'; }
+      else if (o.mailProvider === 'brevo') { st.textContent = '✅ روشن — از طریق Brevo، فرستنده: ' + (o.mailFrom || '?'); st.style.color = 'var(--green)'; }
+      else { st.textContent = '⛔ خاموش — هنوز Gmail تنظیم نشده. تا آن موقع بازیکن‌ها بدون تأیید ایمیل حساب می‌سازند و «فراموشی رمز» کار نمی‌کند (از صفحهٔ بازیکن می‌توانی رمز جدید بگذاری).'; st.style.color = 'var(--yellow)'; }
+    });
+  }
+  $('mTest').onclick = () => guard($('mTest'), async () => {
+    $('mErr').textContent = '';
+    const r = await api('/mail/test', { method: 'POST', body: { to: $('mTo').value } });
+    if (r.ok) toast('✅ ایمیل آزمایشی فرستاده شد — صندوق ورودی (و Spam) را نگاه کن');
+    else $('mErr').textContent = '❌ ارسال نشد: ' + (r.error || '') + (/535|534|Username and Password/i.test(r.error || '') ? ' — آدرس Gmail یا App password اشتباه است (رمز معمولی Gmail کار نمی‌کند، باید App password باشد).' : '');
+  });
+
   // ---------------- game settings
   async function loadSettings() {
+    loadMail();
     await guard(null, async () => {
       const s = (await api('/settings')).settings;
       $('sAnnFa').value = s.announcementFa || ''; $('sAnnEn').value = s.announcementEn || ''; $('sMaint').value = s.maintenanceOn ? '1' : '0'; $('sMaintFa').value = s.maintenanceFa || ''; $('sMinV').value = s.minVersion || 0;

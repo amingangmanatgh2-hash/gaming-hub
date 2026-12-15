@@ -5,9 +5,11 @@ name: AMIN RACING gift-code server (test + deploy)
 #   CF_API_TOKEN        Cloudflare API token (Workers Scripts: Edit, D1: Edit)
 #   CF_ACCOUNT_ID       Cloudflare account id
 #   GIFT_ADMIN_PASSWORD admin dashboard password (12+ characters)
-# Optional (free e-mail codes for account verification / password reset, via Brevo's free plan):
-#   BREVO_API_KEY       Brevo API key (xkeysib-...)
-#   MAIL_FROM           a sender address verified in Brevo, e.g. amin@example.com
+# Optional — e-mail codes for account verification / password reset (free, works from Iran):
+#   GMAIL_ADDRESS       the Gmail address that sends the codes, e.g. aminracing3d@gmail.com
+#   GMAIL_APP_PASSWORD  a 16-letter Google "app password" for that account (not the normal password;
+#                       myaccount.google.com/apppasswords, needs 2-Step Verification turned on)
+# (Brevo still works too: BREVO_API_KEY + MAIL_FROM. Gmail wins when both exist.)
 # The deployed URL is written to amin-racing-3d/gift-api-url.txt so the next APK build uses it.
 on:
   workflow_dispatch:
@@ -40,12 +42,14 @@ jobs:
       - run: npm run test:unit
       - name: API test against a local Worker (simulated D1)
         run: |
-          echo 'ADMIN_PASSWORD="ci-local-password-123"' > .dev.vars
+          # SMTP_* point the Worker's mailer at the fake SMTP server inside test/mail.test.mjs
+          printf '%s\n' 'ADMIN_PASSWORD="ci-local-password-123"' 'SMTP_HOST=127.0.0.1' 'SMTP_PORT=2525' 'SMTP_TLS=off' 'SMTP_USER=bot@example.com' 'SMTP_PASS="abcd efgh ijkl mnop"' > .dev.vars
           npx wrangler d1 migrations apply DB --local
           (npx wrangler dev --local --port 8787 > dev.log 2>&1 &)
           for i in $(seq 1 60); do curl -fs http://127.0.0.1:8787/health >/dev/null && break; sleep 1; done
           BASE=http://127.0.0.1:8787 ADMIN_PASSWORD=ci-local-password-123 node test/api.test.mjs
           BASE=http://127.0.0.1:8787 ADMIN_PASSWORD=ci-local-password-123 node test/accounts.test.mjs
+          BASE=http://127.0.0.1:8787 ADMIN_PASSWORD=ci-local-password-123 node test/mail.test.mjs
       - if: failure()
         run: tail -100 dev.log || true
 
@@ -108,18 +112,29 @@ jobs:
       - name: Set admin password secret
         if: steps.sec.outputs.ok == 'true'
         run: printf '%s' "$ADMIN_PW" | npx wrangler secret put ADMIN_PASSWORD
-      - name: Set optional e-mail secrets (Brevo)
+      - name: Set optional e-mail secrets (Gmail or Brevo)
         if: steps.sec.outputs.ok == 'true'
         env:
+          GMAIL_ADDRESS: ${{ secrets.GMAIL_ADDRESS }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
           BREVO_KEY: ${{ secrets.BREVO_API_KEY }}
           MAIL_FROM: ${{ secrets.MAIL_FROM }}
         run: |
+          on=""
+          if [ -n "$GMAIL_ADDRESS" ] && [ -n "$GMAIL_APP_PASSWORD" ]; then
+            printf '%s' "$GMAIL_ADDRESS" | tr -d ' \r\n' | npx wrangler secret put SMTP_USER
+            printf '%s' "$GMAIL_APP_PASSWORD" | tr -d ' \r\n' | npx wrangler secret put SMTP_PASS
+            on="Gmail"
+          fi
           if [ -n "$BREVO_KEY" ] && [ -n "$MAIL_FROM" ]; then
             printf '%s' "$BREVO_KEY" | npx wrangler secret put BREVO_API_KEY
             printf '%s' "$MAIL_FROM" | npx wrangler secret put MAIL_FROM
-            echo "E-mail codes enabled."
+            on="${on:+$on + }Brevo"
+          fi
+          if [ -n "$on" ]; then
+            echo "::notice title=E-mail codes on::via $on. Use 'send test e-mail' in the admin panel (Game settings tab) to check it."
           else
-            echo "::notice title=E-mail codes off::Add BREVO_API_KEY and MAIL_FROM repository secrets to enable e-mail verification and password reset."
+            echo "::notice title=E-mail codes off::Add GMAIL_ADDRESS and GMAIL_APP_PASSWORD repository secrets to enable e-mail verification and password reset."
           fi
       - name: Smoke test the live service (no test data is created)
         if: steps.sec.outputs.ok == 'true'

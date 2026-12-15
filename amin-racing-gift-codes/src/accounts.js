@@ -11,6 +11,7 @@
 //  - Lookup by e-mail uses a SHA-256 hash of the normalised address.
 
 import { enc, json, sha256Hex, randomToken, safeEqual, ipHash, readJson, HttpError, hit, parseTime, str } from './util.js';
+import { sendMail, sendMailVerbose, mailEnabled, mailProvider } from './mail.js';
 import { CATALOG, RewardError, validateRewards, resolveRewards, describeReward } from './rewards.js';
 
 export const PBKDF2_ITER = 20000;          // Workers CPU budget; plus rate limiting on login
@@ -141,16 +142,7 @@ function profile(p) {
   };
 }
 
-// ------------------------------------------------------------------ e-mail (optional: Brevo free tier)
-async function sendMail(env, to, subject, text) {
-  if (!env.BREVO_API_KEY || !env.MAIL_FROM) return false;
-  const r = await fetch('https://api.brevo.com/v3/smtp/email', {
-    method: 'POST',
-    headers: { 'api-key': env.BREVO_API_KEY, 'content-type': 'application/json', accept: 'application/json' },
-    body: JSON.stringify({ sender: { email: env.MAIL_FROM, name: 'AMIN RACING 3D' }, to: [{ email: to }], subject, textContent: text }),
-  });
-  return r.ok;
-}
+// ------------------------------------------------------------------ e-mail (optional: Gmail SMTP or Brevo, see mail.js)
 async function issueEmailCode(env, playerId, purpose) {
   const n = new Uint32Array(1); crypto.getRandomValues(n);
   const code = String(100000 + (n[0] % 900000));
@@ -218,7 +210,7 @@ export async function publicConfig(env) {
     maintenance: s.maintenanceOn ? { on: true, fa: s.maintenanceFa || 'سرور در حال به‌روزرسانی است.', en: s.maintenanceEn || 'Server maintenance.' } : { on: false },
     minVersion: s.minVersion || 0,
     accounts: true,
-    email: !!(env.BREVO_API_KEY && env.MAIL_FROM),
+    email: mailEnabled(env),
   });
 }
 
@@ -250,7 +242,7 @@ export async function accountRoutes(req, env, url) {
   if (p === '/v1/account/recover' && m === 'POST') {
     const ih = await ipHash(req);
     if ((await hit(env, 'recover:' + ih, 3600_000)) > 6) return perr('RATE_LIMITED');
-    if (!env.BREVO_API_KEY || !env.MAIL_FROM) return perr('EMAIL_DISABLED');
+    if (!mailEnabled(env)) return perr('EMAIL_DISABLED');
     const b = await readJson(req, 4096);
     const email = vEmail(b.email);
     if (!email) return perr('BAD_EMAIL');
@@ -312,7 +304,7 @@ export async function accountRoutes(req, env, url) {
         .bind(username, name, eh, pii, f.pass_hash, f.pass_salt, f.pass_iter, now, me.id).run();
     } catch { return perr('USERNAME_TAKEN'); }
     const row = await env.DB.prepare('SELECT * FROM players WHERE id = ?').bind(me.id).first();
-    return json({ ok: true, profile: profile(row), emailEnabled: !!(env.BREVO_API_KEY && env.MAIL_FROM) });
+    return json({ ok: true, profile: profile(row), emailEnabled: mailEnabled(env) });
   }
 
   if (!me.username && (p.startsWith('/v1/account/') || p.startsWith('/v1/save'))) return perr('NO_ACCOUNT');
@@ -352,7 +344,7 @@ export async function accountRoutes(req, env, url) {
     return json({ ok: true });
   }
   if (p === '/v1/account/email/send' && m === 'POST') {
-    if (!env.BREVO_API_KEY || !env.MAIL_FROM) return perr('EMAIL_DISABLED');
+    if (!mailEnabled(env)) return perr('EMAIL_DISABLED');
     if ((await hit(env, 'emsend:' + me.id, 3600_000)) > 5) return perr('RATE_LIMITED');
     const b = await readJson(req, 4096);
     const email = vEmail(b.email);
@@ -446,7 +438,7 @@ export async function adminPlayerRoutes(req, env, url, path, audit) {
     ]);
     const versions = await env.DB.prepare('SELECT app_version v, COUNT(*) n FROM players WHERE last_seen > ? GROUP BY app_version ORDER BY app_version DESC LIMIT 10').bind(now - 30 * 86400_000).all();
     const vault = await getSetting(env, 'vault');
-    return json({ ok: true, overview: { players, accounts, banned, active24h: d1, active7d: d7, saves, pendingInbox: pending, verified, versions: versions.results, vault: !!vault, email: !!(env.BREVO_API_KEY && env.MAIL_FROM) } });
+    return json({ ok: true, overview: { players, accounts, banned, active24h: d1, active7d: d7, saves, pendingInbox: pending, verified, versions: versions.results, vault: !!vault, email: mailEnabled(env), mailProvider: mailProvider(env), mailFrom: env.SMTP_USER || env.MAIL_FROM || null } });
   }
 
   if (path === '/players' && m === 'GET') {
@@ -503,6 +495,17 @@ export async function adminPlayerRoutes(req, env, url, path, audit) {
     await putSetting(env, 'game', next);
     await audit('settings', '', next);
     return json({ ok: true, settings: next });
+  }
+
+  // ---- e-mail: send a test message to check the Gmail / Brevo setup
+  if (path === '/mail/test' && m === 'POST') {
+    const b = await readJson(req, 2048);
+    const to = vEmail(b.to);
+    if (!to) throw new HttpError(400, 'BAD_EMAIL', 'valid e-mail address required');
+    if ((await hit(env, 'mailtest', 3600_000)) > 20) throw new HttpError(429, 'RATE_LIMITED', 'too many test mails, try again later');
+    const r = await sendMailVerbose(env, to, 'AMIN RACING 3D – ایمیل آزمایشی', 'سلام! اگر این را می‌بینی، ارسال ایمیل سرور AMIN RACING 3D درست کار می‌کند و کدهای تأیید و بازیابی رمز به بازیکن‌ها می‌رسد.\n\nHello! E-mail sending from the AMIN RACING 3D server works.');
+    await audit('mail_test', (r.provider || 'none') + (r.ok ? ' ok' : ' failed'));
+    return json({ ok: r.ok, provider: r.provider, error: r.error || null });
   }
 
   // ---- vault (second password). Only wrapped key material reaches the server.

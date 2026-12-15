@@ -3,6 +3,21 @@
 Players always see version **1.0.0**. Builds are told apart by `versionCode`. Internal release
 numbers appear only in git tags (`amin-racing-v<internal>`).
 
+## Server update (no new APK needed) — e-mail codes through Gmail
+
+- Brevo needs a phone number and a company from a supported country, which does not work from Iran.
+  The server can now send verification and password-reset codes through an ordinary **Gmail**
+  account with a Google app password (free, about 500 a day). It speaks SMTP itself, so there is
+  no third-party service in between.
+- Two secrets turn it on: `GMAIL_ADDRESS` and `GMAIL_APP_PASSWORD`. The admin panel has a
+  "send test e-mail" button (Game settings tab) that shows the exact error if the password is
+  wrong.
+- The game already has the verify and forgot-password screens; they start working as soon as
+  e-mail is on.
+- Tested end-to-end against a fake SMTP server: 24 checks (test mail, verification code,
+  reset code → new password, one-time codes, unknown address gets no mail, wrong app password
+  reported). It also runs in CI on every server change.
+
 ## Build 9 — internal 2.6.0 (`amin-racing-v2.6.0`)
 
 ### Main menu

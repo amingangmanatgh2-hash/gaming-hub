@@ -91,3 +91,21 @@ BASE=http://127.0.0.1:8787 ADMIN_PASSWORD=local-test-password-123 npm run test:a
 آمار، گزارش فعالیت و محدودیت حدس‌زدن. این تست دادهٔ آزمایشی می‌سازد؛ روی پایگاه‌دادهٔ اصلی اجرا نکنید.
 
 > وضعیت: سکرت‌های `CF_API_TOKEN`، `CF_ACCOUNT_ID` و `GIFT_ADMIN_PASSWORD` اضافه شده‌اند؛ هر push روی این پوشه سرور را دوباره منتشر می‌کند.
+
+## E-mail codes (account verification + forgot password) — free, works from Iran
+
+The Worker sends mail itself over SMTP (`src/mail.js`, no SDK), using an ordinary Gmail account:
+
+1. In the Google account that should send the codes, turn on **2-Step Verification**.
+2. Open <https://myaccount.google.com/apppasswords>, create an app password (any name, e.g.
+   "Amin Racing"). Google shows 16 letters like `abcd efgh ijkl mnop`.
+3. Add two repository secrets (Settings → Secrets and variables → Actions → New repository secret):
+   - `GMAIL_ADDRESS`: the Gmail address, e.g. `aminracing3d@gmail.com`
+   - `GMAIL_APP_PASSWORD`: the 16 letters (spaces are fine)
+4. Run the "AMIN RACING gift-code server (test + deploy)" workflow (Actions → Run workflow).
+5. In the admin panel, open **⚙️ Game settings → 📧 E-mail → Send test e-mail**.
+
+Gmail allows about 500 mails a day on a free account. Players receive the codes from that address.
+Brevo (`BREVO_API_KEY` + `MAIL_FROM`) still works as an alternative; Gmail is used when both exist.
+`MAIL_FROM` only means "the sender address" and is not needed with Gmail (the sender is
+`GMAIL_ADDRESS`).
