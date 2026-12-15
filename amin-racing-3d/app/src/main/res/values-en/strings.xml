@@ -56,6 +56,10 @@
     <string name="purchased">Purchased!</string>
     <string name="buy_car_first">Buy this car first</string>
     <string name="settings_title">Settings</string>
+    <string name="set_tab_general">General</string>
+    <string name="set_tab_about">Updates &amp; about</string>
+    <string name="set_tab_display">Camera &amp; display</string>
+    <string name="set_tab_credits">About the game</string>
     <string name="set_language">Language / زبان</string>
     <string name="set_controls">Controls</string>
     <string name="ctl_tilt">Tilt (Gyroscope)</string>
@@ -121,7 +125,7 @@
     <string name="billboard">AMIN RACING</string>
     <string name="billboard_sub">FEEL THE SPEED</string>
     <string name="exit_confirm">Quit the game?</string>
-    <string name="credits">Built with Kotlin &amp; OpenGL ES 3.0 — fully offline</string>
+    <string name="credits">Built from scratch with Kotlin &amp; OpenGL ES 3.0 — no game engine</string>
     <string name="version">Version 1.0.0</string>
     <string name="total_coins">Balance</string>
     <string name="best_score_short">Best</string>

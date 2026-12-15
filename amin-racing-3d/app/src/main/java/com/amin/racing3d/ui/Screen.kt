@@ -1,6 +1,7 @@
 package com.amin.racing3d.ui
 
 import android.app.Activity
+import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
@@ -203,6 +204,90 @@ abstract class Screen(protected val host: GameHost) {
         scroll.addView(holder, FrameLayout.LayoutParams(Ui.MATCH, Ui.WRAP))
         root.addView(scroll, LinearLayout.LayoutParams(Ui.MATCH, 0, 1f))
         return root
+    }
+
+    /**
+     * Header + tabbed body. Wide screens: a vertical tab rail on the start side and the content
+     * on the end side; narrow screens: a segmented tab bar above the content. [content] fills the
+     * column for the given tab and is called again on every tab switch.
+     */
+    protected fun tabbedPage(title: String, tabs: List<Pair<String, String>>, selected: Int, onTab: (Int) -> Unit,
+                             content: (Int, LinearLayout) -> Unit): View {
+        val root = LinearLayout(ctx)
+        root.orientation = LinearLayout.VERTICAL
+        root.addView(header(title), LinearLayout.LayoutParams(Ui.MATCH, Ui.WRAP))
+        val col = Ui.vbox(ctx)
+        col.setPadding(Ui.dp(4f), Ui.dp(2f), Ui.dp(4f), Ui.dp(24f))
+        val scroll = ScrollView(ctx)
+        scroll.isVerticalScrollBarEnabled = false
+        scroll.addView(col, FrameLayout.LayoutParams(Ui.MATCH, Ui.WRAP))
+        var cur = selected
+        val tabViews = ArrayList<TextView>()
+        fun paint() {
+            for ((i, t) in tabViews.withIndex()) {
+                val sel = i == cur
+                t.background = if (sel) Ui.gradient(Ui.withAlpha(Ui.CYAN, 0x55), Ui.withAlpha(Ui.CYAN, 0x22), Ui.withAlpha(Ui.CYAN, 0xCC), 12f, GradientDrawable.Orientation.LEFT_RIGHT)
+                               else Ui.bg(Ui.withAlpha(0xFF0D1424.toInt(), 0xB0), Ui.withAlpha(Ui.TEXT, 0x22), 12f, 1f)
+                t.setTextColor(if (sel) Ui.TEXT else Ui.withAlpha(Ui.TEXT, 0xB0))
+            }
+        }
+        fun show(i: Int) {
+            cur = i; paint(); onTab(i)
+            col.removeAllViews(); content(i, col); scroll.scrollTo(0, 0)
+        }
+        val wide = screenWidthDp >= 600f
+        val rail = if (wide) Ui.vbox(ctx, Gravity.TOP) else Ui.hbox(ctx)
+        for ((i, tab) in tabs.withIndex()) {
+            val t = Ui.text(ctx, tab.first + "   " + tab.second, if (wide) 13.5f else 12f, Ui.TEXT, Ui.bold)
+            t.isSingleLine = true
+            t.ellipsize = android.text.TextUtils.TruncateAt.END
+            t.gravity = if (wide) Gravity.CENTER_VERTICAL or Gravity.START else Gravity.CENTER
+            t.setPadding(Ui.dp(14f), Ui.dp(if (wide) 11f else 8f), Ui.dp(12f), Ui.dp(if (wide) 11f else 8f))
+            t.isClickable = true
+            t.setOnClickListener { if (cur != i) { Ui.onClickSound?.invoke(); show(i) } }
+            Ui.pressable(t)
+            tabViews.add(t)
+            if (wide) rail.addView(t, Ui.lp(topDp = if (i == 0) 0f else 6f))
+            else rail.addView(t, LinearLayout.LayoutParams(0, Ui.WRAP, 1f).also { if (i > 0) it.marginStart = Ui.dp(4f) })
+        }
+        val body: LinearLayout
+        if (wide) {
+            body = Ui.hbox(ctx, Gravity.TOP)
+            body.setPadding(Ui.dp(14f), Ui.dp(4f), Ui.dp(14f), 0)
+            val railScroll = ScrollView(ctx)
+            railScroll.isVerticalScrollBarEnabled = false
+            railScroll.addView(rail, FrameLayout.LayoutParams(Ui.MATCH, Ui.WRAP))
+            body.addView(railScroll, LinearLayout.LayoutParams(Ui.dp(if (screenWidthDp > 760f) 200f else 176f), Ui.MATCH))
+            body.addView(scroll, LinearLayout.LayoutParams(0, Ui.MATCH, 1f).also { it.marginStart = Ui.dp(14f) })
+        } else {
+            body = Ui.vbox(ctx, Gravity.TOP)
+            body.setPadding(Ui.dp(12f), 0, Ui.dp(12f), 0)
+            val hs = android.widget.HorizontalScrollView(ctx)
+            hs.isHorizontalScrollBarEnabled = false
+            hs.isFillViewport = true
+            hs.addView(rail, FrameLayout.LayoutParams(Ui.MATCH, Ui.WRAP))
+            body.addView(hs, Ui.lp(bottomDp = 8f))
+            body.addView(scroll, LinearLayout.LayoutParams(Ui.MATCH, 0, 1f))
+        }
+        root.addView(body, LinearLayout.LayoutParams(Ui.MATCH, 0, 1f))
+        paint(); content(cur, col)
+        return root
+    }
+
+    /** Rounded content card with an icon + title row; returns the inner column to fill. */
+    protected fun card(parent: LinearLayout, icon: String, title: String, accent: Int = Ui.CYAN): LinearLayout {
+        val c = Ui.vbox(ctx, Gravity.START)
+        c.setPadding(Ui.dp(14f), Ui.dp(12f), Ui.dp(14f), Ui.dp(12f))
+        c.background = Ui.gradient(Ui.withAlpha(accent, 0x1C), 0xE60D1424.toInt(), Ui.withAlpha(accent, 0x55), 16f)
+        val head = Ui.hbox(ctx)
+        val ic = Ui.text(ctx, icon, 15f, accent, Ui.bold)
+        ic.gravity = Gravity.CENTER
+        ic.background = Ui.bg(Ui.withAlpha(accent, 0x26), Ui.withAlpha(accent, 0x66), 14f, 1f)
+        head.addView(ic, LinearLayout.LayoutParams(Ui.dp(28f), Ui.dp(28f)))
+        head.addView(Ui.text(ctx, title, 15f, Ui.TEXT, Ui.black), LinearLayout.LayoutParams(0, Ui.WRAP, 1f).also { it.marginStart = Ui.dp(10f) })
+        c.addView(head, Ui.lp(bottomDp = 8f))
+        parent.addView(c, Ui.lp(topDp = if (parent.childCount == 0) 0f else 10f))
+        return c
     }
 
     protected fun sectionTitle(text: String): TextView {

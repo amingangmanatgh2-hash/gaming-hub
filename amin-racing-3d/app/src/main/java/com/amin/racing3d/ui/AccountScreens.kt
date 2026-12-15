@@ -19,7 +19,7 @@ private fun tx(fa: String, en: String) = if (Lang.isFa) fa else en
  * any phone, cloud save, messages from the game admin. Native views, RTL in Persian.
  */
 class AccountScreen(host: GameHost) : Screen(host) {
-    override val dim = 0.5f
+    override val dim = 0.8f
     private val acc = AccountClient(save)
     private lateinit var body: LinearLayout
     private lateinit var status: TextView

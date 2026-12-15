@@ -57,6 +57,10 @@
     <string name="purchased">خریداری شد!</string>
     <string name="buy_car_first">اول این ماشین را بخر</string>
     <string name="settings_title">تنظیمات</string>
+    <string name="set_tab_general">عمومی</string>
+    <string name="set_tab_about">بروزرسانی و درباره</string>
+    <string name="set_tab_display">دوربین و نمایش</string>
+    <string name="set_tab_credits">دربارهٔ بازی</string>
     <string name="set_language">زبان / Language</string>
     <string name="lang_fa" translatable="false">فارسی</string>
     <string name="lang_en" translatable="false">English</string>
@@ -124,7 +128,7 @@
     <string name="billboard">امین ریسینگ</string>
     <string name="billboard_sub">سرعت را حس کن</string>
     <string name="exit_confirm">از بازی خارج می‌شوی؟</string>
-    <string name="credits">ساخته‌شده با Kotlin و OpenGL ES 3.0 — کاملاً آفلاین</string>
+    <string name="credits">ساخته‌شده با Kotlin و OpenGL ES 3.0 — بدون موتور بازی آماده، همه‌چیز از صفر</string>
     <string name="version">نسخهٔ ۱٫۰٫۰</string>
     <string name="total_coins">موجودی</string>
     <string name="best_score_short">رکورد</string>

@@ -713,28 +713,44 @@ class UpgradeScreen(host: GameHost, private val car: Int) : Screen(host) {
 
 // =====================================================================================
 class SettingsScreen(host: GameHost) : Screen(host) {
+    // settings read as a page of its own: the 3D scene behind it is mostly hidden
+    override val dim = 0.86f
 
-    override fun build(): View = page(str(R.string.settings_title), 600f) { col ->
-        // ---- language
-        col.addView(sectionTitle(str(R.string.set_language)), Ui.lp())
-        col.addView(Ui.segmented(ctx, listOf(str(R.string.lang_fa), str(R.string.lang_en)), if (Lang.isFa) 0 else 1) {
-            val lang = if (it == 0) Lang.FA else Lang.EN
-            if (lang != save.language) host.changeLanguage(lang)
+    override fun build(): View = tabbedPage(str(R.string.settings_title), listOf(
+        "⚙" to str(R.string.set_tab_general),
+        "🖥" to str(R.string.set_graphics),
+        "🔊" to str(R.string.audio_title),
+        "⬆" to str(R.string.set_tab_about)
+    ), lastTab, { lastTab = it }) { tab, col ->
+        when (tab) {
+            0 -> general(col)
+            1 -> graphics(col)
+            2 -> audio(col)
+            else -> about(col)
+        }
+    }
+
+    private fun general(col: LinearLayout) {
+        val lang = card(col, "🌐", str(R.string.set_language))
+        lang.addView(Ui.segmented(ctx, listOf(str(R.string.lang_fa), str(R.string.lang_en)), if (Lang.isFa) 0 else 1) {
+            val l = if (it == 0) Lang.FA else Lang.EN
+            if (l != save.language) host.changeLanguage(l)
         }, Ui.lp())
-
-        // ---- controls (v2.1: own screen with per-axis sensitivity, curves, wheel and layout editor)
-        col.addView(sectionTitle(str(R.string.set_controls)), Ui.lp())
+        // controls (own screen with per-axis sensitivity, curves, wheel and the HUD layout editor)
+        val ctl = card(col, "🎮", str(R.string.set_controls), Ui.PINK)
         val modeName = when (save.controlMode) {
             com.amin.racing3d.core.SaveManager.CONTROL_TILT -> str(R.string.ctl_tilt)
             com.amin.racing3d.core.SaveManager.CONTROL_WHEEL -> str(R.string.ctl_wheel)
             else -> str(R.string.ctl_touch)
         }
-        col.addView(Ui.text(ctx, str(R.string.ctl_current, modeName), 12.5f, Ui.DIM), Ui.lp())
-        col.addView(Ui.button(ctx, str(R.string.ctl_open), Ui.CYAN, true, 16f) { host.push(ControlsScreen(host)) }, Ui.lp(topDp = 6f))
+        ctl.addView(Ui.text(ctx, str(R.string.ctl_current, modeName), 12.5f, Ui.DIM), Ui.lp())
+        ctl.addView(Ui.button(ctx, str(R.string.ctl_open), Ui.PINK, true, 15f) { host.push(ControlsScreen(host)) }, Ui.lp(topDp = 8f))
+        ctl.addView(toggleRow(R.string.set_vibrate, save.vibration) { save.vibration = it }, Ui.lp(topDp = 6f))
+    }
 
-        // ---- graphics
-        col.addView(sectionTitle(str(R.string.set_graphics)), Ui.lp())
-        col.addView(Ui.segmented(ctx, listOf(str(R.string.gfx_low), str(R.string.gfx_med), str(R.string.gfx_high), str(R.string.gfx_ultra)), save.graphics, Ui.PINK) {
+    private fun graphics(col: LinearLayout) {
+        val q = card(col, "✨", str(R.string.set_graphics), Ui.PINK)
+        q.addView(Ui.segmented(ctx, listOf(str(R.string.gfx_low), str(R.string.gfx_med), str(R.string.gfx_high), str(R.string.gfx_ultra)), save.graphics, Ui.PINK) {
             if (it == 3 && !host.ultraSupported) {
                 // never force Ultra on devices that cannot render it
                 save.graphics = 2
@@ -742,49 +758,54 @@ class SettingsScreen(host: GameHost) : Screen(host) {
             } else save.graphics = it
             host.applySettings()
         }, Ui.lp())
-        col.addView(toggleRow(R.string.set_auto_quality, save.autoQuality) { save.autoQuality = it }, Ui.lp(topDp = 6f))
-        col.addView(toggleRow(R.string.set_shake, save.cameraShake) { save.cameraShake = it }, Ui.lp())
-        col.addView(Ui.text(ctx, str(R.string.set_render_scale), 13f, Ui.TEXT, Ui.bold), Ui.lp(topDp = 10f))
-        col.addView(Ui.segmented(ctx, listOf(str(R.string.rs_auto), "100%", "85%", "70%", "55%").map { Lang.digits(it) }, save.renderScale) {
+        q.addView(toggleRow(R.string.set_auto_quality, save.autoQuality) { save.autoQuality = it }, Ui.lp(topDp = 6f))
+        val rs = card(col, "📐", str(R.string.set_render_scale))
+        rs.addView(Ui.segmented(ctx, listOf(str(R.string.rs_auto), "100%", "85%", "70%", "55%").map { Lang.digits(it) }, save.renderScale) {
             save.renderScale = it
             host.applySettings()
-        }, Ui.lp(topDp = 4f))
-        col.addView(Ui.text(ctx, str(R.string.set_render_scale_info), 11.5f, Ui.DIM), Ui.lp(topDp = 4f))
-        col.addView(toggleRow(R.string.set_fps, save.showFps) { save.showFps = it }, Ui.lp(topDp = 6f))
+        }, Ui.lp())
+        rs.addView(Ui.text(ctx, str(R.string.set_render_scale_info), 11.5f, Ui.DIM), Ui.lp(topDp = 6f))
+        val more = card(col, "🎥", str(R.string.set_tab_display), Ui.GREEN)
+        more.addView(toggleRow(R.string.set_shake, save.cameraShake) { save.cameraShake = it }, Ui.lp())
+        more.addView(toggleRow(R.string.set_fps, save.showFps) { save.showFps = it }, Ui.lp())
+    }
 
-        // ---- audio
-        col.addView(sectionTitle(str(R.string.audio_title)), Ui.lp())
-        col.addView(toggleRow(R.string.set_sound, save.sfxOn) { save.sfxOn = it }, Ui.lp())
-        col.addView(toggleRow(R.string.set_music, save.musicOn) { save.musicOn = it }, Ui.lp())
-        col.addView(toggleRow(R.string.set_mute, save.muted) { save.muted = it }, Ui.lp())
-        col.addView(toggleRow(R.string.set_vibrate, save.vibration) { save.vibration = it }, Ui.lp())
+    private fun audio(col: LinearLayout) {
+        val a = card(col, "🔊", str(R.string.audio_title), Ui.YELLOW)
+        a.addView(toggleRow(R.string.set_sound, save.sfxOn) { save.sfxOn = it }, Ui.lp())
+        a.addView(toggleRow(R.string.set_music, save.musicOn) { save.musicOn = it }, Ui.lp())
+        a.addView(toggleRow(R.string.set_mute, save.muted) { save.muted = it }, Ui.lp())
+    }
 
-        // ---- updates (HTTPS manifest; the Myket build redirects to Myket)
-        col.addView(sectionTitle(str(R.string.upd_title)), Ui.lp())
-        col.addView(toggleRow(R.string.upd_auto, save.autoUpdateCheck) { save.autoUpdateCheck = it }, Ui.lp())
-        col.addView(Ui.text(ctx, str(R.string.upd_installed, host.installedVersionLabel), 12f, Ui.DIM), Ui.lp(topDp = 4f))
+    private fun about(col: LinearLayout) {
+        // updates (HTTPS manifest; the Myket build redirects to Myket)
+        val u = card(col, "⬆", str(R.string.upd_title))
+        u.addView(toggleRow(R.string.upd_auto, save.autoUpdateCheck) { save.autoUpdateCheck = it }, Ui.lp())
+        u.addView(Ui.text(ctx, str(R.string.upd_installed, host.installedVersionLabel), 12f, Ui.TEXT), Ui.lp(topDp = 6f))
         val myket = !com.amin.racing3d.core.update.StoreChannel.canDownload
-        col.addView(Ui.text(ctx, str(if (myket) R.string.upd_channel_myket else R.string.upd_channel_direct), 11f, Ui.DIM), Ui.lp(topDp = 2f))
-        col.addView(Ui.button(ctx, str(if (myket) R.string.upd_check_myket else R.string.upd_check_now), Ui.CYAN, false, 15f) { host.checkUpdatesNow() }, Ui.lp(topDp = 6f))
-
-        // ---- reset
-        col.addView(Ui.button(ctx, str(R.string.reset_progress), Ui.RED, false, 14f) {
+        u.addView(Ui.text(ctx, str(if (myket) R.string.upd_channel_myket else R.string.upd_channel_direct), 11f, Ui.DIM), Ui.lp(topDp = 2f))
+        u.addView(Ui.button(ctx, str(if (myket) R.string.upd_check_myket else R.string.upd_check_now), Ui.CYAN, true, 15f) { host.checkUpdatesNow() }, Ui.lp(topDp = 8f))
+        val ab = card(col, "ℹ", str(R.string.set_tab_credits), Ui.GREEN)
+        ab.addView(Ui.text(ctx, str(R.string.version) + "\n" + str(R.string.credits), 12f, Ui.DIM), Ui.lp())
+        // reset: separated and red, behind a confirmation
+        val r = card(col, "⚠", str(R.string.reset_progress), Ui.RED)
+        r.addView(Ui.text(ctx, str(R.string.reset_confirm), 11.5f, Ui.DIM), Ui.lp())
+        r.addView(Ui.button(ctx, str(R.string.reset_progress), Ui.RED, false, 14f) {
             host.confirm(str(R.string.reset_confirm)) {
                 save.resetProgress()
                 host.applySettings()
                 refreshCoins()
                 host.toast(str(R.string.reset_done), Ui.YELLOW)
             }
-        }, Ui.lp(topDp = 22f))
-        val ver = Ui.text(ctx, str(R.string.version) + "\n" + str(R.string.credits), 11f, Ui.DIM)
-        ver.gravity = Gravity.CENTER
-        col.addView(ver, Ui.lp(topDp = 14f))
+        }, Ui.lp(topDp = 8f))
     }
+
+    companion object { private var lastTab = 0 }
 
     private fun toggleRow(label: Int, value: Boolean, onChange: (Boolean) -> Unit): View {
         val row = Ui.hbox(ctx)
-        row.background = Ui.bg(Ui.PANEL_LIGHT, 0, 12f)
-        row.setPadding(Ui.dp(14f), Ui.dp(8f), Ui.dp(10f), Ui.dp(8f))
+        row.background = Ui.bg(Ui.withAlpha(0xFF16203A.toInt(), 0xE0), Ui.withAlpha(Ui.TEXT, 0x14), 12f, 1f)
+        row.setPadding(Ui.dp(14f), Ui.dp(7f), Ui.dp(10f), Ui.dp(7f))
         row.addView(Ui.text(ctx, str(label), 14f, Ui.TEXT), LinearLayout.LayoutParams(0, Ui.WRAP, 1f))
         row.addView(Ui.toggle(ctx, value) {
             onChange(it)

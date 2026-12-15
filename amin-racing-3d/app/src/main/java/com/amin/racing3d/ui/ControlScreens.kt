@@ -21,6 +21,7 @@ private fun t(fa: String, en: String) = if (Lang.isFa) fa else en
  * the curve, tilt calibration and the HUD layout editor.
  */
 class ControlsScreen(host: GameHost) : Screen(host) {
+    override val dim = 0.86f
     private var curveView: CurveView? = null
 
     override fun build(): View = page(t("کنترل‌ها", "Controls"), 620f) { col ->

@@ -25,7 +25,7 @@ import com.amin.racing3d.core.gift.GiftRewards
 private fun tx(fa: String, en: String) = if (Lang.isFa) fa else en
 
 class GiftCodeScreen(host: GameHost) : Screen(host) {
-    override val dim = 0.5f
+    override val dim = 0.8f
     private val client = GiftClient(save)
     private lateinit var input: EditText
     private lateinit var redeemBtn: TextView
