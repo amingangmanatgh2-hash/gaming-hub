@@ -1,0 +1,743 @@
+{
+  "generatedAt": "2026-12-14T17:32:54.479Z",
+  "format": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "aspect": "9:16"
+  },
+  "languages": {
+    "fa": {
+      "video": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/fa/video.mp4",
+      "durationSeconds": 49.4,
+      "speechRate": 150,
+      "narration": [
+        {
+          "scene": "title",
+          "seconds": 2.2,
+          "voice": "ira/fa",
+          "engine": "espeak-ng",
+          "text": "پرچم شهرت را بالا ببر"
+        },
+        {
+          "scene": "globe",
+          "seconds": 9.5,
+          "voice": "ira/fa",
+          "engine": "espeak-ng",
+          "text": "شهرها، کشورها، تیم‌ها و کاربران روی نقشهٔ واقعی جهان با هم رقابت می‌کنند. پرچم شهرت را بالا ببر!"
+        },
+        {
+          "scene": "city",
+          "seconds": 8.2,
+          "voice": "ira/fa",
+          "engine": "espeak-ng",
+          "text": "هر مشارکت معتبر یک امتیاز به شهرت می‌دهد. یک مشارکت معتبر در هر چهار ساعت کافی است."
+        },
+        {
+          "scene": "leaderboard",
+          "seconds": 5.9,
+          "voice": "ira/fa",
+          "engine": "espeak-ng",
+          "text": "جایگاه شهر، کشور، تیم و خودت را در جدول رده‌بندی زنده ببین."
+        },
+        {
+          "scene": "team",
+          "seconds": 5.9,
+          "voice": "ira/fa",
+          "engine": "espeak-ng",
+          "text": "تیم بساز، دوستانت را دعوت کن و در چالش‌های زمان‌دار شرکت کن."
+        },
+        {
+          "scene": "challenges",
+          "seconds": 6.5,
+          "voice": "ira/fa",
+          "engine": "espeak-ng",
+          "text": "چالش‌ها. رقابت‌های زمان‌دار بین شهرها، کشورها، تیم‌ها و کاربران"
+        },
+        {
+          "scene": "cta",
+          "seconds": 1.8,
+          "voice": "ira/fa",
+          "engine": "espeak-ng",
+          "text": "همین حالا شروع کن"
+        }
+      ],
+      "captioned": true,
+      "subtitles": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/fa/subtitles.srt",
+      "script": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/fa/script.txt",
+      "thumbnail": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/fa/thumbnail.png",
+      "cta": "همین حالا شروع کن"
+    },
+    "en": {
+      "video": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/en/video.mp4",
+      "durationSeconds": 47.5,
+      "speechRate": 155,
+      "narration": [
+        {
+          "scene": "title",
+          "seconds": 1.4,
+          "voice": "gmw/en-US",
+          "engine": "espeak-ng",
+          "text": "Raise your city’s flag"
+        },
+        {
+          "scene": "globe",
+          "seconds": 6,
+          "voice": "gmw/en-US",
+          "engine": "espeak-ng",
+          "text": "Cities, countries, teams and users compete on a real world map. Raise your city’s flag!"
+        },
+        {
+          "scene": "city",
+          "seconds": 5.2,
+          "voice": "gmw/en-US",
+          "engine": "espeak-ng",
+          "text": "Every valid participation adds a point to your city. You get one every four hours."
+        },
+        {
+          "scene": "leaderboard",
+          "seconds": 5.2,
+          "voice": "gmw/en-US",
+          "engine": "espeak-ng",
+          "text": "Watch your city, your country, your team and your own rank climb the live leaderboard."
+        },
+        {
+          "scene": "team",
+          "seconds": 4.1,
+          "voice": "gmw/en-US",
+          "engine": "espeak-ng",
+          "text": "Create a team, invite your friends and join timed challenges."
+        },
+        {
+          "scene": "challenges",
+          "seconds": 5.3,
+          "voice": "gmw/en-US",
+          "engine": "espeak-ng",
+          "text": "Challenges. Timed competitions between cities, countries, teams and users"
+        },
+        {
+          "scene": "cta",
+          "seconds": 0.8,
+          "voice": "gmw/en-US",
+          "engine": "espeak-ng",
+          "text": "Start now"
+        }
+      ],
+      "captioned": true,
+      "subtitles": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/en/subtitles.srt",
+      "script": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/en/script.txt",
+      "thumbnail": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/en/thumbnail.png",
+      "cta": "Start now"
+    },
+    "ar": {
+      "video": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/ar/video.mp4",
+      "durationSeconds": 47.9,
+      "speechRate": 145,
+      "narration": [
+        {
+          "scene": "title",
+          "seconds": 1.7,
+          "voice": "sem/ar",
+          "engine": "espeak-ng",
+          "text": "ارفع علم مدينتك"
+        },
+        {
+          "scene": "globe",
+          "seconds": 8.9,
+          "voice": "sem/ar",
+          "engine": "espeak-ng",
+          "text": "المدن والدول والفرق والمستخدمون يتنافسون على خريطة العالم الحقيقية. ارفع علم مدينتك!"
+        },
+        {
+          "scene": "city",
+          "seconds": 7,
+          "voice": "sem/ar",
+          "engine": "espeak-ng",
+          "text": "كل مشاركة صحيحة تضيف نقطة لمدينتك. مشاركة واحدة كل أربع ساعات."
+        },
+        {
+          "scene": "leaderboard",
+          "seconds": 6.4,
+          "voice": "sem/ar",
+          "engine": "espeak-ng",
+          "text": "تابع مدينتك ودولتك وفريقك وترتيبك على لوحة الصدارة المباشرة."
+        },
+        {
+          "scene": "team",
+          "seconds": 5.7,
+          "voice": "sem/ar",
+          "engine": "espeak-ng",
+          "text": "أنشئ فريقًا وادعُ أصدقاءك وشارك في التحديات المحددة زمنيًا."
+        },
+        {
+          "scene": "challenges",
+          "seconds": 6.3,
+          "voice": "sem/ar",
+          "engine": "espeak-ng",
+          "text": "التحديات. منافسات مؤقتة بين المدن والدول والفرق والمستخدمين"
+        },
+        {
+          "scene": "cta",
+          "seconds": 1.1,
+          "voice": "sem/ar",
+          "engine": "espeak-ng",
+          "text": "ابدأ الآن"
+        }
+      ],
+      "captioned": true,
+      "subtitles": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/ar/subtitles.srt",
+      "script": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/ar/script.txt",
+      "thumbnail": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/ar/thumbnail.png",
+      "cta": "ابدأ الآن"
+    },
+    "es": {
+      "video": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/es/video.mp4",
+      "durationSeconds": 47.5,
+      "speechRate": 160,
+      "narration": [
+        {
+          "scene": "title",
+          "seconds": 1.7,
+          "voice": "roa/es",
+          "engine": "espeak-ng",
+          "text": "Iza la bandera de tu ciudad"
+        },
+        {
+          "scene": "globe",
+          "seconds": 6.7,
+          "voice": "roa/es",
+          "engine": "espeak-ng",
+          "text": "Ciudades, países, equipos y usuarios compiten en un mapa real del mundo. ¡Iza la bandera de tu ciudad!"
+        },
+        {
+          "scene": "city",
+          "seconds": 6.3,
+          "voice": "roa/es",
+          "engine": "espeak-ng",
+          "text": "Cada participación válida suma un punto a tu ciudad. Puedes participar una vez cada cuatro horas."
+        },
+        {
+          "scene": "leaderboard",
+          "seconds": 6.1,
+          "voice": "roa/es",
+          "engine": "espeak-ng",
+          "text": "Mira cómo suben tu ciudad, tu país, tu equipo y tu propia posición en la clasificación en vivo."
+        },
+        {
+          "scene": "team",
+          "seconds": 4.4,
+          "voice": "roa/es",
+          "engine": "espeak-ng",
+          "text": "Forma un equipo, invita a tus amigos y participa en retos cronometrados."
+        },
+        {
+          "scene": "challenges",
+          "seconds": 5.5,
+          "voice": "roa/es",
+          "engine": "espeak-ng",
+          "text": "Retos. Competiciones cronometradas entre ciudades, países, equipos y usuarios"
+        },
+        {
+          "scene": "cta",
+          "seconds": 0.8,
+          "voice": "roa/es",
+          "engine": "espeak-ng",
+          "text": "Empieza ahora"
+        }
+      ],
+      "captioned": true,
+      "subtitles": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/es/subtitles.srt",
+      "script": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/es/script.txt",
+      "thumbnail": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/es/thumbnail.png",
+      "cta": "Empieza ahora"
+    },
+    "fr": {
+      "video": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/fr/video.mp4",
+      "durationSeconds": 47.5,
+      "speechRate": 160,
+      "narration": [
+        {
+          "scene": "title",
+          "seconds": 1.6,
+          "voice": "roa/fr",
+          "engine": "espeak-ng",
+          "text": "Hissez le drapeau de votre ville"
+        },
+        {
+          "scene": "globe",
+          "seconds": 6,
+          "voice": "roa/fr",
+          "engine": "espeak-ng",
+          "text": "Villes, pays, équipes et utilisateurs s’affrontent sur une vraie carte du monde. Hissez le drapeau de votre ville !"
+        },
+        {
+          "scene": "city",
+          "seconds": 5.1,
+          "voice": "roa/fr",
+          "engine": "espeak-ng",
+          "text": "Chaque participation valide ajoute un point à votre ville. Une participation toutes les quatre heures."
+        },
+        {
+          "scene": "leaderboard",
+          "seconds": 4.9,
+          "voice": "roa/fr",
+          "engine": "espeak-ng",
+          "text": "Suivez votre ville, votre pays, votre équipe et votre propre rang dans le classement en direct."
+        },
+        {
+          "scene": "team",
+          "seconds": 3.7,
+          "voice": "roa/fr",
+          "engine": "espeak-ng",
+          "text": "Formez une équipe, invitez vos amis et rejoignez des défis chronométrés."
+        },
+        {
+          "scene": "challenges",
+          "seconds": 4.5,
+          "voice": "roa/fr",
+          "engine": "espeak-ng",
+          "text": "Défis. Compétitions chronométrées entre villes, pays, équipes et utilisateurs"
+        },
+        {
+          "scene": "cta",
+          "seconds": 0.6,
+          "voice": "roa/fr",
+          "engine": "espeak-ng",
+          "text": "Commencer"
+        }
+      ],
+      "captioned": true,
+      "subtitles": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/fr/subtitles.srt",
+      "script": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/fr/script.txt",
+      "thumbnail": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/fr/thumbnail.png",
+      "cta": "Commencer"
+    },
+    "de": {
+      "video": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/de/video.mp4",
+      "durationSeconds": 47.5,
+      "speechRate": 155,
+      "narration": [
+        {
+          "scene": "title",
+          "seconds": 1.4,
+          "voice": "gmw/de",
+          "engine": "espeak-ng",
+          "text": "Hebe die Flagge deiner Stadt"
+        },
+        {
+          "scene": "globe",
+          "seconds": 6.8,
+          "voice": "gmw/de",
+          "engine": "espeak-ng",
+          "text": "Städte, Länder, Teams und Nutzer treten auf einer echten Weltkarte gegeneinander an. Hebe die Flagge deiner Stadt!"
+        },
+        {
+          "scene": "city",
+          "seconds": 5,
+          "voice": "gmw/de",
+          "engine": "espeak-ng",
+          "text": "Jede gültige Teilnahme bringt deiner Stadt einen Punkt. Eine Teilnahme alle vier Stunden."
+        },
+        {
+          "scene": "leaderboard",
+          "seconds": 5.9,
+          "voice": "gmw/de",
+          "engine": "espeak-ng",
+          "text": "Sieh zu, wie deine Stadt, dein Land, dein Team und du selbst in der Live-Rangliste aufsteigen."
+        },
+        {
+          "scene": "team",
+          "seconds": 5,
+          "voice": "gmw/de",
+          "engine": "espeak-ng",
+          "text": "Erstelle ein Team, lade Freunde ein und nimm an zeitlich begrenzten Challenges teil."
+        },
+        {
+          "scene": "challenges",
+          "seconds": 5.8,
+          "voice": "gmw/de",
+          "engine": "espeak-ng",
+          "text": "Wettbewerbe. Zeitlich begrenzte Wettkämpfe zwischen Städten, Ländern, Teams und Nutzern"
+        },
+        {
+          "scene": "cta",
+          "seconds": 0.9,
+          "voice": "gmw/de",
+          "engine": "espeak-ng",
+          "text": "Jetzt starten"
+        }
+      ],
+      "captioned": true,
+      "subtitles": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/de/subtitles.srt",
+      "script": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/de/script.txt",
+      "thumbnail": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/de/thumbnail.png",
+      "cta": "Jetzt starten"
+    },
+    "pt": {
+      "video": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/pt/video.mp4",
+      "durationSeconds": 47.5,
+      "speechRate": 155,
+      "narration": [
+        {
+          "scene": "title",
+          "seconds": 2,
+          "voice": "roa/pt",
+          "engine": "espeak-ng",
+          "text": "Erga a bandeira da sua cidade"
+        },
+        {
+          "scene": "globe",
+          "seconds": 7.5,
+          "voice": "roa/pt",
+          "engine": "espeak-ng",
+          "text": "Cidades, países, equipas e utilizadores competem num mapa real do mundo. Erga a bandeira da sua cidade!"
+        },
+        {
+          "scene": "city",
+          "seconds": 6.8,
+          "voice": "roa/pt",
+          "engine": "espeak-ng",
+          "text": "Cada participação válida soma um ponto à sua cidade. Pode participar uma vez a cada quatro horas."
+        },
+        {
+          "scene": "leaderboard",
+          "seconds": 6.5,
+          "voice": "roa/pt",
+          "engine": "espeak-ng",
+          "text": "Veja a sua cidade, o seu país, a sua equipa e a sua posição a subir na classificação ao vivo."
+        },
+        {
+          "scene": "team",
+          "seconds": 4.9,
+          "voice": "roa/pt",
+          "engine": "espeak-ng",
+          "text": "Crie uma equipa, convide amigos e participe em desafios cronometrados."
+        },
+        {
+          "scene": "challenges",
+          "seconds": 6.3,
+          "voice": "roa/pt",
+          "engine": "espeak-ng",
+          "text": "Desafios. Competições cronometradas entre cidades, países, equipas e utilizadores"
+        },
+        {
+          "scene": "cta",
+          "seconds": 1,
+          "voice": "roa/pt",
+          "engine": "espeak-ng",
+          "text": "Começar agora"
+        }
+      ],
+      "captioned": true,
+      "subtitles": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/pt/subtitles.srt",
+      "script": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/pt/script.txt",
+      "thumbnail": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/pt/thumbnail.png",
+      "cta": "Começar agora"
+    },
+    "tr": {
+      "video": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/tr/video.mp4",
+      "durationSeconds": 47.8,
+      "speechRate": 155,
+      "narration": [
+        {
+          "scene": "title",
+          "seconds": 2.1,
+          "voice": "trk/tr",
+          "engine": "espeak-ng",
+          "text": "Şehrinin bayrağını yükselt"
+        },
+        {
+          "scene": "globe",
+          "seconds": 8.5,
+          "voice": "trk/tr",
+          "engine": "espeak-ng",
+          "text": "Şehirler, ülkeler, takımlar ve kullanıcılar gerçek dünya haritasında yarışır. Şehrinin bayrağını yükselt!"
+        },
+        {
+          "scene": "city",
+          "seconds": 6.7,
+          "voice": "trk/tr",
+          "engine": "espeak-ng",
+          "text": "Her geçerli katılım şehrine bir puan kazandırır. Dört saatte bir kez katılabilirsin."
+        },
+        {
+          "scene": "leaderboard",
+          "seconds": 6.7,
+          "voice": "trk/tr",
+          "engine": "espeak-ng",
+          "text": "Şehrinin, ülkenin, takımının ve kendi sıralamanın canlı sıralamada yükselişini izle."
+        },
+        {
+          "scene": "team",
+          "seconds": 5.6,
+          "voice": "trk/tr",
+          "engine": "espeak-ng",
+          "text": "Bir takım oluştur, arkadaşlarını davet et ve süreli meydan okumalara katıl."
+        },
+        {
+          "scene": "challenges",
+          "seconds": 6.8,
+          "voice": "trk/tr",
+          "engine": "espeak-ng",
+          "text": "Yarışmalar. Şehirler, ülkeler, takımlar ve kullanıcılar arasında süreli yarışmalar"
+        },
+        {
+          "scene": "cta",
+          "seconds": 1,
+          "voice": "trk/tr",
+          "engine": "espeak-ng",
+          "text": "Hemen başla"
+        }
+      ],
+      "captioned": true,
+      "subtitles": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/tr/subtitles.srt",
+      "script": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/tr/script.txt",
+      "thumbnail": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/tr/thumbnail.png",
+      "cta": "Hemen başla"
+    },
+    "hi": {
+      "video": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/hi/video.mp4",
+      "durationSeconds": 46.5,
+      "speechRate": 145,
+      "narration": [
+        {
+          "scene": "title",
+          "seconds": 2.3,
+          "voice": "inc/hi",
+          "engine": "espeak-ng",
+          "text": "अपने शहर का झंडा ऊँचा करें"
+        },
+        {
+          "scene": "globe",
+          "seconds": 8.4,
+          "voice": "inc/hi",
+          "engine": "espeak-ng",
+          "text": "शहर, देश, टीमें और उपयोगकर्ता असली विश्व नक्शे पर मुकाबला करते हैं। अपने शहर का झंडा ऊँचा करें!"
+        },
+        {
+          "scene": "city",
+          "seconds": 7,
+          "voice": "inc/hi",
+          "engine": "espeak-ng",
+          "text": "हर वैध भागीदारी आपके शहर को एक अंक देती है। आप हर चार घंटे में एक बार भाग ले सकते हैं।"
+        },
+        {
+          "scene": "leaderboard",
+          "seconds": 6,
+          "voice": "inc/hi",
+          "engine": "espeak-ng",
+          "text": "अपने शहर, देश, टीम और अपनी रैंक को लाइव लीडरबोर्ड पर ऊपर बढ़ते देखें।"
+        },
+        {
+          "scene": "team",
+          "seconds": 5,
+          "voice": "inc/hi",
+          "engine": "espeak-ng",
+          "text": "टीम बनाएं, दोस्तों को बुलाएं और समयबद्ध चुनौतियों में शामिल हों।"
+        },
+        {
+          "scene": "challenges",
+          "seconds": 6.5,
+          "voice": "inc/hi",
+          "engine": "espeak-ng",
+          "text": "चुनौतियाँ. शहरों, देशों, टीमों और उपयोगकर्ताओं के बीच समयबद्ध प्रतियोगिताएँ"
+        },
+        {
+          "scene": "cta",
+          "seconds": 1.2,
+          "voice": "inc/hi",
+          "engine": "espeak-ng",
+          "text": "अभी शुरू करें"
+        }
+      ],
+      "captioned": true,
+      "subtitles": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/hi/subtitles.srt",
+      "script": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/hi/script.txt",
+      "thumbnail": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/hi/thumbnail.png",
+      "cta": "अभी शुरू करें"
+    },
+    "zh": {
+      "video": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/zh/video.mp4",
+      "durationSeconds": 52.5,
+      "speechRate": 150,
+      "narration": [
+        {
+          "scene": "title",
+          "seconds": 2.2,
+          "voice": "sit/cmn",
+          "engine": "espeak-ng",
+          "text": "为你的城市升旗"
+        },
+        {
+          "scene": "globe",
+          "seconds": 9.9,
+          "voice": "sit/cmn",
+          "engine": "espeak-ng",
+          "text": "城市、国家、队伍和用户在真实世界地图上同场竞技。为你的城市升旗！"
+        },
+        {
+          "scene": "city",
+          "seconds": 8.1,
+          "voice": "sit/cmn",
+          "engine": "espeak-ng",
+          "text": "每次有效参与都会为你的城市加一分。每四小时可以参与一次。"
+        },
+        {
+          "scene": "leaderboard",
+          "seconds": 8.6,
+          "voice": "sit/cmn",
+          "engine": "espeak-ng",
+          "text": "看着你的城市、国家、队伍和自己的排名在实时排行榜上不断上升。"
+        },
+        {
+          "scene": "team",
+          "seconds": 5.5,
+          "voice": "sit/cmn",
+          "engine": "espeak-ng",
+          "text": "创建队伍、邀请好友，参加限时挑战赛。"
+        },
+        {
+          "scene": "challenges",
+          "seconds": 6.8,
+          "voice": "sit/cmn",
+          "engine": "espeak-ng",
+          "text": "挑战赛. 城市、国家、队伍和用户之间的限时竞赛"
+        },
+        {
+          "scene": "cta",
+          "seconds": 1.2,
+          "voice": "sit/cmn",
+          "engine": "espeak-ng",
+          "text": "立即开始"
+        }
+      ],
+      "captioned": true,
+      "subtitles": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/zh/subtitles.srt",
+      "script": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/zh/script.txt",
+      "thumbnail": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/zh/thumbnail.png",
+      "cta": "立即开始"
+    },
+    "ja": {
+      "video": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/ja/video.mp4",
+      "durationSeconds": 54.7,
+      "speechRate": 318,
+      "narration": [
+        {
+          "scene": "title",
+          "seconds": 2.5,
+          "voice": "jpx/ja",
+          "engine": "espeak-ng",
+          "text": "あなたの街の旗を掲げよう"
+        },
+        {
+          "scene": "globe",
+          "seconds": 10.4,
+          "voice": "jpx/ja",
+          "engine": "espeak-ng",
+          "text": "街、国、チーム、ユーザーが本物の世界地図で競い合います。あなたの街の旗を掲げよう！"
+        },
+        {
+          "scene": "city",
+          "seconds": 6.7,
+          "voice": "jpx/ja",
+          "engine": "espeak-ng",
+          "text": "有効な参加ごとに街に1ポイント。参加できるのは4時間に1回です。"
+        },
+        {
+          "scene": "leaderboard",
+          "seconds": 8.2,
+          "voice": "jpx/ja",
+          "engine": "espeak-ng",
+          "text": "街、国、チーム、そして自分の順位が上がるのをライブランキングで見守ろう。"
+        },
+        {
+          "scene": "team",
+          "seconds": 7.1,
+          "voice": "jpx/ja",
+          "engine": "espeak-ng",
+          "text": "チームを作って友達を招待し、期間限定のチャレンジに参加しよう。"
+        },
+        {
+          "scene": "challenges",
+          "seconds": 8.7,
+          "voice": "jpx/ja",
+          "engine": "espeak-ng",
+          "text": "チャレンジ. 都市・国・チーム・ユーザー間の期間限定競争"
+        },
+        {
+          "scene": "cta",
+          "seconds": 1.7,
+          "voice": "jpx/ja",
+          "engine": "espeak-ng",
+          "text": "今すぐ始める"
+        }
+      ],
+      "captioned": true,
+      "subtitles": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/ja/subtitles.srt",
+      "script": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/ja/script.txt",
+      "thumbnail": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/ja/thumbnail.png",
+      "cta": "今すぐ始める"
+    },
+    "ru": {
+      "video": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/ru/video.mp4",
+      "durationSeconds": 47.5,
+      "speechRate": 155,
+      "narration": [
+        {
+          "scene": "title",
+          "seconds": 1.7,
+          "voice": "zle/ru",
+          "engine": "espeak-ng",
+          "text": "Поднимите флаг своего города"
+        },
+        {
+          "scene": "globe",
+          "seconds": 6.1,
+          "voice": "zle/ru",
+          "engine": "espeak-ng",
+          "text": "Города, страны, команды и пользователи соревнуются на настоящей карте мира. Поднимите флаг своего города!"
+        },
+        {
+          "scene": "city",
+          "seconds": 5.5,
+          "voice": "zle/ru",
+          "engine": "espeak-ng",
+          "text": "Каждое действительное участие приносит вашему городу очко. Участвовать можно раз в четыре часа."
+        },
+        {
+          "scene": "leaderboard",
+          "seconds": 4.9,
+          "voice": "zle/ru",
+          "engine": "espeak-ng",
+          "text": "Следите, как поднимаются ваш город, страна, команда и вы сами в живом рейтинге."
+        },
+        {
+          "scene": "team",
+          "seconds": 4.8,
+          "voice": "zle/ru",
+          "engine": "espeak-ng",
+          "text": "Соберите команду, пригласите друзей и участвуйте в ограниченных по времени челленджах."
+        },
+        {
+          "scene": "challenges",
+          "seconds": 5.9,
+          "voice": "zle/ru",
+          "engine": "espeak-ng",
+          "text": "Челленджи. Ограниченные по времени соревнования между городами, странами, командами и пользователями"
+        },
+        {
+          "scene": "cta",
+          "seconds": 0.9,
+          "voice": "zle/ru",
+          "engine": "espeak-ng",
+          "text": "Начать сейчас"
+        }
+      ],
+      "captioned": true,
+      "subtitles": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/ru/subtitles.srt",
+      "script": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/ru/script.txt",
+      "thumbnail": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/ru/thumbnail.png",
+      "cta": "Начать сейчас"
+    }
+  }
+}

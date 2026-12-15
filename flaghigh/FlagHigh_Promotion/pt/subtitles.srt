@@ -1,0 +1,32 @@
+1
+00:00:00,150 --> 00:00:04,442
+Erga a bandeira da sua cidade
+
+2
+00:00:04,742 --> 00:00:13,046
+Uma corrida mundial em direto
+Cidades, países, equipas e utilizadores competem num mapa real do mundo.
+
+3
+00:00:13,346 --> 00:00:20,996
+Uma bandeira a cada 4 horas
+Cada participação válida soma um ponto à sua cidade. Uma a cada 4 horas.
+
+4
+00:00:21,296 --> 00:00:28,628
+Classificação ao vivo
+Veja a sua cidade, o seu país, a sua equipa e a sua posição a subir.
+
+5
+00:00:28,928 --> 00:00:34,541
+Crie uma equipa e aceite desafios
+Crie uma equipa, convide amigos e participe em desafios cronometrados.
+
+6
+00:00:34,841 --> 00:00:41,951
+Desafios
+Competições cronometradas entre cidades, países, equipas e utilizadores
+
+7
+00:00:42,251 --> 00:00:47,350
+Erga a bandeira da sua cidade

@@ -1,0 +1,72 @@
+# FlagHigh — Cloudflare Workers deployment configuration.
+#
+# Bindings:
+#   DB       D1 SQLite database (authoritative ledger + aggregates) — required
+#   CACHE    KV namespace (disposable read cache for leaderboards/map) — optional
+#   UPLOADS  R2 bucket (avatar / team logo images) — optional (D1 blob fallback)
+#   ASSETS   Static assets (built SPA in apps/web/dist) — required
+#
+# Secrets are NEVER stored here. Set them with:
+#   wrangler secret put SESSION_SECRET
+#   wrangler secret put ADMIN_BOOTSTRAP_SECRET
+#   wrangler secret put RESEND_API_KEY            (optional, email OTP delivery)
+#   wrangler secret put TURNSTILE_SECRET_KEY      (optional, bot protection)
+#
+# Do NOT put real database_id / namespace ids in Git — replace with your own
+# (see docs/DEPLOYMENT.md) or use the placeholder environments below.
+
+name = "flaghigh"
+main = "dist/worker/index.js"
+compatibility_date = "2026-01-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+
+# Built SPA is served through the ASSETS binding (SPA fallback handled in worker).
+[assets]
+directory = "apps/web/dist"
+binding = "ASSETS"
+not_found_handling = "none"
+run_worker_first = ["/api/*", "/media/*"]
+
+[observability]
+enabled = true
+
+[vars]
+APP_ENV = "production"
+# APP_BASE_URL = "https://flaghigh.example.com"
+EMAIL_MODE = "dev"          # change to "resend" + set RESEND_API_KEY to send real email
+EMAIL_FROM = "FlagHigh <no-reply@flaghigh.example>"
+# TURNSTILE_SITE_KEY = "0x4AAA..."   # public site key (safe in vars)
+TRUST_PROXY_IP = ""
+
+[[d1_databases]]
+binding = "DB"
+database_name = "flaghigh-db"
+# Replace with the id printed by `wrangler d1 create flaghigh-db`
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+[[kv_namespaces]]
+binding = "CACHE"
+# Replace with the id printed by `wrangler kv namespace create CACHE`
+id = "00000000000000000000000000000000"
+
+[[r2_buckets]]
+binding = "UPLOADS"
+bucket_name = "flaghigh-uploads"
+
+[triggers]
+# Hourly: sweep challenge phases / finalize ended challenges / reconcile aggregates / prune rate limits.
+crons = ["0 * * * *"]
+
+[env.staging]
+name = "flaghigh-staging"
+[env.staging.vars]
+APP_ENV = "staging"
+EMAIL_MODE = "dev"
+
+[[env.staging.d1_databases]]
+binding = "DB"
+database_name = "flaghigh-staging-db"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"

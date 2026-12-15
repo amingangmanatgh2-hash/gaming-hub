@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>FlagHigh — رقابت جهانی بالا بردن پرچم شهرها</title>
+  <meta name="description" content="FlagHigh — a global, real-time competition where cities, countries, teams and users raise their flags on a real world map." />
+  <meta name="theme-color" content="#070c18" />
+  <meta property="og:title" content="FlagHigh" />
+  <meta property="og:description" content="Raise your city’s flag in a live global competition." />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="preload" href="/fonts/Vazirmatn-Regular.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="/fonts/Vazirmatn-Bold.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="/fonts/inter.css" />
+  <link rel="stylesheet" href="/fonts/noto/noto-fonts.css" media="print" onload="this.media='all'" />
+  <noscript><link rel="stylesheet" href="/fonts/noto/noto-fonts.css" /></noscript>
+  <script type="module" src="/src/main.ts"></script>
+</head>
+<body class="bg-[#070c18] text-slate-100 antialiased">
+  <div id="app" x-data="appRoot" x-cloak class="min-h-dvh flex flex-col">
+    <!-- Header -->
+    <header class="sticky top-0 z-40 border-b border-white/5 bg-[#070c18]/90 backdrop-blur">
+      <div class="mx-auto max-w-7xl px-3 sm:px-5 h-14 flex items-center gap-2">
+        <a href="/" class="flex items-center gap-2 font-extrabold tracking-tight text-lg shrink-0" :aria-label="t('nav.home')">
+          <span class="inline-grid place-items-center w-8 h-8 rounded-lg bg-gradient-to-br from-cyan-400 to-sky-600 text-[#04101c] text-lg font-black">F</span>
+          <span class="hidden sm:inline">Flag<span class="text-cyan-400">High</span></span>
+        </a>
+        <nav class="hidden md:flex items-center gap-1 ms-3 text-sm">
+          <a href="/" class="nav-link" :class="isActive('/') && 'nav-link-active'" x-text="t('nav.home')"></a>
+          <a href="/leaderboard" class="nav-link" :class="isActive('/leaderboard') && 'nav-link-active'" x-text="t('nav.leaderboard')"></a>
+          <a href="/challenges" class="nav-link" :class="isActive('/challenges') && 'nav-link-active'" x-text="t('nav.challenges')"></a>
+          <a href="/about" class="nav-link" :class="isActive('/about') && 'nav-link-active'" x-text="t('nav.about')"></a>
+        </nav>
+        <div class="flex-1"></div>
+        <!-- Search -->
+        <div class="relative hidden sm:block w-48 lg:w-72" @click.outside="closeSearch()">
+          <input
+            type="search" :placeholder="t('nav.search')" x-model="store.searchQuery"
+            @input.debounce.250ms="onSearchInput()" @focus="store.searchOpen = true"
+            class="w-full h-9 rounded-lg bg-white/5 border border-white/10 px-3 text-sm placeholder:text-slate-500 focus:border-cyan-400/60 focus:outline-none"
+            :aria-label="t('nav.search')" autocomplete="off" />
+          <div x-show="store.searchOpen && (store.searchQuery.length > 0)" x-transition.opacity
+               class="absolute top-11 start-0 end-0 z-50 rounded-xl border border-white/10 bg-[#0d1528] shadow-2xl p-2 max-h-96 overflow-auto">
+            <template x-if="store.searchLoading"><div class="p-3 text-sm text-slate-400" x-text="t('common.loading')"></div></template>
+            <template x-if="!store.searchLoading && store.searchResults.countries.length === 0 && store.searchResults.cities.length === 0">
+              <div class="p-3 text-sm text-slate-400" x-text="t('leaderboard.noMatch')"></div>
+            </template>
+            <template x-for="c in store.searchResults.countries" :key="'c'+c.slug">
+              <a :href="'/country/' + c.slug" class="flex items-center gap-2 px-2 py-2 rounded-lg hover:bg-white/5 text-sm" @click="closeSearch()">
+                <img :src="'/flags/' + c.cca2.toLowerCase() + '.svg'" class="w-6 h-4 rounded-[2px] object-cover" alt="" loading="lazy" />
+                <span class="flex-1 truncate" x-text="c.display_name || c.name"></span>
+                <span class="text-xs text-cyan-400 tabular-nums" x-text="fmtNum(c.score)"></span>
+              </a>
+            </template>
+            <template x-for="c in store.searchResults.cities" :key="'ci'+c.slug">
+              <a :href="'/city/' + c.slug" class="flex items-center gap-2 px-2 py-2 rounded-lg hover:bg-white/5 text-sm" @click="closeSearch()">
+                <img :src="'/flags/' + (c.cca2 || '').toLowerCase() + '.svg'" class="w-6 h-4 rounded-[2px] object-cover" alt="" loading="lazy" />
+                <span class="flex-1 truncate"><span x-text="c.display_name || c.name"></span> <span class="text-slate-500 text-xs" x-text="'· ' + (store.locale === 'fa' ? (c.countryNameFa || c.countryName) : c.countryName)"></span></span>
+                <span class="text-xs text-cyan-400 tabular-nums" x-text="fmtNum(c.score)"></span>
+              </a>
+            </template>
+          </div>
+        </div>
+        <!-- Language -->
+        <div class="relative" x-data="{ open: false }" @click.outside="open = false">
+          <button class="h-9 px-2 rounded-lg border border-white/10 bg-white/5 text-sm hover:border-white/25" @click="open = !open" :aria-label="t('nav.language')">
+            <span x-text="localeLabel()"></span>
+          </button>
+          <div x-show="open" x-transition.opacity class="absolute top-11 end-0 z-50 w-44 rounded-xl border border-white/10 bg-[#0d1528] shadow-2xl p-1 max-h-80 overflow-auto">
+            <template x-for="l in store.locales" :key="l">
+              <button class="w-full text-start px-3 py-2 rounded-lg text-sm hover:bg-white/5 flex items-center justify-between"
+                      :class="store.locale === l && 'text-cyan-400'" @click="switchLocale(l); open = false">
+                <span x-text="localeName(l)"></span>
+                <span x-show="store.locale === l">✓</span>
+              </button>
+            </template>
+          </div>
+        </div>
+        <!-- Account -->
+        <template x-if="store.ready && store.authenticated && store.user">
+          <div class="relative" x-data="{ open: false }" @click.outside="open = false">
+            <button class="h-9 px-2 rounded-lg border border-white/10 bg-white/5 text-sm hover:border-white/25 flex items-center gap-2" @click="open = !open">
+              <template x-if="store.user.avatar_url"><img :src="store.user.avatar_url" class="w-6 h-6 rounded-full object-cover" alt="" /></template>
+              <template x-if="!store.user.avatar_url"><span class="w-6 h-6 rounded-full bg-cyan-500/20 text-cyan-300 grid place-items-center text-xs" x-text="(store.user.display_name || store.user.username).slice(0,1).toUpperCase()"></span></template>
+              <span class="hidden sm:inline max-w-24 truncate" x-text="store.user.username"></span>
+            </button>
+            <div x-show="open" x-transition.opacity class="absolute top-11 end-0 z-50 w-52 rounded-xl border border-white/10 bg-[#0d1528] shadow-2xl p-1 text-sm">
+              <a :href="'/u/' + store.user.username" class="block px-3 py-2 rounded-lg hover:bg-white/5" @click="open=false" x-text="t('nav.profile')"></a>
+              <a href="/settings" class="block px-3 py-2 rounded-lg hover:bg-white/5" @click="open=false" x-text="t('nav.settings')"></a>
+              <a x-show="store.user.is_admin" href="/panel" class="block px-3 py-2 rounded-lg hover:bg-white/5" @click="open=false" x-text="t('nav.panel')"></a>
+              <button class="w-full text-start px-3 py-2 rounded-lg hover:bg-white/5 text-rose-300" @click="signOut(); open=false" x-text="t('nav.signOut')"></button>
+            </div>
+          </div>
+        </template>
+        <template x-if="store.ready && !store.authenticated">
+          <a href="/auth" class="h-9 px-3 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-[#04101c] font-semibold text-sm inline-flex items-center" x-text="t('nav.signIn')"></a>
+        </template>
+        <button class="md:hidden h-9 w-9 grid place-items-center rounded-lg border border-white/10 bg-white/5" @click="store.mobileMenuOpen = !store.mobileMenuOpen" :aria-label="t('nav.menu')">☰</button>
+      </div>
+      <!-- Mobile menu -->
+      <div x-show="store.mobileMenuOpen" x-transition class="md:hidden border-t border-white/5 px-3 py-3 space-y-1 bg-[#0a1120]">
+        <div class="relative mb-2" @click.outside="closeSearch()">
+          <input type="search" :placeholder="t('nav.search')" x-model="store.searchQuery" @input.debounce.250ms="onSearchInput()"
+                 @focus="store.searchOpen = true" class="w-full h-10 rounded-lg bg-white/5 border border-white/10 px-3 text-sm" autocomplete="off" />
+          <div x-show="store.searchOpen && store.searchQuery.length > 0" class="mt-1 rounded-xl border border-white/10 bg-[#0d1528] p-2 max-h-72 overflow-auto">
+            <template x-for="c in store.searchResults.countries" :key="'mc'+c.slug">
+              <a :href="'/country/' + c.slug" class="flex items-center gap-2 px-2 py-2 rounded-lg hover:bg-white/5 text-sm" @click="store.mobileMenuOpen=false; closeSearch()">
+                <img :src="'/flags/' + c.cca2.toLowerCase() + '.svg'" class="w-6 h-4 rounded-[2px]" alt="" />
+                <span x-text="c.display_name || c.name"></span>
+              </a>
+            </template>
+            <template x-for="c in store.searchResults.cities" :key="'mci'+c.slug">
+              <a :href="'/city/' + c.slug" class="flex items-center gap-2 px-2 py-2 rounded-lg hover:bg-white/5 text-sm" @click="store.mobileMenuOpen=false; closeSearch()">
+                <img :src="'/flags/' + (c.cca2 || '').toLowerCase() + '.svg'" class="w-6 h-4 rounded-[2px] object-cover" alt="" loading="lazy" /><span x-text="c.display_name || c.name"></span>
+              </a>
+            </template>
+          </div>
+        </div>
+        <a href="/" class="block px-3 py-2 rounded-lg hover:bg-white/5" @click="store.mobileMenuOpen=false" x-text="t('nav.home')"></a>
+        <a href="/leaderboard" class="block px-3 py-2 rounded-lg hover:bg-white/5" @click="store.mobileMenuOpen=false" x-text="t('nav.leaderboard')"></a>
+        <a href="/challenges" class="block px-3 py-2 rounded-lg hover:bg-white/5" @click="store.mobileMenuOpen=false" x-text="t('nav.challenges')"></a>
+        <a href="/about" class="block px-3 py-2 rounded-lg hover:bg-white/5" @click="store.mobileMenuOpen=false" x-text="t('nav.about')"></a>
+        <a href="/rules" class="block px-3 py-2 rounded-lg hover:bg-white/5" @click="store.mobileMenuOpen=false" x-text="t('nav.rules')"></a>
+      </div>
+    </header>
+
+    <!-- Page (rendered safely with DOM builders in src/main.ts) -->
+    <main class="flex-1" id="view"></main>
+
+    <!-- Visible demo-seed marker (development seeds only) -->
+    <template x-if="store.demoSeed">
+      <div class="mx-auto max-w-7xl px-4 mt-6">
+        <div class="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200 flex items-center gap-2" role="note" data-demo-banner="1">
+          <span>⚠️</span>
+          <span x-text="t('common.demo')"></span>
+          <span class="text-amber-200/70" x-text="'— ' + t('home.attributions')"></span>
+        </div>
+      </div>
+    </template>
+
+    <!-- Footer -->
+    <footer class="border-t border-white/5 mt-10">
+      <div class="mx-auto max-w-7xl px-4 py-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-4 text-sm">
+        <div>
+          <div class="flex items-center gap-2 font-extrabold text-base">
+            <span class="inline-grid place-items-center w-7 h-7 rounded-lg bg-gradient-to-br from-cyan-400 to-sky-600 text-[#04101c] font-black">F</span>
+            Flag<span class="text-cyan-400">High</span>
+          </div>
+          <p class="mt-2 text-slate-400" x-text="t('footer.tagline')"></p>
+          <p class="mt-1 text-xs text-slate-500" x-text="t('footer.madeWith')"></p>
+        </div>
+        <div class="space-y-1.5">
+          <a href="/leaderboard" class="block hover:text-cyan-300" x-text="t('nav.leaderboard')"></a>
+          <a href="/challenges" class="block hover:text-cyan-300" x-text="t('nav.challenges')"></a>
+          <a href="/rules" class="block hover:text-cyan-300" x-text="t('nav.rules')"></a>
+        </div>
+        <div class="space-y-1.5">
+          <a href="/about" class="block hover:text-cyan-300" x-text="t('nav.about')"></a>
+          <a href="/privacy" class="block hover:text-cyan-300" x-text="t('nav.privacy')"></a>
+          <a href="/terms" class="block hover:text-cyan-300" x-text="t('nav.terms')"></a>
+        </div>
+        <div class="text-xs text-slate-500 space-y-1">
+          <p x-text="t('footer.dataCredit')"></p>
+          <p x-text="t('footer.legalNote')"></p>
+          <p>© <span x-text="new Date().getFullYear()"></span> FlagHigh — <span x-text="t('footer.rights')"></span></p>
+        </div>
+      </div>
+    </footer>
+
+    <!-- Toasts -->
+    <div class="fixed bottom-4 start-1/2 -translate-x-1/2 rtl:translate-x-1/2 z-[60] space-y-2 w-[min(92vw,420px)]">
+      <template x-for="toast in store.toasts" :key="toast.id">
+        <div class="rounded-xl px-4 py-3 text-sm shadow-2xl border backdrop-blur"
+             :class="toast.kind === 'error' ? 'bg-rose-950/90 border-rose-500/40 text-rose-100' : toast.kind === 'success' ? 'bg-emerald-950/90 border-emerald-500/40 text-emerald-100' : 'bg-slate-900/95 border-white/15 text-slate-100'"
+             role="status">
+          <span x-text="toast.text"></span>
+        </div>
+      </template>
+    </div>
+  </div>
+  <noscript><div style="padding:2rem;text-align:center;font-family:sans-serif">FlagHigh requires JavaScript. / فلگ‌های به جاوااسکریپت نیاز دارد.</div></noscript>
+</body>
+</html>

@@ -1,0 +1,782 @@
+{
+  "fa": [
+    {
+      "id": "00-title",
+      "key": "title",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/fa/00-title.png",
+      "narration": "پرچم شهرت را بالا ببر",
+      "minSeconds": 5,
+      "onScreen": "پرچم شهرت را بالا ببر",
+      "text": ""
+    },
+    {
+      "id": "01-globe",
+      "key": "globe",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/fa/01-globe.png",
+      "narration": "شهرها، کشورها، تیم‌ها و کاربران روی نقشهٔ واقعی جهان با هم رقابت می‌کنند. پرچم شهرت را بالا ببر!",
+      "minSeconds": 6.2,
+      "onScreen": "رقابت جهانی پرچم‌ها",
+      "text": "شهرها، کشورها، تیم‌ها و کاربران روی نقشهٔ واقعی جهان با هم رقابت می‌کنند."
+    },
+    {
+      "id": "02-city",
+      "key": "city",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/fa/02-city.png",
+      "narration": "هر مشارکت معتبر یک امتیاز به شهرت می‌دهد. یک مشارکت معتبر در هر چهار ساعت کافی است.",
+      "minSeconds": 6.2,
+      "onScreen": "هر ۴ ساعت یک پرچم",
+      "text": "هر مشارکت معتبر یک امتیاز به شهرت می‌دهد. یک مشارکت معتبر هر ۴ ساعت."
+    },
+    {
+      "id": "03-leaderboard",
+      "key": "leaderboard",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/fa/03-leaderboard.png",
+      "narration": "جایگاه شهر، کشور، تیم و خودت را در جدول رده‌بندی زنده ببین.",
+      "minSeconds": 6.2,
+      "onScreen": "جدول زنده",
+      "text": "جایگاه شهر، کشور، تیم و خودت را لحظه‌به‌لحظه ببین."
+    },
+    {
+      "id": "04-team",
+      "key": "team",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/fa/04-team.png",
+      "narration": "تیم بساز، دوستانت را دعوت کن و در چالش‌های زمان‌دار شرکت کن.",
+      "minSeconds": 6.2,
+      "onScreen": "تیم بساز و چالش بپذیر",
+      "text": "تیم بساز، دوستانت را دعوت کن و در چالش‌های زمان‌دار شرکت کن."
+    },
+    {
+      "id": "05-challenges",
+      "key": "challenges",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/fa/05-challenges.png",
+      "narration": "چالش‌ها. رقابت‌های زمان‌دار بین شهرها، کشورها، تیم‌ها و کاربران",
+      "minSeconds": 6.2,
+      "onScreen": "چالش‌ها",
+      "text": "رقابت‌های زمان‌دار بین شهرها، کشورها، تیم‌ها و کاربران"
+    },
+    {
+      "id": "06-cta",
+      "key": "cta",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/fa/06-cta.png",
+      "narration": "همین حالا شروع کن",
+      "minSeconds": 5.2,
+      "onScreen": "پرچم شهرت را بالا ببر",
+      "text": ""
+    }
+  ],
+  "en": [
+    {
+      "id": "00-title",
+      "key": "title",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/en/00-title.png",
+      "narration": "Raise your city’s flag",
+      "minSeconds": 5,
+      "onScreen": "Raise your city’s flag",
+      "text": ""
+    },
+    {
+      "id": "01-globe",
+      "key": "globe",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/en/01-globe.png",
+      "narration": "Cities, countries, teams and users compete on a real world map. Raise your city’s flag!",
+      "minSeconds": 6.2,
+      "onScreen": "A live global race",
+      "text": "Cities, countries, teams and users compete on a real world map."
+    },
+    {
+      "id": "02-city",
+      "key": "city",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/en/02-city.png",
+      "narration": "Every valid participation adds a point to your city. You get one every four hours.",
+      "minSeconds": 6.2,
+      "onScreen": "One flag every 4 hours",
+      "text": "Every valid participation adds a point to your city. One per 4 hours."
+    },
+    {
+      "id": "03-leaderboard",
+      "key": "leaderboard",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/en/03-leaderboard.png",
+      "narration": "Watch your city, your country, your team and your own rank climb the live leaderboard.",
+      "minSeconds": 6.2,
+      "onScreen": "Live leaderboard",
+      "text": "Watch your city, country, team and your own rank climb."
+    },
+    {
+      "id": "04-team",
+      "key": "team",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/en/04-team.png",
+      "narration": "Create a team, invite your friends and join timed challenges.",
+      "minSeconds": 6.2,
+      "onScreen": "Build a team, take a challenge",
+      "text": "Create a team, invite friends and join timed challenges."
+    },
+    {
+      "id": "05-challenges",
+      "key": "challenges",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/en/05-challenges.png",
+      "narration": "Challenges. Timed competitions between cities, countries, teams and users",
+      "minSeconds": 6.2,
+      "onScreen": "Challenges",
+      "text": "Timed competitions between cities, countries, teams and users"
+    },
+    {
+      "id": "06-cta",
+      "key": "cta",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/en/06-cta.png",
+      "narration": "Start now",
+      "minSeconds": 5.2,
+      "onScreen": "Raise your city’s flag",
+      "text": ""
+    }
+  ],
+  "ar": [
+    {
+      "id": "00-title",
+      "key": "title",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/ar/00-title.png",
+      "narration": "ارفع علم مدينتك",
+      "minSeconds": 5,
+      "onScreen": "ارفع علم مدينتك",
+      "text": ""
+    },
+    {
+      "id": "01-globe",
+      "key": "globe",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/ar/01-globe.png",
+      "narration": "المدن والدول والفرق والمستخدمون يتنافسون على خريطة العالم الحقيقية. ارفع علم مدينتك!",
+      "minSeconds": 6.2,
+      "onScreen": "سباق عالمي حي",
+      "text": "المدن والدول والفرق والمستخدمون يتنافسون على خريطة العالم الحقيقية."
+    },
+    {
+      "id": "02-city",
+      "key": "city",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/ar/02-city.png",
+      "narration": "كل مشاركة صحيحة تضيف نقطة لمدينتك. مشاركة واحدة كل أربع ساعات.",
+      "minSeconds": 6.2,
+      "onScreen": "علم واحد كل ٤ ساعات",
+      "text": "كل مشاركة صحيحة تضيف نقطة لمدينتك. مشاركة واحدة كل ٤ ساعات."
+    },
+    {
+      "id": "03-leaderboard",
+      "key": "leaderboard",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/ar/03-leaderboard.png",
+      "narration": "تابع مدينتك ودولتك وفريقك وترتيبك على لوحة الصدارة المباشرة.",
+      "minSeconds": 6.2,
+      "onScreen": "لوحة صدارة مباشرة",
+      "text": "تابع مدينتك ودولتك وفريقك وترتيبك لحظة بلحظة."
+    },
+    {
+      "id": "04-team",
+      "key": "team",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/ar/04-team.png",
+      "narration": "أنشئ فريقًا وادعُ أصدقاءك وشارك في التحديات المحددة زمنيًا.",
+      "minSeconds": 6.2,
+      "onScreen": "كوّن فريقًا وواجه التحديات",
+      "text": "أنشئ فريقًا وادعُ أصدقاءك وشارك في التحديات المحددة زمنيًا."
+    },
+    {
+      "id": "05-challenges",
+      "key": "challenges",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/ar/05-challenges.png",
+      "narration": "التحديات. منافسات مؤقتة بين المدن والدول والفرق والمستخدمين",
+      "minSeconds": 6.2,
+      "onScreen": "التحديات",
+      "text": "منافسات مؤقتة بين المدن والدول والفرق والمستخدمين"
+    },
+    {
+      "id": "06-cta",
+      "key": "cta",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/ar/06-cta.png",
+      "narration": "ابدأ الآن",
+      "minSeconds": 5.2,
+      "onScreen": "ارفع علم مدينتك",
+      "text": ""
+    }
+  ],
+  "es": [
+    {
+      "id": "00-title",
+      "key": "title",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/es/00-title.png",
+      "narration": "Iza la bandera de tu ciudad",
+      "minSeconds": 5,
+      "onScreen": "Iza la bandera de tu ciudad",
+      "text": ""
+    },
+    {
+      "id": "01-globe",
+      "key": "globe",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/es/01-globe.png",
+      "narration": "Ciudades, países, equipos y usuarios compiten en un mapa real del mundo. ¡Iza la bandera de tu ciudad!",
+      "minSeconds": 6.2,
+      "onScreen": "Una carrera mundial en vivo",
+      "text": "Ciudades, países, equipos y usuarios compiten en un mapa real del mundo."
+    },
+    {
+      "id": "02-city",
+      "key": "city",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/es/02-city.png",
+      "narration": "Cada participación válida suma un punto a tu ciudad. Puedes participar una vez cada cuatro horas.",
+      "minSeconds": 6.2,
+      "onScreen": "Una bandera cada 4 horas",
+      "text": "Cada participación válida suma un punto a tu ciudad. Una cada 4 horas."
+    },
+    {
+      "id": "03-leaderboard",
+      "key": "leaderboard",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/es/03-leaderboard.png",
+      "narration": "Mira cómo suben tu ciudad, tu país, tu equipo y tu propia posición en la clasificación en vivo.",
+      "minSeconds": 6.2,
+      "onScreen": "Clasificación en vivo",
+      "text": "Mira subir tu ciudad, tu país, tu equipo y tu propia posición."
+    },
+    {
+      "id": "04-team",
+      "key": "team",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/es/04-team.png",
+      "narration": "Forma un equipo, invita a tus amigos y participa en retos cronometrados.",
+      "minSeconds": 6.2,
+      "onScreen": "Crea un equipo y acepta retos",
+      "text": "Forma un equipo, invita a tus amigos y participa en retos cronometrados."
+    },
+    {
+      "id": "05-challenges",
+      "key": "challenges",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/es/05-challenges.png",
+      "narration": "Retos. Competiciones cronometradas entre ciudades, países, equipos y usuarios",
+      "minSeconds": 6.2,
+      "onScreen": "Retos",
+      "text": "Competiciones cronometradas entre ciudades, países, equipos y usuarios"
+    },
+    {
+      "id": "06-cta",
+      "key": "cta",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/es/06-cta.png",
+      "narration": "Empieza ahora",
+      "minSeconds": 5.2,
+      "onScreen": "Iza la bandera de tu ciudad",
+      "text": ""
+    }
+  ],
+  "fr": [
+    {
+      "id": "00-title",
+      "key": "title",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/fr/00-title.png",
+      "narration": "Hissez le drapeau de votre ville",
+      "minSeconds": 5,
+      "onScreen": "Hissez le drapeau de votre ville",
+      "text": ""
+    },
+    {
+      "id": "01-globe",
+      "key": "globe",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/fr/01-globe.png",
+      "narration": "Villes, pays, équipes et utilisateurs s’affrontent sur une vraie carte du monde. Hissez le drapeau de votre ville !",
+      "minSeconds": 6.2,
+      "onScreen": "Une course mondiale en direct",
+      "text": "Villes, pays, équipes et utilisateurs s’affrontent sur une vraie carte du monde."
+    },
+    {
+      "id": "02-city",
+      "key": "city",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/fr/02-city.png",
+      "narration": "Chaque participation valide ajoute un point à votre ville. Une participation toutes les quatre heures.",
+      "minSeconds": 6.2,
+      "onScreen": "Un drapeau toutes les 4 heures",
+      "text": "Chaque participation valide ajoute un point à votre ville. Une toutes les 4 heures."
+    },
+    {
+      "id": "03-leaderboard",
+      "key": "leaderboard",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/fr/03-leaderboard.png",
+      "narration": "Suivez votre ville, votre pays, votre équipe et votre propre rang dans le classement en direct.",
+      "minSeconds": 6.2,
+      "onScreen": "Classement en direct",
+      "text": "Suivez votre ville, votre pays, votre équipe et votre propre rang."
+    },
+    {
+      "id": "04-team",
+      "key": "team",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/fr/04-team.png",
+      "narration": "Formez une équipe, invitez vos amis et rejoignez des défis chronométrés.",
+      "minSeconds": 6.2,
+      "onScreen": "Créez une équipe, relevez un défi",
+      "text": "Formez une équipe, invitez vos amis et rejoignez des défis chronométrés."
+    },
+    {
+      "id": "05-challenges",
+      "key": "challenges",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/fr/05-challenges.png",
+      "narration": "Défis. Compétitions chronométrées entre villes, pays, équipes et utilisateurs",
+      "minSeconds": 6.2,
+      "onScreen": "Défis",
+      "text": "Compétitions chronométrées entre villes, pays, équipes et utilisateurs"
+    },
+    {
+      "id": "06-cta",
+      "key": "cta",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/fr/06-cta.png",
+      "narration": "Commencer",
+      "minSeconds": 5.2,
+      "onScreen": "Hissez le drapeau de votre ville",
+      "text": ""
+    }
+  ],
+  "de": [
+    {
+      "id": "00-title",
+      "key": "title",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/de/00-title.png",
+      "narration": "Hebe die Flagge deiner Stadt",
+      "minSeconds": 5,
+      "onScreen": "Hebe die Flagge deiner Stadt",
+      "text": ""
+    },
+    {
+      "id": "01-globe",
+      "key": "globe",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/de/01-globe.png",
+      "narration": "Städte, Länder, Teams und Nutzer treten auf einer echten Weltkarte gegeneinander an. Hebe die Flagge deiner Stadt!",
+      "minSeconds": 6.2,
+      "onScreen": "Ein weltweites Live-Rennen",
+      "text": "Städte, Länder, Teams und Nutzer treten auf einer echten Weltkarte gegeneinander an."
+    },
+    {
+      "id": "02-city",
+      "key": "city",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/de/02-city.png",
+      "narration": "Jede gültige Teilnahme bringt deiner Stadt einen Punkt. Eine Teilnahme alle vier Stunden.",
+      "minSeconds": 6.2,
+      "onScreen": "Alle 4 Stunden eine Flagge",
+      "text": "Jede gültige Teilnahme bringt deiner Stadt einen Punkt. Eine alle 4 Stunden."
+    },
+    {
+      "id": "03-leaderboard",
+      "key": "leaderboard",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/de/03-leaderboard.png",
+      "narration": "Sieh zu, wie deine Stadt, dein Land, dein Team und du selbst in der Live-Rangliste aufsteigen.",
+      "minSeconds": 6.2,
+      "onScreen": "Live-Rangliste",
+      "text": "Sieh zu, wie deine Stadt, dein Land, dein Team und du selbst aufsteigen."
+    },
+    {
+      "id": "04-team",
+      "key": "team",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/de/04-team.png",
+      "narration": "Erstelle ein Team, lade Freunde ein und nimm an zeitlich begrenzten Challenges teil.",
+      "minSeconds": 6.2,
+      "onScreen": "Team gründen, Challenge annehmen",
+      "text": "Erstelle ein Team, lade Freunde ein und nimm an zeitlich begrenzten Challenges teil."
+    },
+    {
+      "id": "05-challenges",
+      "key": "challenges",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/de/05-challenges.png",
+      "narration": "Wettbewerbe. Zeitlich begrenzte Wettkämpfe zwischen Städten, Ländern, Teams und Nutzern",
+      "minSeconds": 6.2,
+      "onScreen": "Wettbewerbe",
+      "text": "Zeitlich begrenzte Wettkämpfe zwischen Städten, Ländern, Teams und Nutzern"
+    },
+    {
+      "id": "06-cta",
+      "key": "cta",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/de/06-cta.png",
+      "narration": "Jetzt starten",
+      "minSeconds": 5.2,
+      "onScreen": "Hebe die Flagge deiner Stadt",
+      "text": ""
+    }
+  ],
+  "pt": [
+    {
+      "id": "00-title",
+      "key": "title",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/pt/00-title.png",
+      "narration": "Erga a bandeira da sua cidade",
+      "minSeconds": 5,
+      "onScreen": "Erga a bandeira da sua cidade",
+      "text": ""
+    },
+    {
+      "id": "01-globe",
+      "key": "globe",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/pt/01-globe.png",
+      "narration": "Cidades, países, equipas e utilizadores competem num mapa real do mundo. Erga a bandeira da sua cidade!",
+      "minSeconds": 6.2,
+      "onScreen": "Uma corrida mundial em direto",
+      "text": "Cidades, países, equipas e utilizadores competem num mapa real do mundo."
+    },
+    {
+      "id": "02-city",
+      "key": "city",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/pt/02-city.png",
+      "narration": "Cada participação válida soma um ponto à sua cidade. Pode participar uma vez a cada quatro horas.",
+      "minSeconds": 6.2,
+      "onScreen": "Uma bandeira a cada 4 horas",
+      "text": "Cada participação válida soma um ponto à sua cidade. Uma a cada 4 horas."
+    },
+    {
+      "id": "03-leaderboard",
+      "key": "leaderboard",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/pt/03-leaderboard.png",
+      "narration": "Veja a sua cidade, o seu país, a sua equipa e a sua posição a subir na classificação ao vivo.",
+      "minSeconds": 6.2,
+      "onScreen": "Classificação ao vivo",
+      "text": "Veja a sua cidade, o seu país, a sua equipa e a sua posição a subir."
+    },
+    {
+      "id": "04-team",
+      "key": "team",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/pt/04-team.png",
+      "narration": "Crie uma equipa, convide amigos e participe em desafios cronometrados.",
+      "minSeconds": 6.2,
+      "onScreen": "Crie uma equipa e aceite desafios",
+      "text": "Crie uma equipa, convide amigos e participe em desafios cronometrados."
+    },
+    {
+      "id": "05-challenges",
+      "key": "challenges",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/pt/05-challenges.png",
+      "narration": "Desafios. Competições cronometradas entre cidades, países, equipas e utilizadores",
+      "minSeconds": 6.2,
+      "onScreen": "Desafios",
+      "text": "Competições cronometradas entre cidades, países, equipas e utilizadores"
+    },
+    {
+      "id": "06-cta",
+      "key": "cta",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/pt/06-cta.png",
+      "narration": "Começar agora",
+      "minSeconds": 5.2,
+      "onScreen": "Erga a bandeira da sua cidade",
+      "text": ""
+    }
+  ],
+  "tr": [
+    {
+      "id": "00-title",
+      "key": "title",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/tr/00-title.png",
+      "narration": "Şehrinin bayrağını yükselt",
+      "minSeconds": 5,
+      "onScreen": "Şehrinin bayrağını yükselt",
+      "text": ""
+    },
+    {
+      "id": "01-globe",
+      "key": "globe",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/tr/01-globe.png",
+      "narration": "Şehirler, ülkeler, takımlar ve kullanıcılar gerçek dünya haritasında yarışır. Şehrinin bayrağını yükselt!",
+      "minSeconds": 6.2,
+      "onScreen": "Canlı küresel bir yarış",
+      "text": "Şehirler, ülkeler, takımlar ve kullanıcılar gerçek dünya haritasında yarışır."
+    },
+    {
+      "id": "02-city",
+      "key": "city",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/tr/02-city.png",
+      "narration": "Her geçerli katılım şehrine bir puan kazandırır. Dört saatte bir kez katılabilirsin.",
+      "minSeconds": 6.2,
+      "onScreen": "Her 4 saatte bir bayrak",
+      "text": "Her geçerli katılım şehrine bir puan kazandırır. 4 saatte bir katılım."
+    },
+    {
+      "id": "03-leaderboard",
+      "key": "leaderboard",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/tr/03-leaderboard.png",
+      "narration": "Şehrinin, ülkenin, takımının ve kendi sıralamanın canlı sıralamada yükselişini izle.",
+      "minSeconds": 6.2,
+      "onScreen": "Canlı sıralama",
+      "text": "Şehrinin, ülkenin, takımının ve kendi sıralamanın yükselişini izle."
+    },
+    {
+      "id": "04-team",
+      "key": "team",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/tr/04-team.png",
+      "narration": "Bir takım oluştur, arkadaşlarını davet et ve süreli meydan okumalara katıl.",
+      "minSeconds": 6.2,
+      "onScreen": "Takım kur, meydan okumaya katıl",
+      "text": "Bir takım oluştur, arkadaşlarını davet et ve süreli meydan okumalara katıl."
+    },
+    {
+      "id": "05-challenges",
+      "key": "challenges",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/tr/05-challenges.png",
+      "narration": "Yarışmalar. Şehirler, ülkeler, takımlar ve kullanıcılar arasında süreli yarışmalar",
+      "minSeconds": 6.2,
+      "onScreen": "Yarışmalar",
+      "text": "Şehirler, ülkeler, takımlar ve kullanıcılar arasında süreli yarışmalar"
+    },
+    {
+      "id": "06-cta",
+      "key": "cta",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/tr/06-cta.png",
+      "narration": "Hemen başla",
+      "minSeconds": 5.2,
+      "onScreen": "Şehrinin bayrağını yükselt",
+      "text": ""
+    }
+  ],
+  "hi": [
+    {
+      "id": "00-title",
+      "key": "title",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/hi/00-title.png",
+      "narration": "अपने शहर का झंडा ऊँचा करें",
+      "minSeconds": 5,
+      "onScreen": "अपने शहर का झंडा ऊँचा करें",
+      "text": ""
+    },
+    {
+      "id": "01-globe",
+      "key": "globe",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/hi/01-globe.png",
+      "narration": "शहर, देश, टीमें और उपयोगकर्ता असली विश्व नक्शे पर मुकाबला करते हैं। अपने शहर का झंडा ऊँचा करें!",
+      "minSeconds": 6.2,
+      "onScreen": "एक जीवंत वैश्विक दौड़",
+      "text": "शहर, देश, टीमें और उपयोगकर्ता असली विश्व नक्शे पर मुकाबला करते हैं।"
+    },
+    {
+      "id": "02-city",
+      "key": "city",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/hi/02-city.png",
+      "narration": "हर वैध भागीदारी आपके शहर को एक अंक देती है। आप हर चार घंटे में एक बार भाग ले सकते हैं।",
+      "minSeconds": 6.2,
+      "onScreen": "हर 4 घंटे में एक झंडा",
+      "text": "हर वैध भागीदारी आपके शहर को एक अंक देती है। हर 4 घंटे में एक भागीदारी।"
+    },
+    {
+      "id": "03-leaderboard",
+      "key": "leaderboard",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/hi/03-leaderboard.png",
+      "narration": "अपने शहर, देश, टीम और अपनी रैंक को लाइव लीडरबोर्ड पर ऊपर बढ़ते देखें।",
+      "minSeconds": 6.2,
+      "onScreen": "लाइव लीडरबोर्ड",
+      "text": "अपने शहर, देश, टीम और अपनी रैंक को ऊपर बढ़ते देखें।"
+    },
+    {
+      "id": "04-team",
+      "key": "team",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/hi/04-team.png",
+      "narration": "टीम बनाएं, दोस्तों को बुलाएं और समयबद्ध चुनौतियों में शामिल हों।",
+      "minSeconds": 6.2,
+      "onScreen": "टीम बनाएं, चुनौती लें",
+      "text": "टीम बनाएं, दोस्तों को बुलाएं और समयबद्ध चुनौतियों में शामिल हों।"
+    },
+    {
+      "id": "05-challenges",
+      "key": "challenges",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/hi/05-challenges.png",
+      "narration": "चुनौतियाँ. शहरों, देशों, टीमों और उपयोगकर्ताओं के बीच समयबद्ध प्रतियोगिताएँ",
+      "minSeconds": 6.2,
+      "onScreen": "चुनौतियाँ",
+      "text": "शहरों, देशों, टीमों और उपयोगकर्ताओं के बीच समयबद्ध प्रतियोगिताएँ"
+    },
+    {
+      "id": "06-cta",
+      "key": "cta",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/hi/06-cta.png",
+      "narration": "अभी शुरू करें",
+      "minSeconds": 5.2,
+      "onScreen": "अपने शहर का झंडा ऊँचा करें",
+      "text": ""
+    }
+  ],
+  "zh": [
+    {
+      "id": "00-title",
+      "key": "title",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/zh/00-title.png",
+      "narration": "为你的城市升旗",
+      "minSeconds": 5,
+      "onScreen": "为你的城市升旗",
+      "text": ""
+    },
+    {
+      "id": "01-globe",
+      "key": "globe",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/zh/01-globe.png",
+      "narration": "城市、国家、队伍和用户在真实世界地图上同场竞技。为你的城市升旗！",
+      "minSeconds": 6.2,
+      "onScreen": "实时全球竞赛",
+      "text": "城市、国家、队伍和用户在真实世界地图上同场竞技。"
+    },
+    {
+      "id": "02-city",
+      "key": "city",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/zh/02-city.png",
+      "narration": "每次有效参与都会为你的城市加一分。每四小时可以参与一次。",
+      "minSeconds": 6.2,
+      "onScreen": "每 4 小时一面旗",
+      "text": "每次有效参与都会为你的城市加一分，每 4 小时可参与一次。"
+    },
+    {
+      "id": "03-leaderboard",
+      "key": "leaderboard",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/zh/03-leaderboard.png",
+      "narration": "看着你的城市、国家、队伍和自己的排名在实时排行榜上不断上升。",
+      "minSeconds": 6.2,
+      "onScreen": "实时排行榜",
+      "text": "看着你的城市、国家、队伍和自己的排名不断上升。"
+    },
+    {
+      "id": "04-team",
+      "key": "team",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/zh/04-team.png",
+      "narration": "创建队伍、邀请好友，参加限时挑战赛。",
+      "minSeconds": 6.2,
+      "onScreen": "组队并接受挑战",
+      "text": "创建队伍、邀请好友，参加限时挑战赛。"
+    },
+    {
+      "id": "05-challenges",
+      "key": "challenges",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/zh/05-challenges.png",
+      "narration": "挑战赛. 城市、国家、队伍和用户之间的限时竞赛",
+      "minSeconds": 6.2,
+      "onScreen": "挑战赛",
+      "text": "城市、国家、队伍和用户之间的限时竞赛"
+    },
+    {
+      "id": "06-cta",
+      "key": "cta",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/zh/06-cta.png",
+      "narration": "立即开始",
+      "minSeconds": 5.2,
+      "onScreen": "为你的城市升旗",
+      "text": ""
+    }
+  ],
+  "ja": [
+    {
+      "id": "00-title",
+      "key": "title",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/ja/00-title.png",
+      "narration": "あなたの街の旗を掲げよう",
+      "minSeconds": 5,
+      "onScreen": "あなたの街の旗を掲げよう",
+      "text": ""
+    },
+    {
+      "id": "01-globe",
+      "key": "globe",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/ja/01-globe.png",
+      "narration": "街、国、チーム、ユーザーが本物の世界地図で競い合います。あなたの街の旗を掲げよう！",
+      "minSeconds": 6.2,
+      "onScreen": "ライブの世界競争",
+      "text": "街、国、チーム、ユーザーが本物の世界地図で競い合います。"
+    },
+    {
+      "id": "02-city",
+      "key": "city",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/ja/02-city.png",
+      "narration": "有効な参加ごとに街に1ポイント。参加できるのは4時間に1回です。",
+      "minSeconds": 6.2,
+      "onScreen": "4時間ごとに1本の旗",
+      "text": "有効な参加ごとに街に1ポイント。参加は4時間に1回。"
+    },
+    {
+      "id": "03-leaderboard",
+      "key": "leaderboard",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/ja/03-leaderboard.png",
+      "narration": "街、国、チーム、そして自分の順位が上がるのをライブランキングで見守ろう。",
+      "minSeconds": 6.2,
+      "onScreen": "ライブランキング",
+      "text": "街、国、チーム、そして自分の順位が上がるのを見守ろう。"
+    },
+    {
+      "id": "04-team",
+      "key": "team",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/ja/04-team.png",
+      "narration": "チームを作って友達を招待し、期間限定のチャレンジに参加しよう。",
+      "minSeconds": 6.2,
+      "onScreen": "チームを組み、挑戦に参加",
+      "text": "チームを作って友達を招待し、期間限定のチャレンジに参加しよう。"
+    },
+    {
+      "id": "05-challenges",
+      "key": "challenges",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/ja/05-challenges.png",
+      "narration": "チャレンジ. 都市・国・チーム・ユーザー間の期間限定競争",
+      "minSeconds": 6.2,
+      "onScreen": "チャレンジ",
+      "text": "都市・国・チーム・ユーザー間の期間限定競争"
+    },
+    {
+      "id": "06-cta",
+      "key": "cta",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/ja/06-cta.png",
+      "narration": "今すぐ始める",
+      "minSeconds": 5.2,
+      "onScreen": "あなたの街の旗を掲げよう",
+      "text": ""
+    }
+  ],
+  "ru": [
+    {
+      "id": "00-title",
+      "key": "title",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/ru/00-title.png",
+      "narration": "Поднимите флаг своего города",
+      "minSeconds": 5,
+      "onScreen": "Поднимите флаг своего города",
+      "text": ""
+    },
+    {
+      "id": "01-globe",
+      "key": "globe",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/ru/01-globe.png",
+      "narration": "Города, страны, команды и пользователи соревнуются на настоящей карте мира. Поднимите флаг своего города!",
+      "minSeconds": 6.2,
+      "onScreen": "Живая мировая гонка",
+      "text": "Города, страны, команды и пользователи соревнуются на настоящей карте мира."
+    },
+    {
+      "id": "02-city",
+      "key": "city",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/ru/02-city.png",
+      "narration": "Каждое действительное участие приносит вашему городу очко. Участвовать можно раз в четыре часа.",
+      "minSeconds": 6.2,
+      "onScreen": "Один флаг каждые 4 часа",
+      "text": "Каждое действительное участие приносит городу очко. Одно раз в 4 часа."
+    },
+    {
+      "id": "03-leaderboard",
+      "key": "leaderboard",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/ru/03-leaderboard.png",
+      "narration": "Следите, как поднимаются ваш город, страна, команда и вы сами в живом рейтинге.",
+      "minSeconds": 6.2,
+      "onScreen": "Живой рейтинг",
+      "text": "Следите, как поднимаются ваш город, страна, команда и вы сами."
+    },
+    {
+      "id": "04-team",
+      "key": "team",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/ru/04-team.png",
+      "narration": "Соберите команду, пригласите друзей и участвуйте в ограниченных по времени челленджах.",
+      "minSeconds": 6.2,
+      "onScreen": "Создайте команду и примите вызов",
+      "text": "Соберите команду, пригласите друзей и участвуйте в ограниченных по времени челленджах."
+    },
+    {
+      "id": "05-challenges",
+      "key": "challenges",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/ru/05-challenges.png",
+      "narration": "Челленджи. Ограниченные по времени соревнования между городами, странами, командами и пользователями",
+      "minSeconds": 6.2,
+      "onScreen": "Челленджи",
+      "text": "Ограниченные по времени соревнования между городами, странами, командами и пользователями"
+    },
+    {
+      "id": "06-cta",
+      "key": "cta",
+      "file": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/frames/ru/06-cta.png",
+      "narration": "Начать сейчас",
+      "minSeconds": 5.2,
+      "onScreen": "Поднимите флаг своего города",
+      "text": ""
+    }
+  ]
+}

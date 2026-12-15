@@ -1,0 +1,35 @@
+{
+  "capturedAt": "2026-12-14T17:29:13.544Z",
+  "base": "http://127.0.0.1:5173",
+  "viewport": {
+    "width": 540,
+    "height": 960,
+    "dsf": 2
+  },
+  "languages": {
+    "fa": {
+      "authed": true,
+      "files": {
+        "globe": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/screenshots/fa-globe.jpg",
+        "home": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/screenshots/fa-home.jpg",
+        "city": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/screenshots/fa-city.jpg",
+        "leaderboard": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/screenshots/fa-leaderboard.jpg",
+        "challenges": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/screenshots/fa-challenges.jpg",
+        "team": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/screenshots/fa-team.jpg"
+      },
+      "errors": []
+    },
+    "ar": {
+      "authed": true,
+      "files": {
+        "globe": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/screenshots/ar-globe.jpg",
+        "home": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/screenshots/ar-home.jpg",
+        "city": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/screenshots/ar-city.jpg",
+        "leaderboard": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/screenshots/ar-leaderboard.jpg",
+        "challenges": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/screenshots/ar-challenges.jpg",
+        "team": "/home/user/gaming-hub/flaghigh/FlagHigh_Promotion/assets/screenshots/ar-team.jpg"
+      },
+      "errors": []
+    }
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "generatedAt": "2026-12-14T17:28:50.901Z",
+  "sources": {
+    "countries": "world-countries@5.1.0 (ODbL 1.0)",
+    "polygons": "Natural Earth via world-atlas@2.0.2 (public domain)",
+    "cities": "all-the-cities@3.1.0 / GeoNames (MIT + CC BY 4.0)",
+    "flags": "flag-icons@7.8.0 (MIT)"
+  },
+  "counts": {
+    "countries": 250,
+    "countriesWithPolygon": 236,
+    "countriesWithoutOwnPolygon": [
+      "BQ Caribbean Netherlands",
+      "BV Bouvet Island",
+      "CC Cocos (Keeling) Islands",
+      "CX Christmas Island",
+      "GI Gibraltar",
+      "GP Guadeloupe",
+      "GF French Guiana",
+      "MQ Martinique",
+      "YT Mayotte",
+      "RE Réunion",
+      "SJ Svalbard and Jan Mayen",
+      "TK Tokelau",
+      "TV Tuvalu",
+      "UM United States Minor Outlying Islands"
+    ],
+    "cities": 3021,
+    "countriesWithAtLeastOneCity": 245,
+    "iranCities": 30,
+    "mapPoints": 1622
+  },
+  "selectionRule": "population >= 100000 plus top 12 per country (capitals first)",
+  "coverageLimitations": [
+    "City records come from GeoNames populated places (population > 1000 or administrative seats); villages are excluded.",
+    "Natural Earth 50m generalises coastlines and small islands; very small territories have no separate polygon and are shown via country list/search.",
+    "Kosovo (XK) is present in Natural Earth polygons without a numeric id; matched by name.",
+    "Persian/Arabic exonyms are provided for major cities only; all other names display the source GeoNames name."
+  ]
+}

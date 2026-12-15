@@ -1,0 +1,25 @@
+FlagHigh — promo script (Français)
+Format: 9:16 vertical, ~48 s
+
+[00:00] Hissez le drapeau de votre ville
+  Hissez le drapeau de votre ville
+
+[00:05] Une course mondiale en direct
+  Villes, pays, équipes et utilisateurs s’affrontent sur une vraie carte du monde. Hissez le drapeau de votre ville !
+
+[00:13] Un drapeau toutes les 4 heures
+  Chaque participation valide ajoute un point à votre ville. Une participation toutes les quatre heures.
+
+[00:20] Classement en direct
+  Suivez votre ville, votre pays, votre équipe et votre propre rang dans le classement en direct.
+
+[00:27] Créez une équipe, relevez un défi
+  Formez une équipe, invitez vos amis et rejoignez des défis chronométrés.
+
+[00:34] Défis
+  Défis. Compétitions chronométrées entre villes, pays, équipes et utilisateurs
+
+[00:41] Hissez le drapeau de votre ville
+  Commencer
+
+CTA: Commencer
