@@ -352,7 +352,7 @@ object Models {
             b.color(0xFF16181C.toInt(), 0f, 0, 0.9f)
             onTop(b, s, q, 0.012f, 0.06f)
             var cx = 0f; var cz = 0f; for (i in 0 until 4) { cx += q[i * 2] / 4; cz += q[i * 2 + 1] / 4 }
-            val r = FloatArray(8); for (i in 0 until 4) { r[i * 2] = q[i * 2] + (cx - q[i * 2]) * 0.14f; r[i * 2 + 1] = q[i * 2 + 1] + (cz - q[i * 2 + 1]) * 0.14f }
+            val r = FloatArray(8); for (i in 0 until 4) { r[i * 2] = q[i * 2] + (cx - q[i * 2]) * 0.24f; r[i * 2 + 1] = q[i * 2 + 1] + (cz - q[i * 2 + 1]) * 0.24f }
             b.color(lens, 0f, emissive, 1f)
             onTop(b, s, r, 0.022f, 0.02f)
         }

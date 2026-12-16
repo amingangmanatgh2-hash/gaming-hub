@@ -69,7 +69,7 @@ object IranianModels {
         greenhouse(b, hw - 0.07f, zb0, l / 2 - 0.07f, 0.8f, hw - 0.25f, zb0 + 0.9f, l / 2 - 0.82f, 1.41f,
             yEnd = 0.95f, cSolid = 0.5f, crown = 0.06f, roofArc = 0.015f, roofDrop = 0.06f, tailPinch = 0.08f, hwBody = hw)
         // cat-eye headlights sweeping back up the front wings
-        topLamp(b, sh, floatArrayOf(0.24f, -l / 2 + 0.07f, 0.78f, -l / 2 + 0.2f, 0.8f, -l / 2 + 0.52f, 0.56f, -l / 2 + 0.24f), HEAD, 1)
+        topLamp(b, sh, floatArrayOf(0.22f, -l / 2 + 0.06f, 0.63f, -l / 2 + 0.07f, 0.79f, -l / 2 + 0.47f, 0.58f, -l / 2 + 0.3f), HEAD, 1)
         // slim upper grille slot between the lamps and the wide lower mouth with fog lamps
         b.color(BLACK, 0f, 0, 0.3f)
         onTop(b, sh, floatArrayOf(-0.26f, -l / 2 + 0.05f, 0.26f, -l / 2 + 0.05f, 0.22f, -l / 2 + 0.12f, -0.22f, -l / 2 + 0.12f), 0.01f, 0.04f)
@@ -226,7 +226,7 @@ object IranianModels {
         greenhouse(b, hw - 0.08f, zb0, l * 0.25f, 0.84f, hw - 0.24f, zb0 + 0.74f, l * 0.06f, 1.44f,
             yEnd = 0.88f, cSolid = 0.36f, crown = 0.06f, roofArc = 0.02f, spec = 0.65f, tailPinch = 0.03f, hwBody = hw)
         // face: wide slanted headlamps, oval chrome-ringed grille, painted bumper with black intake
-        topLamp(b, sh, floatArrayOf(0.34f, -l / 2 + 0.1f, 0.78f, -l / 2 + 0.26f, 0.8f, -l / 2 + 0.44f, 0.4f, -l / 2 + 0.2f), HEAD, 1)
+        topLamp(b, sh, floatArrayOf(0.32f, -l / 2 + 0.08f, 0.72f, -l / 2 + 0.12f, 0.82f, -l / 2 + 0.44f, 0.42f, -l / 2 + 0.26f), HEAD, 1)
         b.color(CHROME, 0f, 0, 1f)
         b.box(0f, 0.6f, -l / 2 + 0.08f, 0.56f, 0.16f, 0.05f)
         b.color(BLACK, 0f, 0, 0.2f)
