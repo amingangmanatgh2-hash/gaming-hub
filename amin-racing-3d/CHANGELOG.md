@@ -3,6 +3,19 @@
 Players always see version **1.0.0**. Builds are told apart by `versionCode`. Internal release
 numbers appear only in git tags (`amin-racing-v<internal>`).
 
+## Server update (no new APK needed) — reset a forgotten vault password
+
+- Admin panel → 🔐 Vault → "I forgot the second password": type the panel login password again
+  plus the word RESET, and a fresh vault is created with a new second password.
+- The second password cannot be recovered by anyone, so e-mails locked with the old one are
+  archived rather than deleted (migration `0003_vault_reset.sql`, settings `vault_old`). Each
+  player's e-mail is sealed again automatically the next time they sign in with their e-mail,
+  ask for a verification code or reset their password. Player logins, password resets and saves
+  are not affected.
+- Rate limited (5 tries / 15 min) and written to the audit log (never the password). A wrong
+  password shows an error and does not log you out. Covered by `test/vault-reset.test.mjs`
+  (18 checks) in CI, plus a browser test of the panel.
+
 ## Build 10 — internal 2.7.0 (`amin-racing-v2.7.0`)
 
 ### Car redesign

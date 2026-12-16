@@ -284,6 +284,22 @@
             <div style="flex:0"><button id="vUnlock" class="primary big">باز کن</button></div>
           </div>
           <div class="verr" id="vErr"></div>
+          <a href="#" id="vForgot" style="font-size:13px;color:var(--yellow)">رمز دوم را فراموش کرده‌ام</a>
+        </div>
+        <div class="card hidden" id="vResetCard" style="border-color:var(--red)">
+          <h2>♻️ ریست گاوصندوق (رمز دوم فراموش شده)</h2>
+          <p class="muted">رمز دوم هیچ‌جا ذخیره نمی‌شود، پس هیچ‌کس — حتی سرور — نمی‌تواند آن را بازیابی کند. با ریست، یک گاوصندوق تازه با رمز دوم جدید می‌سازی:</p>
+          <ul class="muted" style="margin:4px 0 10px;padding-inline-start:20px;line-height:1.9">
+            <li>ایمیل‌های قفل‌شده با رمز قبلی پاک نمی‌شوند؛ کنار گذاشته می‌شوند (اگر یک روز رمز قبلی یادت آمد، قابل بازیابی‌اند).</li>
+            <li>ایمیل هر بازیکن دوباره خودکار ذخیره می‌شود وقتی با ایمیل وارد شود، کد تأیید بخواهد یا رمزش را بازیابی کند.</li>
+            <li>ورود بازیکن‌ها، بازیابی رمزشان، سیوها و همه‌چیز دیگر دست نمی‌خورد.</li>
+          </ul>
+          <div class="row">
+            <div><label>رمز ورود پنل (برای تأیید که خودت هستی)</label><div class="pw"><input id="vRstPw" type="password" autocomplete="current-password"><button class="eye" type="button" tabindex="-1">👁</button></div></div>
+            <div><label>برای تأیید بنویس: RESET</label><input id="vRstConfirm" class="ltr" autocomplete="off" placeholder="RESET"></div>
+            <div style="flex:0"><button id="vRstGo" class="danger">♻️ ریست کن</button></div>
+          </div>
+          <div class="verr" id="vRstErr"></div>
         </div>
         <div class="card">
           <h2>🔁 تغییر رمز دوم</h2>
@@ -763,6 +779,19 @@
   });
   $('vPass').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('vUnlock').click(); });
   $('vLock').onclick = () => { setVault(null); toast('🔒 قفل شد'); };
+  $('vForgot').onclick = (e) => { e.preventDefault(); const c = $('vResetCard'); c.classList.toggle('hidden'); if (!c.classList.contains('hidden')) { c.scrollIntoView({ behavior: 'smooth', block: 'center' }); $('vRstPw').focus(); } };
+  $('vRstGo').onclick = () => guard($('vRstGo'), async () => {
+    $('vRstErr').textContent = '';
+    if (!$('vRstPw').value) return fail('vRstErr', 'vRstPw', 'رمز ورود پنل را وارد کن');
+    if ($('vRstConfirm').value.trim().toUpperCase() !== 'RESET') return fail('vRstErr', 'vRstConfirm', 'برای تأیید دقیقاً RESET بنویس');
+    let r;
+    try { r = await api('/vault/reset', { method: 'POST', body: { password: $('vRstPw').value, confirm: 'RESET' } }); }
+    catch (e) { return fail('vRstErr', 'vRstPw', /wrong panel password/.test(e.message) ? 'رمز ورود پنل اشتباه است' : /too many/.test(e.message) ? 'تلاش زیاد بود؛ ۱۵ دقیقه صبر کن' : e.message); }
+    $('vRstPw').value = $('vRstConfirm').value = ''; $('vResetCard').classList.add('hidden');
+    setVault(null); vaultMeta = null; await loadVault();
+    toast('♻️ ریست شد (' + faNum(r.archived || 0) + ' ایمیل کنار گذاشته شد). حالا رمز دوم جدید بساز.');
+    $('vNew1').focus();
+  });
   $('vExtend').onclick = () => { if (vaultKey) { vaultExp = Math.min(Date.now() + 60 * 60000, vaultExp + VAULT_MS); idbSave({ key: vaultKey.key, exp: vaultExp }); paintTimer(); toast('⏱ تا ' + fmtLeft(vaultExp - Date.now()) + ' دیگر باز می‌ماند'); } };
   $('vaultBadge').onclick = () => document.querySelector('#tabs button[data-tab=vault]').click();
   $('vChange').onclick = () => guard($('vChange'), async () => {

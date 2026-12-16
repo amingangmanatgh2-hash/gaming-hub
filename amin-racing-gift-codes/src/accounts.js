@@ -531,6 +531,31 @@ export async function adminPlayerRoutes(req, env, url, path, audit) {
     return json({ ok: true, vault: v });
   }
 
+  // ---- forgotten second password: start a new vault. The old key cannot be recovered without
+  // its password, so encrypted contact info is archived (pii_old + settings 'vault_old'), never
+  // shown, and refilled automatically as players sign in with their e-mail again. Needs the panel
+  // password typed again plus the word RESET; rate limited and written to the audit log.
+  if (path === '/vault/reset' && m === 'POST') {
+    if ((await hit(env, 'vaultreset:' + (await ipHash(req)), 900_000)) > 5) throw new HttpError(429, 'RATE_LIMITED', 'too many attempts; wait 15 minutes');
+    const b = await readJson(req, 4096);
+    if (b.confirm !== 'RESET') throw new HttpError(400, 'CONFIRM_REQUIRED', 'type RESET to confirm');
+    const pwOk = !!env.ADMIN_PASSWORD && safeEqual(await sha256Hex('pw:' + String(b.password || '')), await sha256Hex('pw:' + env.ADMIN_PASSWORD));
+    // 403, not 401: a 401 would log the admin out of the panel
+    if (!pwOk) { await audit('vault_reset_failed'); throw new HttpError(403, 'BAD_PASSWORD', 'wrong panel password'); }
+    const cur = await getSetting(env, 'vault');
+    if (!cur) throw new HttpError(409, 'NO_VAULT', 'there is no vault to reset');
+    const cnt = await env.DB.prepare('SELECT COUNT(*) n FROM players WHERE pii IS NOT NULL').first();
+    await env.DB.batch([
+      env.DB.prepare('UPDATE players SET pii_old = pii, pii = NULL WHERE pii IS NOT NULL'),
+      env.DB.prepare('INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at')
+        .bind('vault_old', JSON.stringify({ ...cur, resetAt: now }), now),
+      env.DB.prepare("DELETE FROM settings WHERE key = 'vault'"),
+    ]);
+    const archived = cnt ? cnt.n : 0;
+    await audit('vault_reset', cur.kid || '', 'archived ' + archived);
+    return json({ ok: true, archived });
+  }
+
   const pm = /^\/players\/(p_[a-z0-9]{16,40})(\/[a-z_/0-9-]*)?$/.exec(path);
   if (!pm) return null;
   const id = pm[1]; const sub = pm[2] || '';
