@@ -70,7 +70,84 @@ object Models {
         val detail: Float = 1f
     )
 
+    /** Height of the shell's top surface at (x, z) — for parts laid on the bonnet / boot. */
+    internal fun shellTopAt(s: Shell, x: Float, z: Float): Float {
+        val z0 = -s.l / 2; val z1 = s.l / 2
+        var top = when {
+            z < s.zCowl -> { val u = ((z - z0) / (s.zCowl - z0)).coerceIn(0f, 1f); s.noseTop + (s.belt - s.noseTop) * (1f - (1f - u) * (1f - u)) }
+            z > s.zDeck -> { val u = ((z1 - z) / (z1 - s.zDeck)).coerceIn(0f, 1f); s.tailTop + (s.belt - s.tailTop) * (1f - (1f - u) * (1f - u)) }
+            else -> s.belt
+        }
+        val dF = z - z0; val dR = z1 - z
+        if (dF < 0.1f) top -= 0.05f * (1f - dF / 0.1f).let { it * it }
+        if (dR < 0.08f) top -= 0.03f * (1f - dR / 0.08f).let { it * it }
+        val hw = shellHalfWidthAt(s, z)
+        val u = (kotlin.math.abs(x) / (hw - s.tumble).coerceAtLeast(0.1f)).coerceIn(0f, 1f)
+        val rim = if (kotlin.math.abs(x) > hw - s.tumble) ((kotlin.math.abs(x) - (hw - s.tumble)) / s.tumble).coerceIn(0f, 1f) else 0f
+        return top + s.crown * (1f - 0.5f * u * u) - 0.018f * rim * rim
+    }
+
+    internal fun shellHalfWidthAt(s: Shell, z: Float): Float {
+        val z0 = -s.l / 2; val z1 = s.l / 2
+        val dF = z - z0; val dR = z1 - z
+        val pf = if (dF < s.noseRound) s.noseMinW + (1f - s.noseMinW) * sqrt((1f - (1f - dF / s.noseRound).let { it * it }).coerceAtLeast(0f)) else 1f
+        val pr = if (dR < s.tailRound) s.tailMinW + (1f - s.tailMinW) * sqrt((1f - (1f - dR / s.tailRound).let { it * it }).coerceAtLeast(0f)) else 1f
+        return s.w / 2 * minOf(pf, pr) - s.flare * 0.5f
+    }
+
+    /** Hexahedron from 8 corners: bottom face 0..3, top face 4..7 (same order). Flat shaded. */
+    internal fun prism(b: MeshBuilder, p: FloatArray) {
+        var cx = 0f; var cy = 0f; var cz = 0f
+        for (i in 0 until 8) { cx += p[i * 3]; cy += p[i * 3 + 1]; cz += p[i * 3 + 2] }
+        cx /= 8; cy /= 8; cz /= 8
+        val faces = arrayOf(intArrayOf(0, 1, 2, 3), intArrayOf(4, 5, 6, 7), intArrayOf(0, 1, 5, 4), intArrayOf(1, 2, 6, 5), intArrayOf(2, 3, 7, 6), intArrayOf(3, 0, 4, 7))
+        for (f in faces) {
+            var fx = 0f; var fy = 0f; var fz = 0f
+            for (i in f) { fx += p[i * 3]; fy += p[i * 3 + 1]; fz += p[i * 3 + 2] }
+            fx = fx / 4 - cx; fy = fy / 4 - cy; fz = fz / 4 - cz
+            b.quad(p[f[0] * 3], p[f[0] * 3 + 1], p[f[0] * 3 + 2], p[f[1] * 3], p[f[1] * 3 + 1], p[f[1] * 3 + 2],
+                p[f[2] * 3], p[f[2] * 3 + 1], p[f[2] * 3 + 2], p[f[3] * 3], p[f[3] * 3 + 1], p[f[3] * 3 + 2], fx, fy, fz)
+        }
+    }
+
+    /**
+     * A flat part laid on the shell's top surface (swept headlights on the bonnet corners, vents,
+     * bonnet stripes): quad (x,z) corners in order, [lift] above the paint, [sink] below it.
+     */
+    internal fun onTop(b: MeshBuilder, s: Shell, xz: FloatArray, lift: Float = 0.012f, sink: Float = 0.05f) {
+        val p = FloatArray(24)
+        for (i in 0 until 4) {
+            val z = xz[i * 2 + 1]; val lim = shellHalfWidthAt(s, z) - 0.025f
+            val x = xz[i * 2].coerceIn(-lim, lim); val y = shellTopAt(s, x, z)
+            p[i * 3] = x; p[i * 3 + 1] = y - sink; p[i * 3 + 2] = z
+            p[(i + 4) * 3] = x; p[(i + 4) * 3 + 1] = y + lift; p[(i + 4) * 3 + 2] = z
+        }
+        prism(b, p)
+    }
+
+    /** Lamp unit: dark bezel, lens, optional chrome reflector bowls (count across). */
+    internal fun lampUnit(b: MeshBuilder, x: Float, y: Float, z: Float, sw: Float, sh: Float, lens: Int, emissive: Int,
+                          front: Boolean, bowls: Int = 0, bezel: Int = 0xFF16181C.toInt()) {
+        val dir = if (front) -1f else 1f
+        b.color(bezel, 0f, 0, 0.9f)
+        b.box(x, y, z, sw + 0.035f, sh + 0.035f, 0.06f)
+        b.color(lens, 0f, emissive, 1f)
+        b.box(x, y, z + dir * 0.012f, sw, sh, 0.06f)
+        if (bowls > 0) {
+            b.color(0xFFF4F7FF.toInt(), 0f, emissive, 1f)
+            val r = minOf(sh * 0.36f, sw / bowls * 0.34f)
+            for (i in 0 until bowls) {
+                val bx = x - sw / 2 + sw * (i + 0.5f) / bowls
+                b.diskZ(bx, y, z + dir * 0.043f, r, 12, !front)
+            }
+        }
+    }
+
+    /** the last shell built (for door lines etc. added after it) */
+    internal var lastShell: Shell? = null
+
     internal fun shell(b: MeshBuilder, s: Shell) {
+        lastShell = s
         val hw = s.w / 2
         val z0 = -s.l / 2; val z1 = s.l / 2
         // stations: fine near the ends and around the wheel arches, coarser elsewhere
@@ -127,6 +204,158 @@ object Models {
         }
         val sharp = booleanArrayOf(false, true, false, false, false, false, false, false)
         b.loft(zsArr, prof, sharp, 0xFF07080A.toInt())
+    }
+
+    // --------------------------------------------------------------------------------------
+    // Lofted greenhouse (build 10): one smooth surface from belt to belt over the roof — side glass
+    // leaning in (tumblehome), crowned roof, windshield and rear glass curving into the roof — with
+    // the materials painted on per band: black belt trim, glass, painted A/C pillars and roof
+    // rail, black B pillar. Replaces the old flat glass box + roof plate + pillar sticks.
+    // --------------------------------------------------------------------------------------
+    /**
+     * [hwB] half width at the belt, [hwT] half width at the roof edge. The windshield runs from
+     * [zA] (cowl, at the belt) up to the roof front [zR0]; the roof to [zR1]; the rear glass down to
+     * [zC] where it meets the body at height [yEnd]. [cSolid] metres of the side glass in front of
+     * zC are painted (thick C pillar of hatchbacks / saloons). [blackRoof] gives the floating-roof
+     * look (black pillars and roof).
+     */
+    internal fun greenhouse(
+        b: MeshBuilder, hwB: Float, zA: Float, zC: Float, yBelt: Float, hwT: Float, zR0: Float, zR1: Float, yRoof: Float,
+        yEnd: Float = yBelt, cSolid: Float = 0.06f, bPillar: Boolean = true, blackRoof: Boolean = false,
+        crown: Float = 0.05f, spec: Float = 0.75f, roofArc: Float = 0.025f, hwBody: Float = hwB + 0.09f,
+        roofDrop: Float = 0f, tailPinch: Float = 0f, beltColor: Int = 0xFF08090B.toInt(), bWidth: Float = 0.09f,
+        detail: Float = 1f
+    ) {
+        val H = (yRoof - yBelt).coerceAtLeast(0.05f)
+        fun ease(u: Float) = 1f - (1f - u) * (1f - u)
+        fun yTop(z: Float): Float = when {
+            z <= zR0 -> yBelt + H * ease(((z - zA) / (zR0 - zA)).coerceIn(0f, 1f))
+            z >= zR1 -> yEnd + (yRoof - roofDrop - yEnd) * ease(((zC - z) / (zC - zR1)).coerceIn(0f, 1f))
+            else -> yRoof - roofDrop * (z - zR0) / (zR1 - zR0) + roofArc * sin(Math.PI.toFloat() * (z - zR0) / (zR1 - zR0))
+        }
+        // stations: fine on the curved glass, every material boundary hit exactly
+        val zb = zR1 - 0.0f
+        val bz = (zR0 + (zR1 - zR0) * 0.52f).coerceIn(zR0 + 0.1f, zR1 - 0.1f)
+        val marks = ArrayList<Float>()
+        fun addRange(a0: Float, a1: Float, step: Float) { var z = a0; while (z < a1 - 1e-4f) { marks.add(z); z += step }; }
+        addRange(zA, zR0, 0.045f / detail); addRange(zR0, zb, 0.12f / detail); addRange(zR1, zC, 0.045f / detail); marks.add(zC)
+        val extra = floatArrayOf(zR0 - 0.05f, zR1 + 0.05f, bz - bWidth / 2, bz + bWidth / 2, zC - cSolid, zA + 0.05f)
+        for (e in extra) if (e > zA && e < zC) marks.add(e)
+        marks.sort()
+        val zs = ArrayList<Float>(); for (z in marks) if (zs.isEmpty() || z - zs.last() > 0.012f) zs.add(z)
+        val n = zs.size
+        val m = 5
+        // half profile per station: P0 belt, P1 top of the belt trim, P2 top of the side glass, P3 roof edge, P4 centre
+        val px = Array(n) { FloatArray(m) }; val py = Array(n) { FloatArray(m) }
+        for (k in 0 until n) {
+            val z = zs[k]; val yt = yTop(z); val h = (yt - yBelt).coerceAtLeast(0f); val s = (h / H).coerceIn(0f, 1f)
+            val lean = hwB - hwT
+            val pin = 1f - tailPinch * (1f - ((zC - z) / 0.5f).coerceIn(0f, 1f)).let { it * it }
+            px[k][0] = hwB * pin; py[k][0] = yBelt
+            px[k][1] = (hwB - lean * 0.04f) * pin; py[k][1] = yBelt + minOf(0.035f, h * 0.12f)
+            px[k][2] = (hwB - lean * 0.78f) * pin; py[k][2] = yBelt + h * 0.8f
+            px[k][3] = hwT * pin; py[k][3] = yBelt + h * 0.96f + crown * 0.25f * s
+            px[k][4] = 0f; py[k][4] = yt + crown * s
+        }
+        val ring = 2 * m - 1   // P0..P4..P0 mirrored
+        fun rx(k: Int, i: Int) = if (i < m) px[k][i] else -px[k][ring - 1 - i]
+        fun ry(k: Int, i: Int) = if (i < m) py[k][i] else py[k][ring - 1 - i]
+        val nrm = FloatArray(3)
+        fun normal(k: Int, i: Int, out: FloatArray) {
+            val ia = minOf(i + 1, ring - 1); val ib = maxOf(i - 1, 0)
+            val tix = rx(k, ia) - rx(k, ib); val tiy = ry(k, ia) - ry(k, ib)
+            val ka = minOf(k + 1, n - 1); val kb = maxOf(k - 1, 0)
+            val tzx = rx(ka, i) - rx(kb, i); val tzy = ry(ka, i) - ry(kb, i); val tzz = zs[ka] - zs[kb]
+            var nx = tiy * tzz; var ny = -tix * tzz; var nz = tix * tzy - tiy * tzx
+            if (nx * rx(k, i) + ny * (ry(k, i) - yBelt + 0.3f) < 0f) { nx = -nx; ny = -ny; nz = -nz }
+            val len = sqrt(nx * nx + ny * ny + nz * nz).coerceAtLeast(1e-6f)
+            out[0] = nx / len; out[1] = ny / len; out[2] = nz / len
+        }
+        fun material(band: Int, z: Float) {
+            when (band) {
+                0 -> b.color(beltColor, 0f, 0, if (beltColor == CHROME) 1f else 0.5f)   // belt trim
+                1 -> when {                                                          // side glass
+                    z > zC - cSolid -> paint(b, spec)
+                    bPillar && kotlin.math.abs(z - bz) < bWidth / 2 -> b.color(0xFF08090B.toInt(), 0f, 0, 0.6f)
+                    else -> b.glass()
+                }
+                2 -> if (blackRoof) b.color(0xFF0B0C0F.toInt(), 0f, 0, 0.8f) else paint(b, spec)  // pillars + roof rail
+                else -> when {                                                       // windshield / roof / rear glass
+                    z < zR0 - 0.05f || z > zR1 + 0.05f -> b.glass()
+                    blackRoof -> b.color(0xFF0B0C0F.toInt(), 0f, 0, 0.8f)
+                    else -> paint(b, spec)
+                }
+            }
+        }
+        for (i in 0 until ring - 1) {
+            val band = if (i < m - 1) i else ring - 2 - i
+            for (k in 0 until n - 1) {
+                material(band, (zs[k] + zs[k + 1]) * 0.5f)
+                normal(k, i, nrm); val a = b.vertex(rx(k, i), ry(k, i), zs[k], nrm[0], nrm[1], nrm[2], 0f, 0f)
+                normal(k, i + 1, nrm); val c = b.vertex(rx(k, i + 1), ry(k, i + 1), zs[k], nrm[0], nrm[1], nrm[2], 0f, 0f)
+                normal(k + 1, i + 1, nrm); val d = b.vertex(rx(k + 1, i + 1), ry(k + 1, i + 1), zs[k + 1], nrm[0], nrm[1], nrm[2], 0f, 0f)
+                normal(k + 1, i, nrm); val e = b.vertex(rx(k + 1, i), ry(k + 1, i), zs[k + 1], nrm[0], nrm[1], nrm[2], 0f, 0f)
+                b.orientedTri(a, c, d); b.orientedTri(a, d, e)
+            }
+        }
+        // rear cap where the glass meets a raised tail (hatchbacks)
+        if (yEnd > yBelt + 0.02f) {
+            paint(b, spec)
+            val k = n - 1
+            val c0 = b.vertex(0f, yBelt, zs[k], 0f, 0f, 1f, 0f, 0f)
+            val first = b.vertexCount
+            for (i in 0 until ring) b.vertex(rx(k, i), ry(k, i), zs[k], 0f, 0f, 1f, 0f, 0f)
+            for (i in 0 until ring - 1) b.orientedTri(c0, first + i, first + i + 1)
+        }
+        // interior (seen through the glass): the old cabin helper fits inside this volume
+        interior(b, hwB - 0.02f, zA, zC, yBelt, zR0, zR1, yRoof - roofDrop * 0.5f, hwBody)
+        // wipers parked at the base of the windshield
+        b.color(0xFF0B0C0E.toInt(), 0f, 0, 0.3f)
+        for (sx in floatArrayOf(-0.3f, 0.22f)) b.box(sx * hwB / 0.8f, yBelt + 0.03f, zA + 0.07f, hwB * 0.62f, 0.018f, 0.025f)
+        paint(b, spec)
+    }
+
+    /** Door lines placed from the wheelbase: 2- or 4-door. */
+    internal fun autoDoors(b: MeshBuilder, four: Boolean, handleColor: Int = 0xFF15171A.toInt()) {
+        val s = lastShell ?: return
+        val zf = s.zs[0]; val zr = s.zs[s.zs.size - 1]
+        val c0 = zf + s.r + 0.16f
+        if (four) {
+            val c2 = zr - s.r - 0.08f; val c1 = (c0 + c2) / 2 - 0.04f
+            doors(b, s, floatArrayOf(c0, c1, c2), floatArrayOf(c1 - 0.14f, c2 - 0.14f), handleColor = handleColor)
+        } else {
+            val c1 = minOf(c0 + 1.15f, zr - s.r - 0.06f)
+            doors(b, s, floatArrayOf(c0, c1), floatArrayOf(c1 - 0.16f), handleColor = handleColor)
+        }
+    }
+
+    /** Door shut lines (dark hairlines down the body sides) and handles. */
+    internal fun doors(b: MeshBuilder, s: Shell, cuts: FloatArray, handles: FloatArray, yTop: Float = s.belt - 0.02f,
+                       handleColor: Int = 0xFF15171A.toInt(), handleY: Float = s.belt - 0.1f) {
+        b.color(0xFF0A0B0D.toInt(), 0f, 0, 0.2f)
+        val y0 = s.sill + 0.06f; val hh = yTop - y0
+        for (z in cuts) {
+            val x = shellHalfWidthAt(s, z) + 0.013f
+            for (sd in floatArrayOf(-1f, 1f)) b.box(sd * x, y0 + hh / 2, z, 0.008f, hh, 0.012f)
+        }
+        b.color(handleColor, 0f, 0, 0.8f)
+        for (z in handles) {
+            val x = shellHalfWidthAt(s, z) + 0.016f
+            for (sd in floatArrayOf(-1f, 1f)) b.box(sd * x, handleY, z, 0.02f, 0.03f, 0.13f)
+        }
+    }
+
+    /** A swept lamp lying on the bonnet / boot surface: dark bezel plus lens, mirrored on both sides. */
+    internal fun topLamp(b: MeshBuilder, s: Shell, xz: FloatArray, lens: Int, emissive: Int) {
+        for (sd in floatArrayOf(-1f, 1f)) {
+            val q = FloatArray(8); for (i in 0 until 4) { q[i * 2] = sd * xz[i * 2]; q[i * 2 + 1] = xz[i * 2 + 1] }
+            b.color(0xFF16181C.toInt(), 0f, 0, 0.9f)
+            onTop(b, s, q, 0.012f, 0.06f)
+            var cx = 0f; var cz = 0f; for (i in 0 until 4) { cx += q[i * 2] / 4; cz += q[i * 2 + 1] / 4 }
+            val r = FloatArray(8); for (i in 0 until 4) { r[i * 2] = q[i * 2] + (cx - q[i * 2]) * 0.14f; r[i * 2 + 1] = q[i * 2 + 1] + (cz - q[i * 2 + 1]) * 0.14f }
+            b.color(lens, 0f, emissive, 1f)
+            onTop(b, s, r, 0.022f, 0.02f)
+        }
     }
 
     // --------------------------------------------------------------------------------------
@@ -232,11 +461,8 @@ object Models {
         shell(b, Shell(l - 0.1f, w, floatArrayOf(zf, zr), r, sill = 0.27f, belt = 0.755f, zCowl = -l * 0.14f, zDeck = l * 0.24f,
             noseTop = 0.6f, tailTop = 0.78f, noseRound = 0.55f, noseMinW = 0.76f))
         // cabin glass + roof
-        b.glass()
-        b.taper(-hw + 0.1f, hw - 0.1f, -l * 0.14f, l * 0.24f, 0.755f, -hw + 0.3f, hw - 0.3f, -l * 0.14f + 0.64f, l * 0.24f - 0.42f, 1.13f, bottom = false)
-        interior(b, hw - 0.1f, -l * 0.14f, l * 0.24f, 0.755f, -l * 0.14f + 0.64f, l * 0.24f - 0.42f, 1.13f, hw)
-        paint(b)
-        b.box(0f, 1.14f, (-l * 0.14f + 0.64f + l * 0.24f - 0.42f) / 2, w - 0.62f, 0.025f, l * 0.38f - 1.06f + 0.02f)
+        greenhouse(b, hw - 0.1f, -l * 0.14f, l * 0.24f, 0.755f, hw - 0.3f, -l * 0.14f + 0.72f, l * 0.24f - 0.56f, 1.15f,
+            cSolid = 0.3f, bPillar = false, crown = 0.04f, roofArc = 0.015f, spec = 0.7f, hwBody = hw)
         // side sculpt line
         b.color(TRIM, 0f, 0, 0.4f)
         b.box(-(hw + 0.003f), 0.5f, 0.1f, 0.006f, 0.035f, l * 0.45f)
@@ -267,6 +493,7 @@ object Models {
         b.box(-0.5f, 0.88f, l / 2 - 0.2f, 0.05f, 0.17f, 0.12f)
         b.box(0.5f, 0.88f, l / 2 - 0.2f, 0.05f, 0.17f, 0.12f)
         mirrors(b, hw, 0.86f, -l * 0.12f)
+        autoDoors(b, false)
         archesAndUnder(b, w, l, floatArrayOf(zf, zr), r, 0.22f)
         return VehicleModel(
             b.build(), l, w, hw - 0.1f, floatArrayOf(zf, zr), r,
@@ -284,12 +511,9 @@ object Models {
         shell(b, Shell(l - 0.1f, w, floatArrayOf(zf, zr), r, sill = 0.27f, belt = 0.8f, zCowl = -l * 0.12f, zDeck = l * 0.22f,
             noseTop = 0.72f, tailTop = 0.79f, noseRound = 0.3f, tailRound = 0.25f, noseMinW = 0.9f, tailMinW = 0.92f,
             tumble = 0.07f, crown = 0.02f, archBulge = 0.025f, flare = 0.05f))
-        b.glass()
-        b.taper(-hw + 0.1f, hw - 0.1f, -l * 0.12f, l * 0.22f, 0.8f, -hw + 0.24f, hw - 0.24f, -l * 0.12f + 0.52f, l * 0.22f - 0.5f, 1.22f, bottom = false)
-        interior(b, hw - 0.1f, -l * 0.12f, l * 0.22f, 0.8f, -l * 0.12f + 0.52f, l * 0.22f - 0.5f, 1.22f, hw)
-        paint(b)
         val roofLen = l * 0.34f - 1.02f
-        b.box(0f, 1.23f, (-l * 0.12f + 0.52f + l * 0.22f - 0.5f) / 2, w - 0.48f, 0.025f, roofLen + 0.02f)
+        greenhouse(b, hw - 0.1f, -l * 0.12f, l * 0.22f, 0.8f, hw - 0.24f, -l * 0.12f + 0.52f, l * 0.22f - 0.5f, 1.22f,
+            cSolid = 0.34f, bPillar = false, crown = 0.025f, roofArc = 0.005f, spec = 0.7f, hwBody = hw, beltColor = CHROME)
         // hood scoop
         b.color(0xFF101114.toInt(), 0f, 0, 0.5f)
         b.taper(-0.3f, 0.3f, -l * 0.36f, -l * 0.18f, 0.79f, -0.26f, 0.26f, -l * 0.33f, -l * 0.18f, 0.9f, bottom = false)
@@ -297,7 +521,7 @@ object Models {
         b.color(0xFFF4F4F4.toInt(), 0f, 0, 0.6f)
         for (sx in floatArrayOf(-0.17f, 0.17f)) {
             b.box(sx, 0.795f, (-l / 2 + 0.12f - l * 0.12f) / 2, 0.16f, 0.012f, l * 0.38f - 0.12f)
-            b.box(sx, 1.247f, (-l * 0.12f + 0.52f + l * 0.22f - 0.5f) / 2, 0.16f, 0.012f, roofLen)
+            b.box(sx, 1.247f, (-l * 0.12f + 0.52f + l * 0.22f - 0.5f) / 2, 0.16f, 0.012f, roofLen - 0.04f)
             b.box(sx, 0.806f, (l * 0.22f + l / 2 - 0.1f) / 2, 0.16f, 0.012f, l * 0.28f - 0.1f)
         }
         // chrome bumpers and grille
@@ -315,6 +539,7 @@ object Models {
         b.color(CHROME, 0f, 0, 1f)
         for (sx in floatArrayOf(-0.62f, -0.48f, 0.48f, 0.62f)) b.cylinderZ(sx, 0.3f, l / 2 + 0.04f, 0.045f, 0.16f, 8)
         mirrors(b, hw, 0.9f, -l * 0.1f)
+        autoDoors(b, false)
         archesAndUnder(b, w, l, floatArrayOf(zf, zr), r, 0.23f)
         return VehicleModel(
             b.build(), l, w, hw - 0.1f, floatArrayOf(zf, zr), r,
@@ -366,6 +591,7 @@ object Models {
         b.color(CHROME, 0f, 0, 1f)
         b.cylinderZ(0.55f, 0.4f, l / 2 + 0.04f, 0.055f, 0.14f, 8)
         mirrors(b, hw, 1.2f, -l * 0.15f)
+        autoDoors(b, true)
         archesAndUnder(b, w, l, floatArrayOf(zf, zr), r, 0.4f)
         return VehicleModel(
             b.build(), l, w, hw - 0.12f, floatArrayOf(zf, zr), r,
@@ -383,11 +609,8 @@ object Models {
         shell(b, Shell(l - 0.1f, w, floatArrayOf(zf, zr), r, sill = 0.25f, belt = 0.7f, zCowl = -l * 0.14f, zDeck = l * 0.16f,
             noseTop = 0.47f, tailTop = 0.76f, noseRound = 0.8f, tailRound = 0.3f, noseMinW = 0.6f, tailMinW = 0.9f,
             tumble = 0.24f, crown = 0.03f, archBulge = 0.05f, flare = 0.05f, lift = 0.04f))
-        b.glass()
-        b.taper(-hw + 0.24f, hw - 0.24f, -l * 0.17f, l * 0.18f, 0.7f, -hw + 0.42f, hw - 0.42f, -l * 0.17f + 0.62f, l * 0.18f - 0.12f, 1.07f, bottom = false)
-        interior(b, hw - 0.24f, -l * 0.17f, l * 0.18f, 0.7f, -l * 0.17f + 0.62f, l * 0.18f - 0.12f, 1.07f, hw)
-        paint(b, 0.8f)
-        b.box(0f, 1.08f, (-l * 0.17f + 0.62f + l * 0.18f - 0.12f) / 2, w - 0.86f, 0.02f, l * 0.35f - 0.74f + 0.02f)
+        greenhouse(b, hw - 0.24f, -l * 0.17f, l * 0.18f, 0.7f, hw - 0.42f, -l * 0.17f + 0.76f, l * 0.18f - 0.3f, 1.08f,
+            yEnd = 0.74f, cSolid = 0.24f, bPillar = false, blackRoof = true, crown = 0.04f, roofArc = 0.01f, spec = 0.8f, hwBody = hw)
         // side intakes
         b.color(0xFF050505.toInt(), 0f, 0, 0.1f)
         b.taper(-(hw + 0.006f), -(hw - 0.004f), l * 0.02f, l * 0.22f, 0.44f, -(hw + 0.006f), -(hw - 0.004f), l * 0.06f, l * 0.22f, 0.66f)
@@ -419,6 +642,7 @@ object Models {
         b.box(-0.45f, 0.87f, l / 2 - 0.26f, 0.06f, 0.22f, 0.14f)
         b.box(0.45f, 0.87f, l / 2 - 0.26f, 0.06f, 0.22f, 0.14f)
         mirrors(b, hw - 0.12f, 0.8f, -l * 0.12f)
+        autoDoors(b, false)
         archesAndUnder(b, w, l, floatArrayOf(zf, zr), r, 0.2f)
         return VehicleModel(
             b.build(), l, w, hw - 0.1f, floatArrayOf(zf, zr), r,
@@ -447,11 +671,8 @@ object Models {
             noseTop = 0.7f, tailTop = 0.73f, noseRound = 0.35f, tailRound = 0.4f, noseMinW = 0.88f, tailMinW = 0.86f,
             tumble = 0.08f, crown = 0.045f, archBulge = 0.04f, flare = 0.06f))
         val zt0 = -l * 0.05f + 0.42f; val zt1 = l * 0.26f - 0.38f
-        b.glass()
-        b.taper(-hw + 0.12f, hw - 0.12f, -l * 0.05f, l * 0.26f, 0.78f, -hw + 0.26f, hw - 0.26f, zt0, zt1, 1.2f, bottom = false)
-        interior(b, hw - 0.12f, -l * 0.05f, l * 0.26f, 0.78f, zt0, zt1, 1.2f, hw)
-        paint(b, 0.8f)
-        b.box(0f, 1.212f, (zt0 + zt1) / 2, w - 0.5f, 0.025f, zt1 - zt0 + 0.02f)
+        greenhouse(b, hw - 0.12f, -l * 0.05f, l * 0.26f, 0.78f, hw - 0.26f, zt0, zt1, 1.2f,
+            cSolid = 0.14f, bPillar = false, crown = 0.03f, roofArc = 0.01f, spec = 0.8f, hwBody = hw, beltColor = CHROME)
         // chrome: bumpers with overriders, beltline strip, window surround
         b.color(CHROME, 0f, 0, 1f)
         b.box(0f, 0.36f, -l / 2 + 0.03f, w + 0.02f, 0.09f, 0.1f)
@@ -482,6 +703,7 @@ object Models {
         b.color(CHROME, 0f, 0, 1f)
         b.cylinderZ(-0.5f, 0.3f, l / 2 + 0.02f, 0.045f, 0.18f, 8)
         mirrors(b, hw, 0.84f, -l * 0.02f)
+        autoDoors(b, false, handleColor = CHROME)
         archesAndUnder(b, w, l, floatArrayOf(zf, zr), r, 0.24f)
         return VehicleModel(
             b.build(), l, w, hw - 0.1f, floatArrayOf(zf, zr), r,
@@ -505,6 +727,7 @@ object Models {
         b.box(0f, 0.3f, l / 2 + 0.01f, w - 0.5f, 0.1f, 0.06f)
         b.color(CHROME, 0f, 0, 1f)
         for (sx in floatArrayOf(-0.62f, -0.46f, 0.46f, 0.62f)) b.cylinderZ(sx, 0.31f, l / 2 + 0.04f, 0.05f, 0.12f, 10)
+        autoDoors(b, true)
         archesAndUnder(b, w, l, zs, r, 0.22f)
         return VehicleModel(b.build(), l, w, hw - 0.1f, zs, r,
             floatArrayOf(-(hw - 0.25f), 0.62f, -l / 2, hw - 0.25f, 0.62f, -l / 2),
@@ -556,6 +779,7 @@ object Models {
         b.color(CHROME, 0f, 0, 1f)
         b.cylinderZ(0.62f, 0.5f, l / 2 - 0.02f, 0.06f, 0.16f, 8)
         mirrors(b, hw, 1.42f, zc0 + 0.32f)
+        autoDoors(b, true)
         archesAndUnder(b, w, l, zs, r, 0.48f)
         return VehicleModel(b.build(), l, w, hw - 0.12f, zs, r,
             floatArrayOf(-(hw - 0.2f), 1.02f, -l / 2, hw - 0.2f, 1.02f, -l / 2),
@@ -619,6 +843,7 @@ object Models {
         b.color(CHROME, 0f, 0, 1f)
         b.cylinderZ(-0.62f, 0.56f, l / 2 - 0.06f, 0.055f, 0.14f, 8)
         mirrors(b, hw, 1.58f, zg0 + 0.12f)
+        autoDoors(b, false)
         archesAndUnder(b, w, l, zs, r, 0.56f)
         return VehicleModel(b.build(), l, w, hw - 0.1f, zs, r,
             floatArrayOf(-(hw - 0.28f), 1.08f, -l / 2 + 0.1f, hw - 0.28f, 1.08f, -l / 2 + 0.1f),
@@ -663,6 +888,7 @@ object Models {
         b.color(CHROME, 0f, 0, 1f)
         b.cylinderZ(-0.5f, 0.3f, l / 2 + 0.03f, 0.05f, 0.14f, 8)
         b.cylinderZ(0.5f, 0.3f, l / 2 + 0.03f, 0.05f, 0.14f, 8)
+        autoDoors(b, true)
         archesAndUnder(b, w, l, zs, r, 0.24f)
         return VehicleModel(b.build(), l, w, hw - 0.1f, zs, r,
             floatArrayOf(-(hw - 0.25f), 0.62f, -l / 2, hw - 0.25f, 0.62f, -l / 2),
@@ -680,16 +906,14 @@ object Models {
         shell(b, Shell(l - 0.1f, w, zs, r, sill = 0.24f, belt = 0.68f, zCowl = -l * 0.16f, zDeck = l * 0.16f,
             noseTop = 0.42f, tailTop = 0.74f, noseRound = 0.9f, tailRound = 0.25f, noseMinW = 0.55f, tailMinW = 0.94f,
             tumble = 0.28f, crown = 0.03f, archBulge = 0.07f, flare = 0.06f, lift = 0.03f))
-        b.glass()
-        b.taper(-hw + 0.28f, hw - 0.28f, -l * 0.16f, l * 0.16f, 0.68f, -hw + 0.45f, hw - 0.45f, zt0, zt1, 1.05f, bottom = false)
-        interior(b, hw - 0.28f, -l * 0.16f, l * 0.16f, 0.68f, zt0, zt1, 1.05f, hw)
+        greenhouse(b, hw - 0.28f, -l * 0.16f, l * 0.16f, 0.68f, hw - 0.45f, zt0 + 0.08f, zt1 - 0.12f, 1.06f,
+            yEnd = 0.72f, cSolid = 0.26f, bPillar = false, crown = 0.04f, roofArc = 0.01f, spec = 0.9f, hwBody = hw)
         // roll cage behind the seats
         b.color(0xFFB0B4BA.toInt(), 0f, 0, 0.8f)
         b.box(0f, 0.98f, zt1 - 0.05f, w - 1.0f, 0.03f, 0.03f)
         b.box(-(hw - 0.52f), 0.83f, zt1 - 0.05f, 0.03f, 0.3f, 0.03f)
         b.box(hw - 0.52f, 0.83f, zt1 - 0.05f, 0.03f, 0.3f, 0.03f)
         paint(b, 0.9f)
-        b.box(0f, 1.06f, (zt0 + zt1) / 2, w - 0.9f, 0.02f, zt1 - zt0 + 0.02f)
         // livery: white roundels with a dark number plate, side stripe
         b.color(0xFFF4F4F4.toInt(), 0f, 0, 0.5f)
         b.diskX(hw + 0.006f, 0.42f, l * 0.02f, 0.17f, 18, true)
@@ -727,6 +951,7 @@ object Models {
         b.cylinderZ(-0.15f, 0.34f, l / 2 + 0.03f, 0.065f, 0.12f, 10)
         b.cylinderZ(0.15f, 0.34f, l / 2 + 0.03f, 0.065f, 0.12f, 10)
         mirrors(b, hw - 0.15f, 0.8f, -l * 0.13f)
+        autoDoors(b, false)
         archesAndUnder(b, w, l, zs, r, 0.2f)
         return VehicleModel(b.build(), l, w, hw - 0.08f, zs, r,
             floatArrayOf(-(hw - 0.32f), 0.52f, -l / 2 + 0.15f, hw - 0.32f, 0.52f, -l / 2 + 0.15f),
@@ -753,23 +978,12 @@ object Models {
             noseTop = 0.67f, tailTop = 0.82f, noseRound = 0.4f, tailRound = 0.18f, noseMinW = 0.82f, tailMinW = 0.93f,
             tumble = 0.08f, flare = 0.05f))
         val zt0 = zb0 + 0.72f; val zt1 = zb1 - 0.17f
-        b.glass()
-        b.taper(-hw + 0.08f, hw - 0.08f, zb0, zb1 - 0.04f, 0.82f, -hw + 0.2f, hw - 0.2f, zt0, zt1, 1.42f, bottom = false)
-        interior(b, hw - 0.08f, zb0, zb1 - 0.04f, 0.82f, zt0, zt1, 1.42f, hw)
-        paint(b, 0.75f)
-        b.box(0f, 1.435f, (zt0 + zt1) / 2, w - 0.42f, 0.03f, zt1 - zt0 + 0.02f)
-        // A, B and the wide hatchback C pillars (body colour) so the roof sits on a real cabin
-        for (sd in floatArrayOf(-1f, 1f)) {
-            val xb = sd * (hw - 0.07f); val xt = sd * (hw - 0.19f)
-            pillar(b, xb, zb0 + 0.05f, xt, zt0 + 0.03f, 0.82f, 1.42f)
-            val zm = zt0 + (zt1 - zt0) * 0.48f
-            pillar(b, xb, zm, xt, zm, 0.82f, 1.42f, tz = 0.1f)
-            pillar(b, xb, zb1 - 0.3f, xt, zt1 - 0.22f, 0.82f, 1.42f, tz = 0.44f)
-        }
+        greenhouse(b, hw - 0.08f, zb0, zb1 - 0.04f, 0.82f, hw - 0.2f, zt0, zt1 - 0.4f, 1.42f,
+            yEnd = 0.98f, cSolid = 0.5f, crown = 0.05f, roofArc = 0.01f, roofDrop = 0.05f, tailPinch = 0.06f, spec = 0.75f, hwBody = hw)
         // rally kit: roof scoop, roof spoiler, hood vents, mud flaps, side livery
         b.color(0xFF15171B.toInt(), 0f, 0, 0.45f)
         b.box(0f, 1.49f, zt0 + 0.25f, 0.36f, 0.09f, 0.42f)
-        b.box(0f, 1.45f, zt1 + 0.06f, w - 0.36f, 0.04f, 0.34f)
+        b.box(0f, 1.43f, zt1 - 0.36f, w - 0.36f, 0.035f, 0.3f)
         for (sx in floatArrayOf(-0.3f, 0.3f)) b.box(sx, 0.806f, -l * 0.33f, 0.3f, 0.012f, 0.34f)
         b.color(0xFF0E0F12.toInt(), 0f, 0, 0.1f)
         for (z in zs) for (sx in floatArrayOf(-1f, 1f)) b.box(sx * (hw - 0.14f), 0.2f, z + r + 0.18f, 0.26f, 0.28f, 0.02f)
@@ -796,6 +1010,7 @@ object Models {
         b.color(CHROME, 0f, 0, 1f)
         b.cylinderZ(-0.5f, 0.3f, l / 2 + 0.03f, 0.065f, 0.14f, 10)
         mirrors(b, hw, 0.9f, -l * 0.17f)
+        autoDoors(b, false)
         archesAndUnder(b, w, l, zs, r, 0.22f)
         return VehicleModel(b.build(), l, w, hw - 0.1f, zs, r,
             floatArrayOf(-(hw - 0.26f), 0.66f, -l / 2, hw - 0.26f, 0.66f, -l / 2),
@@ -814,19 +1029,9 @@ object Models {
             noseRound = 0.6f, noseMinW = 0.74f, tumble = 0.1f))
         val zt0 = zb0 + 0.75f; val zt1 = 0.75f
         // long fastback glasshouse; the roof itself is glass (panoramic)
-        b.glass()
-        b.taper(-hw + 0.09f, hw - 0.09f, zb0, zb1, 0.76f, -hw + 0.3f, hw - 0.3f, zt0, zt1, 1.3f, bottom = false)
-        interior(b, hw - 0.09f, zb0, zb1, 0.76f, zt0, zt1, 1.3f, hw)
-        // tinted panoramic roof: gloss black so it reads as glass from outside, framed by body-colour pillars
-        b.color(0xFF0B0F16.toInt(), 0f, 0, 0.95f)
-        b.box(0f, 1.305f, (zt0 + zt1) / 2, w - 0.58f, 0.022f, zt1 - zt0 + 0.02f)
-        paint(b, 0.85f)
-        for (sd in floatArrayOf(-1f, 1f)) {
-            val xb = sd * (hw - 0.08f); val xt = sd * (hw - 0.29f)
-            pillar(b, xb, zb0 + 0.06f, xt, zt0 + 0.03f, 0.76f, 1.3f)
-            pillar(b, xb, zb1 - 0.32f, xt, zt1 - 0.18f, 0.76f, 1.3f, tz = 0.36f)
-            b.box(xt, 1.31f, (zt0 + zt1) / 2, 0.06f, 0.025f, zt1 - zt0)
-        }
+        // long fastback with a black panoramic roof (floating-roof look)
+        greenhouse(b, hw - 0.09f, zb0, zb1, 0.76f, hw - 0.3f, zt0, zt1 - 0.15f, 1.3f,
+            yEnd = 0.8f, cSolid = 0.34f, blackRoof = true, crown = 0.05f, roofArc = 0.015f, roofDrop = 0.03f, spec = 0.85f, hwBody = hw)
         // closed nose with a lower intake, light bar across the front, full-width tail bar
         b.color(0xFF0B0C0E.toInt(), 0f, 0, 0.4f)
         b.box(0f, 0.38f, -l / 2 + 0.01f, w * 0.55f, 0.1f, 0.06f)
@@ -848,6 +1053,7 @@ object Models {
         b.box(-(hw + 0.003f), 0.68f, l * 0.36f, 0.006f, 0.09f, 0.13f)
         blinkers(b, hw, 0.62f, -l / 2 + 0.14f, 0.66f, l / 2 - 0.08f)
         mirrors(b, hw, 0.88f, -l * 0.13f)
+        autoDoors(b, true)
         archesAndUnder(b, w, l, zs, r, 0.21f)
         return VehicleModel(b.build(), l, w, hw - 0.1f, zs, r,
             floatArrayOf(-(hw - 0.25f), 0.67f, -l / 2 + 0.1f, hw - 0.25f, 0.67f, -l / 2 + 0.1f),
@@ -879,6 +1085,7 @@ object Models {
         }
         b.color(CHROME, 0f, 0, 1f)
         b.cylinderZ(0.5f, 0.3f, l / 2 + 0.03f, 0.045f, 0.12f, 8)
+        autoDoors(b, true)
         archesAndUnder(b, w, l, zs, r, 0.23f)
         return VehicleModel(b.build(), l, w, hw - 0.1f, zs, r,
             floatArrayOf(-(hw - 0.25f), 0.62f, -l / 2, hw - 0.25f, 0.62f, -l / 2),
@@ -898,11 +1105,8 @@ object Models {
             noseTop = 0.56f, tailTop = 0.76f, noseRound = 0.55f, tailRound = 0.3f, noseMinW = 0.78f, tailMinW = 0.9f,
             tumble = 0.1f, archBulge = 0.03f, flare = 0.07f))
         val zt0 = zb0 + 0.62f; val zt1 = zb1 - 0.4f
-        b.glass()
-        b.taper(-bh + 0.1f, bh - 0.1f, zb0, zb1, 0.72f, -bh + 0.28f, bh - 0.28f, zt0, zt1, 1.12f, bottom = false)
-        interior(b, bh - 0.1f, zb0, zb1, 0.72f, zt0, zt1, 1.12f, bh)
-        paint(b, 0.8f)
-        b.box(0f, 1.13f, (zt0 + zt1) / 2, bw - 0.56f, 0.025f, zt1 - zt0 + 0.02f)
+        greenhouse(b, bh - 0.1f, zb0, zb1, 0.72f, bh - 0.28f, zt0, zt1 - 0.06f, 1.13f,
+            yEnd = 0.75f, cSolid = 0.3f, bPillar = false, crown = 0.035f, roofArc = 0.01f, spec = 0.8f, hwBody = bh)
         // wide fender flares over all four wheels
         for (z in zs) {
             b.box(-(hw - 0.03f), 0.5f, z, 0.16f, 0.2f, r * 2.7f)
@@ -940,6 +1144,7 @@ object Models {
         b.color(CHROME, 0f, 0, 1f)
         b.cylinderZ(0.42f, 0.3f, l / 2 + 0.03f, 0.08f, 0.16f, 12)
         mirrors(b, bh, 0.85f, -l * 0.1f)
+        autoDoors(b, false)
         archesAndUnder(b, w + 0.12f, l, zs, r, 0.2f)
         return VehicleModel(b.build(), l, w, hw - 0.06f, zs, r,
             floatArrayOf(-(hw - 0.28f), 0.5f, -l / 2, hw - 0.28f, 0.5f, -l / 2),
@@ -956,12 +1161,8 @@ object Models {
         shell(b, Shell(l - 0.1f, w, floatArrayOf(-l * 0.31f, l * 0.3f), r, sill = 0.28f, belt = 0.81f, zCowl = -l * 0.2f, zDeck = l * 0.26f,
             noseTop = 0.69f, tailTop = 0.8f, noseRound = 0.45f, tailRound = 0.35f, noseMinW = 0.82f, tailMinW = 0.88f,
             tumble = 0.09f, detail = detail))
-        b.glass()
-        b.taper(-hw + 0.08f, hw - 0.08f, -l * 0.2f, l * 0.26f, 0.81f, -hw + 0.2f, hw - 0.2f, -l * 0.2f + 0.55f, l * 0.26f - 0.42f, 1.42f, bottom = false)
-        interior(b, hw - 0.08f, -l * 0.2f, l * 0.26f, 0.81f, -l * 0.2f + 0.55f, l * 0.26f - 0.42f, 1.42f, hw)
-        paint(b, 0.55f)
-        b.box(0f, 1.43f, (-l * 0.2f + 0.55f + l * 0.26f - 0.42f) / 2, w - 0.42f, 0.03f, l * 0.46f - 0.97f + 0.02f)
-        b.box(0f, 1.1f, l * 0.03f, w - 0.14f, 0.6f, 0.08f)
+        greenhouse(b, hw - 0.08f, -l * 0.2f, l * 0.26f, 0.81f, hw - 0.2f, -l * 0.2f + 0.66f, l * 0.26f - 0.56f, 1.43f,
+            yEnd = 0.83f, cSolid = 0.22f, crown = 0.05f, roofArc = 0.012f, spec = 0.55f, hwBody = hw, detail = detail)
         b.color(DARK, 0f, 0, 0.2f)
         b.box(0f, 0.36f, -l / 2 + 0.0f, w - 0.04f, 0.16f, 0.1f)
         b.box(0f, 0.38f, l / 2 - 0.0f, w - 0.04f, 0.16f, 0.1f)
@@ -982,6 +1183,7 @@ object Models {
         val l = 4.5f; val w = 1.85f; val r = 0.32f
         val zs = floatArrayOf(-l * 0.31f, l * 0.3f)
         sedanBody(b, l, w, r, detail = 0.5f)
+        autoDoors(b, true)
         archesAndUnder(b, w, l, zs, r, 0.24f)
         return VehicleModel(b.build(), l, w, w / 2 - 0.1f, zs, r,
             floatArrayOf(-(w / 2 - 0.25f), 0.62f, -l / 2, w / 2 - 0.25f, 0.62f, -l / 2),

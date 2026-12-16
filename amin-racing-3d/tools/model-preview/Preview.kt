@@ -108,6 +108,8 @@ fun render(meshes: List<Captured>, yawDeg: Float, pitchDeg: Float, dist: Float, 
     lastImage = col
 }
 
+val PAINT: Int = (System.getenv("PAINT")?.toLong(16)?.toInt()) ?: 0xFFD02040.toInt()
+
 fun main(args: Array<String>) {
     val out = File(args.getOrElse(0) { "/tmp/preview" }); out.mkdirs()
     val names = if (args.size > 1) args.drop(1) else listOf("electricGT")
@@ -156,11 +158,11 @@ fun main(args: Array<String>) {
             if (sx < 0) { var t = 0; while (t < idx.size) { val a = idx[t + 1]; idx[t + 1] = idx[t + 2]; idx[t + 2] = a; t += 3 } }
             caps.add(Captured(v, wc.n, idx, IntArray(0)))
         }
-        render(caps, 35f, 14f, m.length * 0.95f + 1.2f, 0xFFD02040.toInt(), File(out, "$name-front.png"))
+        render(caps, 35f, 14f, m.length * 0.95f + 1.2f, PAINT, File(out, "$name-front.png"))
         tiles.add(lastImage.copyOf())
-        render(caps, 215f, 14f, m.length * 0.95f + 1.2f, 0xFFD02040.toInt(), File(out, "$name-rear.png"))
+        render(caps, 215f, 14f, m.length * 0.95f + 1.2f, PAINT, File(out, "$name-rear.png"))
         tiles.add(lastImage.copyOf())
-        render(caps, 90f, 4f, m.length * 0.95f + 1.2f, 0xFFD02040.toInt(), File(out, "$name-side.png"))
+        render(caps, 90f, 4f, m.length * 0.95f + 1.2f, PAINT, File(out, "$name-side.png"))
         tiles.add(lastImage.copyOf())  // side
         println("rendered $name: ${caps.sumOf { it.idx.size / 3 + it.glass.size / 3 }} triangles")
     }

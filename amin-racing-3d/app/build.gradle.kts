@@ -39,7 +39,7 @@ if (!hasReleaseKey) {
 }
 
 // Internal release number (git tag amin-racing-v<internalVersion>); never shown to players.
-val internalVersion = "2.6.0"
+val internalVersion = "2.7.0"
 // HTTPS update manifest (direct build). Overridable with -PupdateManifestUrl=... for testing.
 val updateManifestUrl: String = (findProperty("updateManifestUrl") as String?)
     ?: "https://github.com/amingangmanatgh2-hash/gaming-hub/releases/download/amin-racing-update/update-manifest.json"
@@ -62,7 +62,7 @@ android {
         // Public identity: the player always sees "1.0.0". The internal release number only
         // lives in git tags (amin-racing-v<internalVersion>) and BuildConfig.INTERNAL_VERSION.
         // versionCode must grow with every release and is what the updater compares.
-        versionCode = 9
+        versionCode = 10
         versionName = "1.0.0"
         resourceConfigurations += listOf("fa", "en")
         buildConfigField("String", "INTERNAL_VERSION", "\"$internalVersion\"")

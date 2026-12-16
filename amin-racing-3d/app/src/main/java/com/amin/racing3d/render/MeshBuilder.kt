@@ -472,7 +472,7 @@ class MeshBuilder {
     }
 
     /** Triangle wound so its face normal agrees with the (averaged) vertex normals: CCW front faces. */
-    private fun orientedTri(a: Int, b: Int, c: Int) {
+    internal fun orientedTri(a: Int, b: Int, c: Int) {
         val F = Mesh.FLOATS_PER_VERTEX
         val ax = verts[a * F]; val ay = verts[a * F + 1]; val az = verts[a * F + 2]
         val e1x = verts[b * F] - ax; val e1y = verts[b * F + 1] - ay; val e1z = verts[b * F + 2] - az

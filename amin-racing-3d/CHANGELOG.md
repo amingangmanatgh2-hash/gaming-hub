@@ -3,6 +3,37 @@
 Players always see version **1.0.0**. Builds are told apart by `versionCode`. Internal release
 numbers appear only in git tags (`amin-racing-v<internal>`).
 
+## Build 10 — internal 2.7.0 (`amin-racing-v2.7.0`)
+
+### Car redesign
+- **New cabins on every car.** The window area used to be a flat glass box with a roof plate and
+  thin sticks for pillars. Now it is one smooth surface from the belt line over the roof: curved
+  windshield and rear glass that blend into the roof, side glass that leans in, a crowned roof,
+  black belt trim (chrome on the classic, muscle car and Peykan), painted A/C pillars, a black
+  B pillar on four-door cars, and wipers parked under the windshield. The supercar and the
+  Electric GT have a black "floating" roof.
+- **Iranian cars rebuilt so each one is recognisable:**
+  - **206:** short rounded hatch with a fast windshield, a roof that falls to a raked hatch and a
+    thick C pillar. Cat-eye headlights sweep back up the front wings, with a slim upper grille, a
+    wide lower mouth with fog lamps, tall tail lamps that wrap round the corners, a roof lip and a
+    rear wiper.
+  - **Pride:** boxy notchback with upright glass, rectangular lamps with amber corners, a slatted
+    black grille, full-width black bumpers and rain gutters.
+  - **Peykan:** long flat 60s saloon with slim pillars and big glass. Chrome grille with twin
+    lamps, chrome bumpers with overriders, chrome window line, side spear and boot finisher, and
+    vent-window frames.
+  - **Samand:** rounded saloon with a long sloping rear glass onto the high boot, swept headlights,
+    an oval chrome grille and wrap-round tail lamps joined by a smoked band.
+  - **Pars:** crisp wedge with a slim full-width lamp band and grille, a continuous red tail band
+    and a boot lip.
+  - **Zamyad:** cab with its own small back window, chrome-ringed round lamps, a slatted chrome
+    grille, amber indicators, a ribbed bed floor and painted bed rails.
+- **Every car** now has door shut lines and handles, two-door or four-door to match the body.
+  Lamps have dark bezels and reflector bowls.
+- **Hot hatch:** the hatch is raked instead of upright, so it no longer looks like an estate.
+- Wheel positions, light glows, exhausts, spoiler mounts and handling are unchanged. Saves and
+  bought cars are untouched.
+
 ## Server update (no new APK needed) — e-mail codes through Gmail
 
 - Brevo needs a phone number and a company from a supported country, which does not work from Iran.
