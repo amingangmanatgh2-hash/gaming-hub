@@ -1,4 +1,4 @@
-import csv, tempfile, unittest, sys
+import csv, tempfile, unittest, sys, os, subprocess, importlib.util
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'desktop'))
 from english_arena.database.store import Store
@@ -6,6 +6,15 @@ from english_arena.games.catalog import GAMES, questions, check_answer
 from english_arena.services.identity import is_amin, profile_for, normalize_name
 from english_arena.services.scoring import evaluate_reading
 from english_arena.services.ai import AIProvider
+
+class StartupTests(unittest.TestCase):
+ @unittest.skipUnless(importlib.util.find_spec('PySide6'),'PySide6 is not installed in this test environment')
+ def test_real_qt_desktop_starts_and_enters_event_loop(self):
+  # Native UI smoke test (runs on Windows CI and systems with Qt platform libraries).
+  with tempfile.TemporaryDirectory() as home:
+   env=os.environ.copy();env['QT_QPA_PLATFORM']='offscreen';env['APPDATA']=home;env['HOME']=home
+   proc=subprocess.run([sys.executable,str(Path(__file__).resolve().parents[2]/'desktop'/'main.py'),'--smoke-test'],capture_output=True,text=True,env=env,timeout=30)
+   self.assertEqual(proc.returncode,0,msg=proc.stdout+'\n'+proc.stderr)
 
 class IdentityTests(unittest.TestCase):
  def test_supported_aliases_and_unicode(self):

@@ -17,6 +17,9 @@ jobs:
         env: {QT_QPA_PLATFORM: offscreen}
         run: python -m unittest discover -s tests/english_arena -v
       - run: python -m PyInstaller --clean --noconfirm desktop/EnglishArena.spec
+      - name: Launch packaged app smoke test
+        env: {QT_QPA_PLATFORM: offscreen}
+        run: python -c "import subprocess,sys; p=subprocess.run(['dist/EnglishArena.exe','--smoke-test'],timeout=30); print('Packaged app exit code:',p.returncode); sys.exit(p.returncode)"
       - run: choco install innosetup --yes --no-progress
       - name: Installer
         shell: cmd
