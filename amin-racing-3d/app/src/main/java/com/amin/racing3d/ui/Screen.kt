@@ -185,6 +185,9 @@ abstract class Screen(protected val host: GameHost) {
         t.isSingleLine = true
         t.ellipsize = android.text.TextUtils.TruncateAt.END
         t.gravity = Gravity.CENTER_VERTICAL or Gravity.START
+        // follow the layout direction, not the text: a Latin room name must not jump to the far side in Persian
+        t.textAlignment = View.TEXT_ALIGNMENT_VIEW_START
+        t.textDirection = View.TEXT_DIRECTION_LOCALE
         row.addView(t, LinearLayout.LayoutParams(0, Ui.WRAP, 1f).also { it.marginStart = Ui.dp(10f) })
         coinView = Ui.coinPill(ctx, save.coins)
         row.addView(coinView, LinearLayout.LayoutParams(Ui.WRAP, Ui.WRAP))

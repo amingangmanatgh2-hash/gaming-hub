@@ -888,7 +888,7 @@ internal fun mpAsciiDigits(s: String): String = buildString(s.length) {
 // =====================================================================================
 /** v3 quick chat: eight predefined messages (no free text — nothing to moderate, works in any language). */
 object MpChat {
-    private val FA = arrayOf("👋 سلام!", "🔥 بزن بریم!", "👍 آماده‌ام", "⏳ یه لحظه صبر کن", "😂", "😎 بازی خوبی بود", "🏁 یه دور دیگه؟", "💥 ای بابا!")
+    private val FA = arrayOf("👋 سلام!", "🔥 بزن بریم!", "👍 آماده‌ام", "⏳ صبر کن", "😂", "😎 بازی خوبی بود", "🏁 یه دور دیگه؟", "💥 ای بابا!")
     private val EN = arrayOf("👋 Hi!", "🔥 Let's go!", "👍 Ready", "⏳ Wait a moment", "😂", "😎 Good game", "🏁 One more?", "💥 Oops!")
     fun text(i: Int): String = (if (Lang.isFa) FA else EN).getOrElse(i) { "?" }
 
@@ -898,11 +898,11 @@ object MpChat {
         var row: LinearLayout? = null
         for (i in 0 until MpProto.CHAT_COUNT) {
             if (i % 4 == 0) { row = Ui.hbox(ctx); col.addView(row, Ui.lp(topDp = if (i == 0) 0f else 6f)) }
-            val b = Ui.text(ctx, text(i), 12f, Ui.TEXT, Ui.bold)
+            val b = Ui.text(ctx, text(i), 11f, Ui.TEXT, Ui.bold)
             b.gravity = Gravity.CENTER
             b.isSingleLine = true
             b.ellipsize = android.text.TextUtils.TruncateAt.END
-            b.setPadding(Ui.dp(8f), Ui.dp(7f), Ui.dp(8f), Ui.dp(7f))
+            b.setPadding(Ui.dp(4f), Ui.dp(7f), Ui.dp(4f), Ui.dp(7f))
             b.background = Ui.gradient(Ui.withAlpha(Ui.GREEN, 0x26), Ui.withAlpha(0xFF0D1424.toInt(), 0xD0), Ui.withAlpha(Ui.GREEN, 0x77), 14f)
             b.isClickable = true
             b.setOnClickListener { Ui.onClickSound?.invoke(); MpHub.session?.sendChat(i) }
