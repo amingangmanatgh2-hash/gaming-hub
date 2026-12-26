@@ -2377,6 +2377,25 @@ object Models {
                 b.box(wx, y, 0.504f, 0.14f, 1.15f, 0.006f)
             }
         }
+        // v3: window sills, a balcony with railing on two-storey houses, a split A/C unit on the side
+        b.color(0xFFD8D2C6.toInt(), 0f, 0, 0.1f)
+        for (st in 0 until storeys) for (wx in floatArrayOf(-0.28f, 0.0f, 0.24f)) {
+            if (st == 0 && wx != -0.28f) continue
+            b.box(wx, 0.86f + st * 3f, -0.515f, 0.17f, 0.07f, 0.03f)
+        }
+        if (storeys >= 2) {
+            b.color(0xFFCFC8BB.toInt(), 0f, 0, 0.1f)
+            b.box(0.12f, 3.02f, -0.545f, 0.42f, 0.14f, 0.09f)
+            b.color(0xFF2E3238.toInt(), 0f, 0, 0.5f)
+            b.box(0.12f, 3.95f, -0.588f, 0.42f, 0.05f, 0.008f)
+            b.box(-0.09f, 3.5f, -0.545f, 0.008f, 0.95f, 0.09f)
+            b.box(0.33f, 3.5f, -0.545f, 0.008f, 0.95f, 0.09f)
+            for (k in 0 until 9) b.box(-0.07f + k * 0.0475f, 3.5f, -0.588f, 0.006f, 0.9f, 0.006f)
+        }
+        b.color(0xFFE9EAEA.toInt(), 0f, 0, 0.3f)
+        b.box(0.53f, 2.2f, 0.25f, 0.06f, 0.6f, 0.16f)
+        b.color(0xFF3A3E44.toInt(), 0f, 0, 0.3f)
+        b.box(0.561f, 2.2f, 0.25f, 0.004f, 0.36f, 0.07f)
         // chimney
         b.color(0xFF7A5446.toInt(), 0f, 0, 0.08f)
         b.box(-0.3f, h + 1.7f, 0.2f, 0.07f, 1.8f, 0.07f)
