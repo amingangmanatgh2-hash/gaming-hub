@@ -305,6 +305,21 @@ demo 6 --es demo mpend
 shot 71-mp-results-race
 alive mp-race || exit 1
 demo 4 --es demo mp
+# v3: online screens (the room list talks to the live game server when the emulator has internet)
+demo 12 --es demo mponline
+shot 88-mp-online-rooms
+demo 4 --es demo mpcode
+shot 89-mp-online-join-code
+demo 4 --es demo mponlinehost
+shot 90-mp-online-create
+demo 4 --es demo mp
+alive mp-online || exit 1
+# v3 city: downtown by day on High (roofs, shop fronts, street trees)
+demo 14 --es demo race --ei mode 8 --ei env 0 --ei tod 0 --ei weather 0 --ei car 29 --ei gfx 2 --ez autogas true --ei control 1
+shot 91-city-v3-day-high
+sleep 6
+shot 92-city-v3-day-high-later
+alive city-v3 || exit 1
 
 # ---------------------------------------------------------------- English UI (fresh launch)
 adb shell am force-stop "$PKG"

@@ -448,6 +448,9 @@ class MainActivity : Activity(), GameHost, GameListener, RendererCallbacks, HudV
             "account" -> { replaceAll(MainMenuScreen(this)); push(com.amin.racing3d.ui.AccountScreen(this)) }
             "mp" -> { leaveMultiplayer() }
             "mpbrowse" -> { leaveMultiplayer(); push(com.amin.racing3d.ui.MpBrowserScreen(this)) }
+            "mponline" -> { leaveMultiplayer(); push(com.amin.racing3d.ui.MpOnlineBrowserScreen(this)) }
+            "mpcode" -> { leaveMultiplayer(); push(com.amin.racing3d.ui.MpCodePromptScreen(this)) }
+            "mponlinehost" -> { leaveMultiplayer(); push(com.amin.racing3d.ui.MpCreateScreen(this, false, online = true)) }
             "mphost" -> debugMpHost(i)
             else -> replaceAll(MainMenuScreen(this))
         }
