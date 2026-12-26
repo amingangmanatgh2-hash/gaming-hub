@@ -288,7 +288,7 @@ jobs:
     # smoke test on pushes and plain manual runs (not for release uploads or PRs from forks)
     if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.release_tag == '')
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60  # the screenshot tour grew past 45 min in v3
     steps:
       - uses: actions/checkout@v4
 
