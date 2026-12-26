@@ -12,8 +12,11 @@ import { canonical, displayForm, validManual, randomCode } from './codes.js';
 import ADMIN_HTML from './admin.html';
 import { enc, json, sha256Hex, randomToken, safeEqual, clientIp, ipHash, readJson, HttpError, hit, peek, parseTime, str } from './util.js';
 import { accountRoutes, adminPlayerRoutes, authPlayerToken, banInfo } from './accounts.js';
+import { mpRoutes, MpRoom, MpLobby } from './mp.js';
 
-const VERSION = '2.0.0';
+export { MpRoom, MpLobby };
+
+const VERSION = '3.0.0';
 const SESSION_MS = 12 * 3600 * 1000;
 
 // ------------------------------------------------------------------ player API
@@ -437,10 +440,11 @@ export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     try {
-      if (url.pathname === '/' || url.pathname === '/health') return json({ ok: true, service: 'amin-racing-gift-codes', version: VERSION, time: Date.now() });
+      if (url.pathname === '/' || url.pathname === '/health') return json({ ok: true, service: 'amin-racing-gift-codes', version: VERSION, mp: !!(env.MP_ROOM && env.MP_LOBBY), time: Date.now() });
       if (url.pathname === '/v1/register' && req.method === 'POST') return await register(req, env);
       if (url.pathname === '/v1/redeem' && req.method === 'POST') return await redeem(req, env);
       if (url.pathname === '/v1/history' && req.method === 'GET') return await history(req, env);
+      if (url.pathname.startsWith('/v1/mp/')) return (await mpRoutes(req, env, url)) || json({ ok: false, error: 'NOT_FOUND' }, 404);
       if (url.pathname.startsWith('/v1/')) { const r = await accountRoutes(req, env, url); if (r) return r; }
       if (url.pathname === '/admin' || url.pathname === '/admin/') return adminPage();
       if (url.pathname.startsWith('/admin/api/')) return await adminApi(req, env, url);

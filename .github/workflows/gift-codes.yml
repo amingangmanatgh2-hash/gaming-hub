@@ -51,6 +51,7 @@ jobs:
           BASE=http://127.0.0.1:8787 ADMIN_PASSWORD=ci-local-password-123 node test/accounts.test.mjs
           BASE=http://127.0.0.1:8787 ADMIN_PASSWORD=ci-local-password-123 node test/mail.test.mjs
           BASE=http://127.0.0.1:8787 ADMIN_PASSWORD=ci-local-password-123 node test/vault-reset.test.mjs
+          BASE=http://127.0.0.1:8787 node test/mp.test.mjs
       - if: failure()
         run: tail -100 dev.log || true
 

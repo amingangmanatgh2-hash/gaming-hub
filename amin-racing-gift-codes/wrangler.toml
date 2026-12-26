@@ -12,3 +12,16 @@ database_id = "00000000-0000-0000-0000-000000000000"
 migrations_dir = "migrations"
 
 # Secrets (never in this file):  wrangler secret put ADMIN_PASSWORD
+
+# Online multiplayer rooms (src/mp.js). SQLite-backed Durable Objects work on the Workers Free plan.
+[[durable_objects.bindings]]
+name = "MP_ROOM"
+class_name = "MpRoom"
+
+[[durable_objects.bindings]]
+name = "MP_LOBBY"
+class_name = "MpLobby"
+
+[[migrations]]
+tag = "mp-v1"
+new_sqlite_classes = ["MpRoom", "MpLobby"]
