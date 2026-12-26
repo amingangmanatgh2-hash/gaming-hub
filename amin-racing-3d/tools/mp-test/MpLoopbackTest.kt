@@ -89,6 +89,16 @@ fun main() {
     Thread.sleep(300)
     check(!host.s.closed && host.s.playerCount() == 3, "300 random / truncated packets ignored, room intact")
 
+    println("== quick chat (v3)")
+    a.s.sendChat(1)
+    val ch = host.await<MpEvent.Chat>(3000)
+    val cb = b.await<MpEvent.Chat>(3000)
+    check(ch?.fromId == a.s.localId && ch.msg == 1 && cb?.name == "Sara" && cb.msg == 1, "chat from A reached host + B (${cb?.name})")
+    a.s.sendChat(2)
+    check(host.await<MpEvent.Chat>(800) == null, "chat flood limited (1 message / 1.2 s)")
+    host.s.sendChat(7)
+    check(host.await<MpEvent.Chat>(1500) { it.fromId == 0 } != null && a.await<MpEvent.Chat>(3000) { it.fromId == 0 && it.msg == 7 && it.name == "Amin" } != null, "host chat reached A")
+
     println("== ready + start")
     check(!host.s.canStart() && !host.s.startMatch(), "cannot start before everyone is ready")
     a.s.setReady(true); b.s.setReady(true)

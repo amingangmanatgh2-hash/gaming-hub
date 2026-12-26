@@ -34,6 +34,10 @@ object MpProto {
     const val T_RESULTS = 12
     const val T_PING = 13
     const val T_PONG = 14
+    /** v3 quick chat: guest → host [id][key][msg], host → all [fromId][msg] */
+    const val T_CHAT = 15
+    /** number of predefined quick-chat messages (see MpChat) */
+    const val CHAT_COUNT = 8
 
     // join answers
     const val J_OK = 0
@@ -191,4 +195,5 @@ sealed class MpEvent {
     class PlayerLeft(val name: String) : MpEvent()
     object Reconnecting : MpEvent()
     object Reconnected : MpEvent()
+    class Chat(val fromId: Int, val name: String, val msg: Int) : MpEvent()
 }

@@ -126,6 +126,11 @@ object MpHub {
             is MpEvent.PlayerLeft -> h.toast("📶 " + e.name + tx(" خارج شد", " left"), Ui.YELLOW)
             is MpEvent.Reconnecting -> h.toast(tx("اتصال ضعیف شد… در حال تلاش دوباره", "Connection weak… retrying"), Ui.YELLOW)
             is MpEvent.Reconnected -> h.toast(tx("اتصال برقرار شد", "Reconnected"), Ui.GREEN)
+            is MpEvent.Chat -> {
+                val mine = e.fromId == (session?.lobby?.localId ?: -1) || (session?.isHost == true && e.fromId == 0)
+                h.toast("💬 " + (if (mine) tx("شما", "You") else e.name) + ":  " + MpChat.text(e.msg), if (mine) Ui.CYAN else Ui.YELLOW)
+                if (!mine) h.sfx(AudioEngine.SFX_CLICK)
+            }
         }
     }
 
@@ -641,6 +646,10 @@ class MpLobbyScreen(host: GameHost) : Screen(host) {
             cp.addView(Ui.text(ctx, "🏎  " + tx("ماشین شما", "Your car"), 14f, Ui.YELLOW, Ui.bold), Ui.lp())
             cp.addView(carPicker(), Ui.lp(topDp = 6f))
             right.addView(cp, Ui.lp(topDp = 10f))
+            val chat = Ui.panel(ctx, true, Ui.withAlpha(Ui.GREEN, 0x55))
+            chat.addView(Ui.text(ctx, "💬  " + tx("پیام سریع", "Quick chat"), 14f, Ui.GREEN, Ui.bold), Ui.lp())
+            chat.addView(MpChat.chips(ctx, host), Ui.lp(topDp = 6f))
+            left.addView(chat, Ui.lp(topDp = 10f))
 
             col.addView(twoCols(ctx, wide, left, right), Ui.lp())
             hint = Ui.text(ctx, "", 12.5f, Ui.DIM)
@@ -779,6 +788,7 @@ class MpPauseScreen(host: GameHost) : Screen(host) {
                     (if (!s.connected) tx("  — قطع", "  — lost") else "  —  " + Lang.digits(s.ping.toString()) + " ms"), 13f, if (s.local) Ui.CYAN else Ui.TEXT).uiDir(), Ui.lp(topDp = 4f))
             }
         }
+        p.addView(MpChat.chips(ctx, host), Ui.lp(topDp = 10f))
         p.addView(Ui.button(ctx, str(R.string.resume), Ui.GREEN, true, 18f) { host.resumeRace() }, Ui.lp(topDp = 12f))
         val sess = MpHub.session
         if (sess?.isHost == true) p.addView(Ui.button(ctx, "🏁  " + tx("پایان بازی و نمایش نتایج", "End match & show results"), Ui.YELLOW, false, 15f) {
@@ -873,4 +883,32 @@ internal fun mpAsciiDigits(s: String): String = buildString(s.length) {
         '\u066B', '\u066C', '\u060C', ',' -> '.'
         else -> c
     })
+}
+
+// =====================================================================================
+/** v3 quick chat: eight predefined messages (no free text — nothing to moderate, works in any language). */
+object MpChat {
+    private val FA = arrayOf("👋 سلام!", "🔥 بزن بریم!", "👍 آماده‌ام", "⏳ یه لحظه صبر کن", "😂", "😎 بازی خوبی بود", "🏁 یه دور دیگه؟", "💥 ای بابا!")
+    private val EN = arrayOf("👋 Hi!", "🔥 Let's go!", "👍 Ready", "⏳ Wait a moment", "😂", "😎 Good game", "🏁 One more?", "💥 Oops!")
+    fun text(i: Int): String = (if (Lang.isFa) FA else EN).getOrElse(i) { "?" }
+
+    /** wrapping rows of chat chips; each tap sends the message to the room */
+    fun chips(ctx: android.content.Context, host: GameHost): View {
+        val col = Ui.vbox(ctx, Gravity.START)
+        var row: LinearLayout? = null
+        for (i in 0 until MpProto.CHAT_COUNT) {
+            if (i % 4 == 0) { row = Ui.hbox(ctx); col.addView(row, Ui.lp(topDp = if (i == 0) 0f else 6f)) }
+            val b = Ui.text(ctx, text(i), 12f, Ui.TEXT, Ui.bold)
+            b.gravity = Gravity.CENTER
+            b.isSingleLine = true
+            b.ellipsize = android.text.TextUtils.TruncateAt.END
+            b.setPadding(Ui.dp(8f), Ui.dp(7f), Ui.dp(8f), Ui.dp(7f))
+            b.background = Ui.gradient(Ui.withAlpha(Ui.GREEN, 0x26), Ui.withAlpha(0xFF0D1424.toInt(), 0xD0), Ui.withAlpha(Ui.GREEN, 0x77), 14f)
+            b.isClickable = true
+            b.setOnClickListener { Ui.onClickSound?.invoke(); MpHub.session?.sendChat(i) }
+            Ui.pressable(b)
+            row!!.addView(b, LinearLayout.LayoutParams(0, Ui.WRAP, 1f).also { if (i % 4 > 0) it.marginStart = Ui.dp(5f) })
+        }
+        return col
+    }
 }

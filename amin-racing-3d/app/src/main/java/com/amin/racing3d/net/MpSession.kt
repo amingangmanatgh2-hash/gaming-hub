@@ -75,6 +75,7 @@ class MpSession private constructor(
         val token: Long, val key: Int
     ) {
         var ready = false
+        var lastChat = -100_000
         var lastHeard = 0
         var pingMs = 0
         var connected = true
@@ -383,6 +384,15 @@ class MpSession private constructor(
                     p.ready = ready; p.car = car.coerceIn(0, numCars - 1); p.paint = paint or 0xFF000000.toInt()
                     lobbyDirty = true
                 }
+                MpProto.T_CHAT -> {
+                    val p = peerFor(r, addr, port) ?: return
+                    val msg = r.b()
+                    val now = nowMs()
+                    if (msg !in 0 until MpProto.CHAT_COUNT || now - p.lastChat < 1200) return
+                    p.lastChat = now
+                    sendPeers(writer.header(MpProto.T_CHAT, roomId).b(p.id).b(msg), onlyConnected = true)
+                    emit(MpEvent.Chat(p.id, p.name, msg))
+                }
                 MpProto.T_PING -> {
                     val p = peerFor(r, addr, port) ?: return
                     val t = r.i()
@@ -633,6 +643,31 @@ class MpSession private constructor(
         joinNonceSentAt = nowMs()
     }
 
+    /** v3 quick chat (predefined message index); the host relays it to everyone */
+    fun sendChat(msg: Int) {
+        if (msg !in 0 until MpProto.CHAT_COUNT) return
+        // sockets must not be touched on the UI thread (StrictMode): hand the send to a worker
+        chatExec.execute { sendChatNow(msg) }
+    }
+
+    private val chatExec by lazy { java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "mp-chat").also { it.isDaemon = true } } }
+    private val chatWriter = PacketWriter()
+
+    private fun sendChatNow(msg: Int) {
+        if (isHost) synchronized(lock) {
+            val now = nowMs()
+            val me = peers.firstOrNull { it.id == 0 } ?: return
+            if (now - me.lastChat < 1200) return
+            me.lastChat = now
+            sendPeers(chatWriter.header(MpProto.T_CHAT, roomId).b(0).b(msg), onlyConnected = true)
+            emit(MpEvent.Chat(0, me.name, msg))
+        } else synchronized(lock) {
+            val a = hostAddr ?: return
+            if (localId < 0) return
+            send(chatWriter.header(MpProto.T_CHAT, roomId).b(localId).i(key).b(msg), a, hostPort)
+        }
+    }
+
     private fun sendReady() {
         val a = hostAddr ?: return
         if (localId < 0) return
@@ -733,6 +768,13 @@ class MpSession private constructor(
             MpProto.T_PONG -> {
                 val rtt = nowMs() - r.i()
                 if (rtt in 0..5000) rttMs = if (rttMs == 0) rtt else (rttMs * 3 + rtt) / 4
+            }
+            MpProto.T_CHAT -> {
+                if (!joined) return
+                val from = r.b(); val msg = r.b()
+                if (msg !in 0 until MpProto.CHAT_COUNT) return
+                val name = lobby?.players?.firstOrNull { it.id == from }?.name ?: "?"
+                emit(MpEvent.Chat(from, name, msg))
             }
             MpProto.T_KICK -> close(MpProto.CLOSE_KICKED)
             MpProto.T_CLOSED -> close(MpProto.CLOSE_HOST_LEFT)

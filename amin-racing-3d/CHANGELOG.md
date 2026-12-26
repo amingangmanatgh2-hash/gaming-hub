@@ -3,6 +3,56 @@
 Players always see version **1.0.0**. Builds are told apart by `versionCode`. Internal release
 numbers appear only in git tags (`amin-racing-v<internal>`).
 
+## Build 11 — internal 3.0.0 (`amin-racing-v3.0.0`)
+
+### 🌐 Online multiplayer — play with anyone over the internet
+- **New:** Multiplayer → **Online**. Works on Wi-Fi or mobile data, from anywhere. The game's
+  Cloudflare server (the same one as gift codes and accounts) hosts the rooms with Durable Objects
+  and relays the packets; the match itself runs on the host's phone exactly like the Wi-Fi mode,
+  so every mode (free roam, cruise, race, time trial, drift, taxi) works online too.
+- **Quick match** joins a waiting public room (or opens one for you if nobody is waiting).
+- **Online rooms** list with live player counts (refreshes every 6 s), **join with a 6-letter
+  code**, **create an online room** — public (listed) or private (code only), optional password.
+  The lobby shows the room code with **Share** (Telegram / WhatsApp / SMS …) and **Copy** buttons.
+- Short internet drops are survived: both sides reconnect automatically for ~12 s; the host's
+  room waits 15 s for the host to come back. Kicked players stay out of that room. Different game
+  versions are refused with a clear message; a full or busy server shows a "try again later"
+  message instead of hanging.
+- Low data use: 15 state updates per second online (about 1 MB per 5 minutes).
+- Players need no account for online play; the phone registers anonymously with the server on
+  first use (same id the gift codes use). Banned accounts cannot play online.
+- **Quick chat** (online and Wi-Fi): eight predefined messages ("Hi!", "Let's go!", "Good game",
+  "One more?" …) in the lobby and the in-match pause menu. Rate limited to one message per 1.2 s.
+- The local Wi-Fi / hotspot mode is unchanged and still needs no internet.
+
+### Menus
+- New look for every screen: a new header (round back button, title with an accent bar and a
+  gradient line), glass panels, softer buttons.
+- Main menu: an animated **Online** card leads the mode strip, a live "N online" counter (shown on
+  phones that have already used an online feature), redesigned mode cards with large watermark
+  icons and accent strips, and your account name on the profile card.
+- Multiplayer home rebuilt in two halves: **Online** (quick match, rooms, join code, create) and
+  **Local** (create / find, network status); the hotspot guide moved to its own page.
+
+### City and graphics
+- Every city building now has a real roof: a parapet in the facade colour, a gravel deck and
+  rooftop clutter — air-conditioning units, stair huts, the white and blue water tanks of Tehran
+  roofs and satellite dishes. Towers over ~58 m get a crown with a mast and red aviation lights.
+- Shop streets got shop fronts: lit display windows (they glow at night) and coloured awnings.
+- Downtown sidewalks are lined with street trees, shop streets with flower planters, and the
+  avenue has bus shelters with lit advert boards. (Added on top of the old layout: streets,
+  buildings, missions and checkpoints are where they were.)
+- Roadside buildings on the race tracks have roofs too.
+- Water now moves (animated ripples on the river and the sea), building facades have contact
+  shadows at street level, the sky has a horizon haze and warm light around a low sun, and the
+  High / Ultra presets add a light bloom around bright lights, windows and the sun.
+
+### Tests
+- `tools/mp-test/run.sh` (real UDP loopback): 39 checks incl. quick chat and its flood limit.
+- `tools/mp-test/run-online.sh` (game client ↔ local Worker + Durable Objects): 33 checks.
+- `amin-racing-gift-codes/test/mp.test.mjs` (server rooms, relay, auth, kicks, reconnects): 39
+  checks, run in CI before every deploy.
+
 ## Server update (no new APK needed) — reset a forgotten vault password
 
 - Admin panel → 🔐 Vault → "I forgot the second password": type the panel login password again

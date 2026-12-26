@@ -148,11 +148,11 @@ object City {
         decorate()
     }
 
-    private val AWNING_TINTS = arrayOf(floatArrayOf(0.78f, 0.16f, 0.14f), floatArrayOf(0.12f, 0.5f, 0.3f), floatArrayOf(0.16f, 0.34f, 0.66f),
-        floatArrayOf(0.92f, 0.55f, 0.12f), floatArrayOf(0.9f, 0.86f, 0.72f), floatArrayOf(0.5f, 0.2f, 0.45f))
-
     /** v3: roofs, rooftop clutter, tower crowns, shop fronts, street trees, planters and bus shelters. */
     private fun decorate() {
+        // local on purpose: decorate() runs from init, before later object fields are initialised
+        val AWNING_TINTS = arrayOf(floatArrayOf(0.78f, 0.16f, 0.14f), floatArrayOf(0.12f, 0.5f, 0.3f), floatArrayOf(0.16f, 0.34f, 0.66f),
+            floatArrayOf(0.92f, 0.55f, 0.12f), floatArrayOf(0.9f, 0.86f, 0.72f), floatArrayOf(0.5f, 0.2f, 0.45f))
         seed = 31337
         for (b in blocks) {
             for (p in b.props.toList()) {
