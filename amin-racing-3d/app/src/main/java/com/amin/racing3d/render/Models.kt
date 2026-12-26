@@ -1697,6 +1697,135 @@ object Models {
         return b.build()
     }
 
+    // ---------------------------------------------------------------- v3 city details
+    /** Roof of a city building: unit footprint (scaled per instance), gravel deck + parapet tinted like the facade. */
+    fun roofParapet(): Mesh {
+        val b = MeshBuilder()
+        b.color(0xFF5B5E63.toInt(), 0f, 0, 0.05f)
+        b.planeY(-0.49f, -0.49f, 0.49f, 0.49f, 0.04f)
+        b.color(0xFFE2E0DA.toInt(), 1f, 0, 0.08f)
+        b.box(0f, 0.45f, -0.497f, 1.006f, 0.9f, 0.014f)
+        b.box(0f, 0.45f, 0.497f, 1.006f, 0.9f, 0.014f)
+        b.box(-0.497f, 0.45f, 0f, 0.014f, 0.9f, 0.98f)
+        b.box(0.497f, 0.45f, 0f, 0.014f, 0.9f, 0.98f)
+        // coping stone
+        b.color(0xFFBDB8AE.toInt(), 0f, 0, 0.12f)
+        b.box(0f, 0.93f, -0.497f, 1.012f, 0.06f, 0.02f)
+        b.box(0f, 0.93f, 0.497f, 1.012f, 0.06f, 0.02f)
+        b.box(-0.497f, 0.93f, 0f, 0.02f, 0.06f, 0.99f)
+        b.box(0.497f, 0.93f, 0f, 0.02f, 0.06f, 0.99f)
+        return b.build()
+    }
+
+    /** Rooftop air-conditioning units with a duct and a stair hut. */
+    fun roofAc(): Mesh {
+        val b = MeshBuilder()
+        b.color(0xFFB8BCC2.toInt(), 0f, 0, 0.4f)
+        b.box(-0.9f, 0.5f, 0f, 1.3f, 1.0f, 0.9f)
+        b.box(0.7f, 0.45f, 0.3f, 1.1f, 0.9f, 0.8f)
+        b.color(0xFF34383E.toInt(), 0f, 0, 0.3f)
+        b.box(-0.9f, 1.01f, 0f, 0.8f, 0.02f, 0.7f)
+        b.box(0.7f, 0.91f, 0.3f, 0.7f, 0.02f, 0.6f)
+        b.color(0xFF8E949C.toInt(), 0f, 0, 0.6f)
+        b.box(-0.1f, 0.25f, -0.7f, 2.4f, 0.3f, 0.3f)
+        b.color(0xFFA9A49A.toInt(), 0f, 0, 0.1f)
+        b.box(1.9f, 1.25f, -1.4f, 2.2f, 2.5f, 2.0f)
+        b.color(0xFF4A4E55.toInt(), 0f, 0, 0.3f)
+        b.box(1.9f, 1.05f, -0.39f, 0.9f, 1.9f, 0.04f)
+        return b.build()
+    }
+
+    /** Rooftop water tanks on a steel stand (a very Tehran roof) and a satellite dish. */
+    fun roofTanks(): Mesh {
+        val b = MeshBuilder()
+        b.color(0xFF5E636B.toInt(), 0f, 0, 0.4f)
+        b.box(0f, 0.35f, 0f, 2.6f, 0.1f, 1.3f)
+        for (x in floatArrayOf(-1.2f, 1.2f)) for (z in floatArrayOf(-0.55f, 0.55f)) b.box(x, 0.17f, z, 0.08f, 0.34f, 0.08f)
+        b.color(0xFFEDEDE8.toInt(), 0f, 0, 0.3f)
+        b.cylinderY(-0.65f, 0.4f, 0f, 0.55f, 0.55f, 1.25f, 10)
+        b.color(0xFF2F6FB0.toInt(), 0f, 0, 0.3f)
+        b.cylinderY(0.65f, 0.4f, 0f, 0.55f, 0.55f, 1.25f, 10)
+        b.color(0xFFD9D9D4.toInt(), 0f, 0, 0.5f)
+        b.box(-1.9f, 0.6f, 0.9f, 0.06f, 1.2f, 0.06f)
+        b.cylinderY(-1.9f, 1.05f, 0.9f, 0.05f, 0.5f, 0.32f, 10, false)
+        return b.build()
+    }
+
+    /** Crown of a tall tower: machine room, mast and a red aviation light. */
+    fun spire(): Mesh {
+        val b = MeshBuilder()
+        b.color(0xFF3A3F47.toInt(), 0f, 0, 0.5f)
+        b.box(0f, 1.6f, 0f, 4.2f, 3.2f, 4.2f)
+        b.color(0xFFB6BCC4.toInt(), 0f, 0, 0.7f)
+        b.cylinderY(0f, 3.2f, 0f, 0.3f, 0.09f, 13f, 6)
+        b.box(0f, 8f, 0f, 1.6f, 0.08f, 0.08f)
+        b.box(0f, 11f, 0f, 0.08f, 0.08f, 1.2f)
+        b.color(0xFFFF2A2A.toInt(), 0f, 5, 0f)
+        b.box(0f, 16.3f, 0f, 0.3f, 0.3f, 0.3f)
+        b.box(2.05f, 3.25f, 2.05f, 0.2f, 0.2f, 0.2f)
+        b.box(-2.05f, 3.25f, -2.05f, 0.2f, 0.2f, 0.2f)
+        return b.build()
+    }
+
+    /** Shop fronts: unit footprint (x/z scaled per instance, y in metres) — lit display windows + a tinted awning. */
+    fun shopFront(): Mesh {
+        val b = MeshBuilder()
+        b.color(0xFF6E6252.toInt(), 0f, 1, 0.65f)
+        val e = 0.503f
+        b.box(0f, 1.55f, -e, 1.0f, 2.1f, 0.004f)
+        b.box(0f, 1.55f, e, 1.0f, 2.1f, 0.004f)
+        b.box(-e, 1.55f, 0f, 0.004f, 2.1f, 1.0f)
+        b.box(e, 1.55f, 0f, 0.004f, 2.1f, 1.0f)
+        b.color(0xFFF4F1EA.toInt(), 1f, 0, 0.1f)
+        val o = 0.56f; val i = 0.5f
+        b.quad(-o, 2.95f, -o, o, 2.95f, -o, i, 3.45f, -i, -i, 3.45f, -i, 0f, 1f, -1f)
+        b.quad(-o, 2.95f, o, o, 2.95f, o, i, 3.45f, i, -i, 3.45f, i, 0f, 1f, 1f)
+        b.quad(-o, 2.95f, -o, -o, 2.95f, o, -i, 3.45f, i, -i, 3.45f, -i, -1f, 1f, 0f)
+        b.quad(o, 2.95f, -o, o, 2.95f, o, i, 3.45f, i, i, 3.45f, -i, 1f, 1f, 0f)
+        // a contrasting valance under the awning edge
+        b.color(0xFF2A2A2A.toInt(), 0f, 0, 0.1f)
+        b.box(0f, 2.9f, -o, 2f * o, 0.1f, 0.006f)
+        b.box(0f, 2.9f, o, 2f * o, 0.1f, 0.006f)
+        b.box(-o, 2.9f, 0f, 0.006f, 0.1f, 2f * o)
+        b.box(o, 2.9f, 0f, 0.006f, 0.1f, 2f * o)
+        return b.build()
+    }
+
+    /** Concrete street planter with a flowering shrub. */
+    fun planter(): Mesh {
+        val b = MeshBuilder()
+        b.color(0xFFB3AEA4.toInt(), 0f, 0, 0.1f)
+        b.box(0f, 0.3f, 0f, 1.9f, 0.6f, 0.8f)
+        b.color(0xFF4A3526.toInt(), 0f, 0, 0.02f)
+        b.box(0f, 0.6f, 0f, 1.7f, 0.02f, 0.62f)
+        b.color(0xFF3F8D3C.toInt(), 0f, 0, 0.05f)
+        b.blob(-0.45f, 0.82f, 0f, 0.55f, 0.36f, 0.34f, 3, 6, 0.2f, 21)
+        b.blob(0.45f, 0.8f, 0.02f, 0.5f, 0.34f, 0.32f, 3, 6, 0.2f, 23)
+        b.color(0xFFE84A6F.toInt(), 0f, 0, 0.1f)
+        for (k in 0 until 6) b.box(-0.7f + k * 0.28f, 1.06f + (k % 2) * 0.06f, if (k % 2 == 0) 0.1f else -0.12f, 0.12f, 0.1f, 0.12f)
+        return b.build()
+    }
+
+    /** Bus shelter facing +X: roof, back panel, bench and a lit advert board. */
+    fun busShelter(): Mesh {
+        val b = MeshBuilder()
+        b.color(0xFF4B525C.toInt(), 0f, 0, 0.6f)
+        for (z in floatArrayOf(-1.9f, 1.9f)) { b.box(-0.6f, 1.25f, z, 0.1f, 2.5f, 0.1f); b.box(0.55f, 1.25f, z, 0.08f, 2.5f, 0.08f) }
+        b.color(0xFFD7DBE0.toInt(), 0f, 0, 0.4f)
+        b.box(0f, 2.55f, 0f, 1.6f, 0.12f, 4.2f)
+        b.color(0xFF22303D.toInt(), 0f, 0, 0.9f)
+        b.box(-0.62f, 1.4f, 0f, 0.04f, 1.9f, 3.7f)
+        b.color(0xFF8A5A34.toInt(), 0f, 0, 0.15f)
+        b.box(-0.35f, 0.48f, 0f, 0.4f, 0.06f, 2.6f)
+        b.color(0xFF2B2E33.toInt(), 0f, 0, 0.3f)
+        for (z in floatArrayOf(-1.1f, 1.1f)) b.box(-0.35f, 0.24f, z, 0.3f, 0.48f, 0.06f)
+        b.color(0xFF46B4E8.toInt(), 0f, 1, 0.3f)
+        b.box(-0.2f, 1.35f, 2.0f, 0.9f, 1.6f, 0.05f)
+        b.color(0xFFFFC24A.toInt(), 0f, 0, 0.3f)
+        b.box(0.7f, 2.35f, -2.15f, 0.06f, 0.36f, 0.36f)
+        return b.build()
+    }
+
     fun pine(snowy: Boolean): Mesh {
         val b = MeshBuilder()
         b.color(0xFF5A3B22.toInt(), 0f, 0, 0.05f)

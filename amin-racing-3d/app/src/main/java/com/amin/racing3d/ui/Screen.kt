@@ -163,19 +163,37 @@ abstract class Screen(protected val host: GameHost) {
 
     /** Standard header: back button, title, coin balance. */
     protected fun header(title: String, showBack: Boolean = true): LinearLayout {
+        // v3 header: round back button, start-aligned title with an accent bar, gradient hairline under it
+        val outer = Ui.vbox(ctx)
         val row = Ui.hbox(ctx)
         row.setPadding(Ui.dp(14f), Ui.dp(10f), Ui.dp(14f), Ui.dp(6f))
         if (showBack) {
-            val back = Ui.button(ctx, if (com.amin.racing3d.core.Lang.isFa) "→" else "←", Ui.CYAN, false, 18f) { onBack() }
-            back.setPadding(Ui.dp(16f), Ui.dp(6f), Ui.dp(16f), Ui.dp(6f))
+            val back = Ui.text(ctx, if (com.amin.racing3d.core.Lang.isFa) "→" else "←", 19f, Ui.TEXT, Ui.black)
+            back.gravity = Gravity.CENTER
+            back.background = Ui.gradient(Ui.withAlpha(Ui.CYAN, 0x40), Ui.withAlpha(0xFF0D1424.toInt(), 0xD0), Ui.withAlpha(Ui.CYAN, 0xAA), 21f)
             back.contentDescription = str(R.string.back)
-            row.addView(back, LinearLayout.LayoutParams(Ui.WRAP, Ui.WRAP))
+            back.isClickable = true
+            back.setOnClickListener { Ui.onClickSound?.invoke(); Ui.onHaptic?.invoke(it); onBack() }
+            Ui.pressable(back)
+            row.addView(back, LinearLayout.LayoutParams(Ui.dp(42f), Ui.dp(42f)))
         }
-        val t = Ui.glowTitle(ctx, title, 22f)
-        row.addView(t, LinearLayout.LayoutParams(0, Ui.WRAP, 1f))
+        val bar = View(ctx)
+        bar.background = Ui.gradient(Ui.CYAN, Ui.PINK, 0, 2f, GradientDrawable.Orientation.TOP_BOTTOM)
+        row.addView(bar, LinearLayout.LayoutParams(Ui.dp(4f), Ui.dp(24f)).also { it.marginStart = Ui.dp(if (showBack) 14f else 2f) })
+        val t = Ui.text(ctx, title, 21f, Ui.TEXT, Ui.black)
+        t.setShadowLayer(Ui.dp(8f).toFloat(), 0f, 0f, Ui.withAlpha(Ui.CYAN, 0x99))
+        t.isSingleLine = true
+        t.ellipsize = android.text.TextUtils.TruncateAt.END
+        t.gravity = Gravity.CENTER_VERTICAL or Gravity.START
+        row.addView(t, LinearLayout.LayoutParams(0, Ui.WRAP, 1f).also { it.marginStart = Ui.dp(10f) })
         coinView = Ui.coinPill(ctx, save.coins)
         row.addView(coinView, LinearLayout.LayoutParams(Ui.WRAP, Ui.WRAP))
-        return row
+        outer.addView(row, Ui.lp())
+        val line = View(ctx)
+        line.background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+            intArrayOf(Ui.withAlpha(Ui.CYAN, 0), Ui.withAlpha(Ui.CYAN, 0x99), Ui.withAlpha(Ui.PINK, 0x99), Ui.withAlpha(Ui.PINK, 0)))
+        outer.addView(line, LinearLayout.LayoutParams(Ui.MATCH, Ui.dp(1.2f)).also { it.marginStart = Ui.dp(14f); it.marginEnd = Ui.dp(14f); it.bottomMargin = Ui.dp(6f) })
+        return outer
     }
 
     protected var coinView: TextView? = null

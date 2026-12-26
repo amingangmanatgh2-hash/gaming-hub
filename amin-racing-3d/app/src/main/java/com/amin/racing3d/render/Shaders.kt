@@ -117,6 +117,7 @@ uniform float uGlass;
 uniform int uShadowSoft;
 uniform float uWet;
 uniform float uFlash;
+uniform float uTime;
 out vec4 fragColor;
 
 float shadowFactor() {
@@ -168,6 +169,15 @@ void main() {
         windowLit = step(0.75, tx.a);
     }
     vec3 N = normalize(vNormal);
+#ifndef LITE
+    // v3: moving ripples on open water (river / sea surfaces sit below the road level)
+    if (uTexMode == 0 && vSpec > 0.9 && N.y > 0.9 && vWorld.y < -0.5) {
+        vec2 q = vWorld.xz;
+        float ra = sin(q.x * 0.9 + uTime * 1.6) + 0.8 * sin(q.y * 1.3 - uTime * 1.2) + 0.35 * sin((q.x + q.y) * 2.7 + uTime * 2.3);
+        float rb = cos(q.y * 0.8 + uTime * 1.4) + 0.5 * cos((q.x - q.y) * 1.9 - uTime * 1.9) + 0.3 * sin(q.x * 3.3 - uTime * 2.6);
+        N = normalize(N + vec3(ra, 0.0, rb) * 0.055);
+    }
+#endif
     // custom paint finishes (player car): 1 metallic, 2 matte, 3 chrome
     float flake = 0.0;
     float chrome = 0.0;
@@ -205,6 +215,11 @@ void main() {
     float ndl = max(dot(N, uSunDir), 0.0);
     vec3 hemi = mix(uGroundAmb, uSkyAmb, N.y * 0.5 + 0.5);
     vec3 light = hemi + uSunColor * ndl * sh;
+    if (uTexMode == 3) {
+        // v3 facades: contact shadow at street level, slightly brighter upper floors
+        light *= mix(0.58, 1.0, smoothstep(0.0, 3.6, vWorld.y));
+        albedo *= 0.92 + 0.12 * smoothstep(4.0, 70.0, vWorld.y);
+    }
 
     if (uHeadOn > 0.01) {
         vec3 d = vWorld - uHeadPos;
@@ -359,6 +374,9 @@ void main() {
     vec3 col = mix(uHorizon, uSkyTop, pow(clamp(h, 0.0, 1.0), 0.5));
     if (h < 0.0) col = uHorizon;
     float sd = max(dot(dir, uSunDir), 0.0);
+    // v3: soft haze band on the horizon and warm scattering around the sun when it is low
+    col = mix(col, uHorizon * 1.06 + uSunColor * 0.05, exp(-abs(h) * 16.0) * 0.45);
+    col += uSunColor * pow(sd, 3.0) * exp(-max(h, 0.0) * 5.0) * 0.16 * (1.0 - uNight);
     col += uSunColor * (pow(sd, 900.0) * 8.0 + pow(sd, 24.0) * 0.28 + pow(sd, 4.0) * 0.08);
     if (uNight > 0.01 && h > 0.0) {
         vec3 q = floor(dir * 260.0);
@@ -440,6 +458,8 @@ uniform float uVignette;
 uniform float uGrade;
 uniform float uFlash;
 uniform float uAspect;
+uniform float uBloom;
+uniform vec2 uTexel;
 out vec4 fragColor;
 void main() {
     vec2 uv = vUv;
@@ -456,6 +476,17 @@ void main() {
         vec3 acc = c;
         for (int i = 1; i < 7; i++) acc += texture(uScene, uv - stepv * float(i)).rgb;
         c = acc / 7.0;
+    }
+    if (uBloom > 0.01) {
+        // v3 light bloom: two rings of taps around the pixel, only the bright part contributes
+        vec3 bl = vec3(0.0);
+        for (int i = 0; i < 8; i++) {
+            float a = float(i) * 0.7853982;
+            vec2 o = vec2(cos(a), sin(a)) * uTexel;
+            bl += max(texture(uScene, uv + o * 7.0).rgb - 0.7, 0.0);
+            bl += max(texture(uScene, uv + o * 17.0 + o.yx * 5.0).rgb - 0.7, 0.0) * 0.6;
+        }
+        c += bl * 0.16 * uBloom;
     }
     float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
     c = mix(vec3(l), c, 1.0 + 0.14 * uGrade);

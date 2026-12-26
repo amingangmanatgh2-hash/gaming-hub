@@ -70,6 +70,7 @@ class GameRenderer(
     private var postProg = 0
     private var uPostScene = 0; private var uPostBlur = 0; private var uPostCenter = 0; private var uPostHeat = 0
     private var uPostHeatPos = 0; private var uPostTime = 0; private var uPostVignette = 0; private var uPostGrade = 0
+    private var uPostBloom = 0; private var uPostTexel = 0
     private var uPostFlash = 0; private var uPostAspect = 0
     private var maxSamples = 0
     private var sceneFbo = 0; private var sceneTex = 0; private var sceneDepth = 0
@@ -135,6 +136,7 @@ class GameRenderer(
     private lateinit var railBatch: InstanceBatch
     private lateinit var lampBatch: InstanceBatch
     private lateinit var buildingBatch: InstanceBatch
+    private lateinit var roofBatch: InstanceBatch
     private lateinit var pineBatch: InstanceBatch
     private lateinit var snowPineBatch: InstanceBatch
     private lateinit var treeBatch: InstanceBatch
@@ -255,6 +257,7 @@ class GameRenderer(
         val glass = GLES30.glGetUniformLocation(p, "uGlass")
         val wet = GLES30.glGetUniformLocation(p, "uWet")
         val flash = GLES30.glGetUniformLocation(p, "uFlash")
+        val time = GLES30.glGetUniformLocation(p, "uTime")
     }
 
     // ================================================================== GL lifecycle
@@ -343,6 +346,8 @@ class GameRenderer(
             uPostGrade = GLES30.glGetUniformLocation(postProg, "uGrade")
             uPostFlash = GLES30.glGetUniformLocation(postProg, "uFlash")
             uPostAspect = GLES30.glGetUniformLocation(postProg, "uAspect")
+            uPostBloom = GLES30.glGetUniformLocation(postProg, "uBloom")
+            uPostTexel = GLES30.glGetUniformLocation(postProg, "uTexel")
             val ms = IntArray(1)
             GLES30.glGetIntegerv(GLES30.GL_MAX_SAMPLES, ms, 0)
             maxSamples = ms[0]
@@ -418,7 +423,7 @@ class GameRenderer(
         }
         // 5. scenery
         st.add { coinBatch = InstanceBatch(Models.coin(), World.MAX_COINS); railBatch = InstanceBatch(Models.guardrail(), 70) }
-        st.add { lampBatch = InstanceBatch(Models.streetLamp(), 40); buildingBatch = InstanceBatch(Models.building(), 120) }
+        st.add { lampBatch = InstanceBatch(Models.streetLamp(), 40); buildingBatch = InstanceBatch(Models.building(), 120); roofBatch = InstanceBatch(Models.roofParapet(), 120) }
         st.add { pineBatch = InstanceBatch(Models.pine(false), 160); snowPineBatch = InstanceBatch(Models.pine(true), 160) }
         st.add { treeBatch = InstanceBatch(Models.broadleaf(), 160); bushBatch = InstanceBatch(Models.bush(), 160) }
         st.add { cactusBatch = InstanceBatch(Models.cactus(), 160); rockBatch = InstanceBatch(Models.rock(), 160) }
@@ -459,7 +464,7 @@ class GameRenderer(
             allSceneBatches = arrayOf(*playerBatches,
                 trafficBatches[0], trafficBatches[1], trafficBatches[2], trafficBatches[3], trafficBatches[4],
                 wheelBatch, wheelBatchTurbine, wheelBatchDish, spoilerBatches[0], spoilerBatches[1], spoilerBatches[2],
-                caliperBatch, coinBatch, shadowBatch, skidBatch, railBatch, lampBatch, buildingBatch, pineBatch, snowPineBatch,
+                caliperBatch, coinBatch, shadowBatch, skidBatch, railBatch, lampBatch, buildingBatch, roofBatch, pineBatch, snowPineBatch,
                 treeBatch, bushBatch, cactusBatch, rockBatch, sign1Batch, sign2Batch, billboardBatch, checkpointBatch,
                 palmBatch, warehouseBatch, chimneyBatch, tankBatch, tunnelBatch, portalBatch, bridgeBatch, waterBatch,
                 gasBatch, parkingBatch, dealerBatch, sidewalkBatch, curbBatch,
@@ -935,7 +940,10 @@ class GameRenderer(
                         additive.add(gx, 8.12f, z, 0.5f, 1f, 0.95f, 0.8f, 0.9f * lightsOn)
                     }
                 }
-                World.K_BUILDING -> buildingBatch.add(it.x, 0f, z, 0f, 0f, 0f, it.sx, it.sy, it.sz, it.r, it.g, it.b, 1f, 0f, 0f, 0f, 0f)
+                World.K_BUILDING -> {
+                    buildingBatch.add(it.x, 0f, z, 0f, 0f, 0f, it.sx, it.sy, it.sz, it.r, it.g, it.b, 1f, 0f, 0f, 0f, 0f)
+                    roofBatch.add(it.x, it.sy, z, 0f, 0f, 0f, it.sx, 1f, it.sz, it.r, it.g, it.b, 1f, 0f, 0f, 0f, 0f)
+                }
                 World.K_PINE -> pineBatch.add(it.x, 0f, z, it.yaw, 0f, 0f, it.sx, it.sy, it.sz, 1f, 1f, 1f, 1f, 0f, 0f, 0f, 0f)
                 World.K_SNOWPINE -> snowPineBatch.add(it.x, 0f, z, it.yaw, 0f, 0f, it.sx, it.sy, it.sz, 1f, 1f, 1f, 1f, 0f, 0f, 0f, 0f)
                 World.K_TREE -> treeBatch.add(it.x, 0f, z, it.yaw, 0f, 0f, it.sx, it.sy, it.sz, 1f, 1f, 1f, 1f, 0f, 0f, 0f, 0f)
@@ -1091,6 +1099,13 @@ class GameRenderer(
     private lateinit var cPond: InstanceBatch
     private lateinit var cBridge: InstanceBatch
     private lateinit var cTunnel: InstanceBatch
+    private lateinit var cParapet: InstanceBatch
+    private lateinit var cRoofAc: InstanceBatch
+    private lateinit var cRoofTank: InstanceBatch
+    private lateinit var cSpire: InstanceBatch
+    private lateinit var cShop: InstanceBatch
+    private lateinit var cPlanter: InstanceBatch
+    private lateinit var cShelter: InstanceBatch
     private lateinit var cityProps: Array<InstanceBatch>
     private lateinit var cityCasters: Array<InstanceBatch>
     private var cityFillX = 1e9f
@@ -1112,7 +1127,7 @@ class GameRenderer(
         for (b in arrayOf(cityAsphaltB, cityPaveB, cityGrassB, cityDetailB, cityWaterB))
             b.add(0f, 0f, 0f, 0f, 0f, 0f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 0f, 0f, 0f, 0f)
         texCityAsphalt = Textures.cityAsphalt()
-        val cnt = IntArray(20)
+        val cnt = IntArray(City.NUM_KINDS)
         for (b in City.blocks) for (p in b.props) cnt[p.kind]++
         for (p in City.outerProps) cnt[p.kind]++
         fun cap(k: Int) = cnt[k] + 4
@@ -1128,10 +1143,14 @@ class GameRenderer(
         cParking = InstanceBatch(parkingBatch.mesh, cap(City.K_PARKING)); cGarage = InstanceBatch(Models.garage(), cap(City.K_GARAGE))
         cPond = InstanceBatch(Models.pond(), cap(City.K_WATER))
         cBridge = InstanceBatch(bridgeBatch.mesh, 64); cTunnel = InstanceBatch(tunnelBatch.mesh, 24)
+        cParapet = InstanceBatch(Models.roofParapet(), cap(City.K_ROOF)); cRoofAc = InstanceBatch(Models.roofAc(), cap(City.K_ROOFUNIT))
+        cRoofTank = InstanceBatch(Models.roofTanks(), cap(City.K_ROOFUNIT)); cSpire = InstanceBatch(Models.spire(), cap(City.K_SPIRE))
+        cShop = InstanceBatch(Models.shopFront(), cap(City.K_SHOPFRONT)); cPlanter = InstanceBatch(Models.planter(), cap(City.K_PLANTER))
+        cShelter = InstanceBatch(Models.busShelter(), cap(City.K_SHELTER))
         cityProps = arrayOf(cBuilding, cHouse1, cHouse2, cWarehouse, cTank, cChimney, cTree, cPine, cBush, cLamp, cTLight,
-            cBench, cRock, cGas, cDealer, cParking, cGarage, cPond)
+            cBench, cRock, cGas, cDealer, cParking, cGarage, cPond, cParapet, cRoofAc, cRoofTank, cSpire, cShop, cPlanter, cShelter)
         cityCasters = arrayOf(cBuilding, cHouse1, cHouse2, cWarehouse, cTank, cChimney, cTree, cPine, cLamp, cTLight,
-            cGas, cDealer, cGarage, cBridge, cTunnel)
+            cGas, cDealer, cGarage, cBridge, cTunnel, cSpire, cShelter, cRoofTank)
         // bridges over the river on every inner E-W street, tunnel tube on the north ring
         val pi = Math.PI.toFloat()
         val rx0 = City.lineCoord(City.RIVER_COL) + City.lineHalf(City.RIVER_COL)
@@ -1186,7 +1205,7 @@ class GameRenderer(
         val dx = p.x - fx; val dz = p.z - fz
         val d2 = dx * dx + dz * dz
         val big = p.kind <= City.K_CHIMNEY || p.kind == City.K_GAS || p.kind == City.K_DEALER || p.kind == City.K_PARKING ||
-            p.kind == City.K_GARAGE || p.kind == City.K_ROCK
+            p.kind == City.K_GARAGE || p.kind == City.K_ROCK || (p.kind >= City.K_ROOF && p.kind <= City.K_SHOPFRONT)
         if (d2 > (if (big) r2 else rs2)) return
         val yw = CityMeshes.Y_WALK
         val swap = abs(sin(p.yaw)) > 0.5f
@@ -1212,6 +1231,12 @@ class GameRenderer(
             City.K_DEALER -> cDealer.add(p.x, yw, p.z, -Math.PI.toFloat() / 2, 0f, 0f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 0f, lit, 0f, 0f)
             City.K_PARKING -> cParking.add(p.x, yw, p.z, -Math.PI.toFloat() / 2, 0f, 0f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 0f, lit, 0f, 0f)
             City.K_GARAGE -> cGarage.add(p.x, 0f, p.z, 0f, 0f, 0f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 0f, lit, 0f, 0f)
+            City.K_ROOF -> cParapet.add(p.x, p.sy, p.z, 0f, 0f, 0f, p.sx, 1f, p.sz, p.r, p.g, p.b, 1f, 0f, 0f, 0f, 0f)
+            City.K_ROOFUNIT -> (if (p.r > 0.5f) cRoofTank else cRoofAc).add(p.x, p.sy + 0.04f, p.z, p.yaw, 0f, 0f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 0f, 0f, 0f, 0f)
+            City.K_SPIRE -> cSpire.add(p.x, p.sy, p.z, 0f, 0f, 0f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 0f, 0f, 0f, 0f)
+            City.K_SHOPFRONT -> cShop.add(p.x, 0f, p.z, 0f, 0f, 0f, p.sx, 1f, p.sz, p.r, p.g, p.b, 1f, 0f, lit, 0f, 0f)
+            City.K_PLANTER -> cPlanter.add(p.x, yw, p.z, p.yaw, 0f, 0f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 0f, 0f, 0f, 0f)
+            City.K_SHELTER -> cShelter.add(p.x, yw, p.z, p.yaw, 0f, 0f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 0f, lit, 0f, 0f)
             City.K_WATER -> if (district != City.D_WATER) cPond.add(p.x, yw - 0.1f, p.z, 0f, 0f, 0f, p.sx, 1f, p.sz, 1f, 1f, 1f, 1f, 0f, 0f, 0f, 0f)
             else -> {}
         }
@@ -1424,6 +1449,7 @@ class GameRenderer(
         cHouse1.draw(); cHouse2.draw(); cWarehouse.draw(); cTank.draw(); cChimney.draw()
         cTree.draw(); cPine.draw(); cBush.draw(); cLamp.draw(); cTLight.draw(); cLens.draw(); cBench.draw(); cRock.draw()
         cGas.draw(); cDealer.draw(); cParking.draw(); cGarage.draw(); cPond.draw(); cBridge.draw(); cTunnel.draw()
+        cParapet.draw(); cRoofAc.draw(); cRoofTank.draw(); cSpire.draw(); cShop.draw(); cPlanter.draw(); cShelter.draw()
         cityDetailB.draw()
         cityWaterB.draw()
         bindTex(texBuilding, 3, Textures.BUILDING_TILE_W, Textures.BUILDING_TILE_H)
@@ -1930,6 +1956,7 @@ class GameRenderer(
         val w = world
         GLES30.glUniform1f(u.wet, if (showroom) 0f else w.wet * (1f - w.tunnelK))
         GLES30.glUniform1f(u.flash, if (showroom) 0f else w.lightning * 0.9f * (1f - w.tunnelK))
+        GLES30.glUniform1f(u.time, animTime)
         if (showroom) {
             GLES30.glUniform3f(u.headPos, 0f, 0f, 0f)
             GLES30.glUniform3f(u.headDir, 0f, 0f, -1f)
@@ -2002,7 +2029,7 @@ class GameRenderer(
         bindTex(texBuilding, 3, Textures.BUILDING_TILE_W, Textures.BUILDING_TILE_H)
         buildingBatch.draw()
         bindTex(texWhite, 0, 1f, 1f)
-        warehouseBatch.draw(); curbBatch.draw()
+        warehouseBatch.draw(); curbBatch.draw(); roofBatch.draw()
         // road & ground
         bindTex(if (w.mode == GameData.MODE_TWO_WAY) texRoadTwo else texRoadOne, 1, Textures.ROAD_TILE, 1f)
         roadBatch.draw()
@@ -2170,6 +2197,8 @@ class GameRenderer(
         GLES30.glUniform1f(uPostGrade, if (q >= 3) 1f else 0.6f)
         GLES30.glUniform1f(uPostFlash, if (driving) (w.shake * 0.25f).coerceIn(0f, 0.3f) else 0f)
         GLES30.glUniform1f(uPostAspect, width.toFloat() / height)
+        GLES30.glUniform1f(uPostBloom, if (q >= 3) 1f else 0.75f)
+        GLES30.glUniform2f(uPostTexel, 1f / max(1, fboW), 1f / max(1, fboH))
         GLES30.glBindVertexArray(skyVao)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, 3)
         GLES30.glBindVertexArray(0)

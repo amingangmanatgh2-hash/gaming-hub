@@ -105,7 +105,7 @@ object Ui {
         val padV = dp(if (primary) 14f else 11f)
         t.setPadding(dp(22f), padV, dp(22f), padV)
         t.background = if (primary) gradient(accent, withAlpha(lighten(accent), 255), 0, 16f, GradientDrawable.Orientation.LEFT_RIGHT)
-        else bg(withAlpha(accent, 0x22), accent, 16f, 1.6f)
+        else gradient(withAlpha(accent, 0x30), withAlpha(accent, 0x10), withAlpha(accent, 0xCC), 16f, GradientDrawable.Orientation.TOP_BOTTOM)
         if (primary) t.setShadowLayer(0f, 0f, 0f, 0)
         else t.setShadowLayer(dp(6f).toFloat(), 0f, 0f, withAlpha(accent, 0xAA))
         t.isClickable = true
@@ -129,7 +129,11 @@ object Ui {
     fun panel(ctx: Context, vertical: Boolean = true, stroke: Int = withAlpha(CYAN, 0x55)): LinearLayout {
         val l = LinearLayout(ctx)
         l.orientation = if (vertical) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
-        l.background = bg(PANEL, stroke, 20f, 1.2f)
+        // v3: glass panel — lighter at the top, a hairline accent outline
+        val d = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xEC182340.toInt(), 0xEC0B1120.toInt()))
+        d.cornerRadius = dp(18f).toFloat()
+        if (stroke != 0) d.setStroke(dp(1.1f), stroke)
+        l.background = d
         val p = dp(16f)
         l.setPadding(p, p, p, p)
         return l

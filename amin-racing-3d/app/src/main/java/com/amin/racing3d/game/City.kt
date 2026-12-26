@@ -91,6 +91,14 @@ object City {
     const val K_PARKED = 17
     const val K_SIGN = 18
     const val K_ROCK = 19
+    // v3 decorations (generated after everything else, with their own seed: the v2 layout is unchanged)
+    const val K_ROOF = 20       // parapet + gravel deck, (sx, sz) footprint, sy = roof height
+    const val K_ROOFUNIT = 21   // AC units (r < 0.5) or water tanks, sy = roof height
+    const val K_SPIRE = 22      // tower crown, sy = roof height
+    const val K_SHOPFRONT = 23  // shop windows + awning, tint = awning colour
+    const val K_PLANTER = 24
+    const val K_SHELTER = 25
+    const val NUM_KINDS = 26
 
     private val TOWER_TINTS = arrayOf(floatArrayOf(0.62f, 0.72f, 0.86f), floatArrayOf(0.78f, 0.8f, 0.84f), floatArrayOf(0.5f, 0.62f, 0.7f),
         floatArrayOf(0.86f, 0.8f, 0.7f), floatArrayOf(0.58f, 0.66f, 0.62f))
@@ -137,6 +145,66 @@ object City {
         seed = 4242
         populateStreets()
         populateOutside()
+        decorate()
+    }
+
+    private val AWNING_TINTS = arrayOf(floatArrayOf(0.78f, 0.16f, 0.14f), floatArrayOf(0.12f, 0.5f, 0.3f), floatArrayOf(0.16f, 0.34f, 0.66f),
+        floatArrayOf(0.92f, 0.55f, 0.12f), floatArrayOf(0.9f, 0.86f, 0.72f), floatArrayOf(0.5f, 0.2f, 0.45f))
+
+    /** v3: roofs, rooftop clutter, tower crowns, shop fronts, street trees, planters and bus shelters. */
+    private fun decorate() {
+        seed = 31337
+        for (b in blocks) {
+            for (p in b.props.toList()) {
+                if (p.kind != K_TOWER && p.kind != K_BUILDING) continue
+                b.props.add(Prop(K_ROOF, p.x, p.z, 0f, p.sx, p.sy, p.sz, p.r, p.g, p.b))
+                val n = (1 + (p.sx * p.sz / 170f).toInt()).coerceAtMost(3)
+                for (k in 0 until n) {
+                    val ux = p.x + rnd(-0.3f, 0.3f) * max(0f, p.sx - 5f)
+                    val uz = p.z + rnd(-0.3f, 0.3f) * max(0f, p.sz - 5f)
+                    val tank = rnd() < (if (p.kind == K_BUILDING) 0.55f else 0.2f)
+                    b.props.add(Prop(K_ROOFUNIT, ux, uz, if (rnd() < 0.5f) 0f else 1.5708f, 1f, p.sy, 1f, if (tank) 1f else 0f))
+                }
+                if (p.kind == K_TOWER && p.sy > 58f && min(p.sx, p.sz) > 9f) b.props.add(Prop(K_SPIRE, p.x, p.z, 0f, 1f, p.sy, 1f))
+                if (p.kind == K_BUILDING && (b.district == D_COMMERCIAL || b.district == D_GAS)) {
+                    val c = AWNING_TINTS[(rnd() * AWNING_TINTS.size).toInt() % AWNING_TINTS.size]
+                    b.props.add(Prop(K_SHOPFRONT, p.x, p.z, 0f, p.sx, 1f, p.sz, c[0], c[1], c[2]))
+                }
+            }
+            val d = b.district
+            if (d == D_WATER) continue
+            // bus shelters on the avenue sidewalks
+            val stops = ArrayList<FloatArray>()
+            if (d == D_DOWNTOWN || d == D_COMMERCIAL || d == D_RESIDENTIAL || d == D_SUBURB) {
+                if (b.bj == AVENUE) stops.add(floatArrayOf(b.cx + 6f, b.z0 + 2.9f, 1.5708f))
+                if (b.bj + 1 == AVENUE) stops.add(floatArrayOf(b.cx - 6f, b.z1 - 2.9f, -1.5708f))
+                if (b.bi == AVENUE) stops.add(floatArrayOf(b.x0 + 2.9f, b.cz + 6f, 3.1416f))
+                if (b.bi + 1 == AVENUE) stops.add(floatArrayOf(b.x1 - 2.9f, b.cz - 6f, 0f))
+            }
+            for (st in stops) {
+                b.props.add(Prop(K_SHELTER, st[0], st[1], st[2], 1f, 1f, 1f))
+                val ns = abs(sin(st[2])) > 0.5f
+                if (ns) solid(b, st[0] - 2.1f, st[1] - 0.7f, st[0] + 2.1f, st[1] + 0.7f) else solid(b, st[0] - 0.7f, st[1] - 2.1f, st[0] + 0.7f, st[1] + 2.1f)
+            }
+            if (d != D_DOWNTOWN && d != D_COMMERCIAL) continue
+            // street trees (downtown) / planters (shop streets) 3 m in from the kerb, between the lamps
+            val inset = 3.0f
+            fun spot(x: Float, z: Float, yaw: Float) {
+                for (st in stops) if (abs(st[0] - x) < 4.5f && abs(st[1] - z) < 4.5f) return
+                if (d == D_DOWNTOWN) {
+                    val sc = rnd(0.75f, 0.95f)
+                    b.props.add(Prop(K_TREE, x, z, rnd(0f, 6.28f), sc, sc * rnd(0.95f, 1.15f), sc))
+                    solid(b, x - 0.3f, z - 0.3f, x + 0.3f, z + 0.3f)
+                } else if (rnd() < 0.7f) {
+                    b.props.add(Prop(K_PLANTER, x, z, yaw, 1f, 1f, 1f))
+                    if (abs(sin(yaw)) > 0.5f) solid(b, x - 0.95f, z - 0.4f, x + 0.95f, z + 0.4f) else solid(b, x - 0.4f, z - 0.95f, x + 0.4f, z + 0.95f)
+                }
+            }
+            var x = b.x0 + 15f
+            while (x < b.x1 - 10f) { spot(x, b.z0 + inset, 1.5708f); spot(x + 7f, b.z1 - inset, 1.5708f); x += 14f }
+            var z = b.z0 + 19f
+            while (z < b.z1 - 10f) { spot(b.x0 + inset, z, 0f); spot(b.x1 - inset, z + 7f, 0f); z += 14f }
+        }
     }
 
     // ---------------------------------------------------------------- generation

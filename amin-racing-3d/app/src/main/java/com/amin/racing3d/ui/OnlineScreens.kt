@@ -56,6 +56,22 @@ object OnlineHub {
         }
     }
 
+    /** players online right now (last server answer), -1 = unknown */
+    var onlineCount = -1
+        private set
+    private var countAt = 0L
+
+    /**
+     * Refreshes [onlineCount] for the main menu at most once a minute — only on phones that are already
+     * registered with the server (opening the menu never creates a server account by itself).
+     */
+    fun refreshCount(host: GameHost, done: (Int) -> Unit) {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (GiftClient(host.save).playerId == null || (countAt != 0L && now - countAt < 60_000L)) return
+        countAt = now
+        run(host, { it.rooms().second }) { n, _ -> if (n != null) { onlineCount = n; done(n) } }
+    }
+
     fun errorText(e: OnlineError): String {
         val local = when (e.code) {
             "ROOM_NOT_FOUND" -> tx("اتاقی با این کد پیدا نشد. کد را دوباره بررسی کنید.", "No room with this code. Check the code.")

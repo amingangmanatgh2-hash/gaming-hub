@@ -104,12 +104,21 @@ class MainMenuScreen(host: GameHost) : Screen(host) {
         val line = View(ctx)
         line.background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Ui.withAlpha(Ui.CYAN, 0x88), Ui.withAlpha(Ui.CYAN, 0)))
         head.addView(line, LinearLayout.LayoutParams(0, Ui.dp(1.5f), 1f).also { it.marginStart = Ui.dp(10f); it.marginEnd = Ui.dp(10f) })
+        val live = Ui.text(ctx, "", 10.5f, Ui.GREEN, Ui.bold)
+        fun showLive(n: Int) { live.text = if (n < 0) "" else "●  " + Lang.num(n) + (if (Lang.isFa) " نفر آنلاین    " else " online    ") }
+        showLive(OnlineHub.onlineCount)
+        OnlineHub.refreshCount(host) { showLive(it) }
+        head.addView(live)
         head.addView(Ui.text(ctx, str(R.string.version), 9.5f, Ui.withAlpha(Ui.DIM, 0xAA)))
         head.setPadding(Ui.dp(18f), 0, Ui.dp(18f), Ui.dp(6f))
         strip.addView(head, Ui.lp())
         val tiles = Ui.hbox(ctx, Gravity.TOP)
         tiles.setPadding(Ui.dp(12f), 0, Ui.dp(12f), 0)
         val storyDone = (StoryData.missions.indices).count { save.storyCompleted(it) }
+        // v3: the online card leads the strip (live player count when known)
+        val onTile = modeTile("🌐", if (Lang.isFa) "آنلاین" else "Online", if (Lang.isFa) "با هر کسی، از هر جا" else "Race anyone, anywhere",
+            Ui.PINK, str(R.string.badge_new), hero = true) { host.push(MultiplayerScreen(host)) }
+        tiles.addView(onTile)
         tiles.addView(modeTile("📖", str(R.string.story_title), str(R.string.menu_story_sub, Lang.num(storyDone), Lang.num(StoryData.missions.size)),
             Ui.YELLOW, null, storyDone / StoryData.missions.size.toFloat()) { host.push(StoryScreen(host)) })
         class G(val icon: String, val t: Int, val s: Int, val modes: IntArray, val accent: Int, val badge: Boolean)
@@ -184,7 +193,8 @@ class MainMenuScreen(host: GameHost) : Screen(host) {
         card.addView(badge, LinearLayout.LayoutParams(Ui.dp(34f), Ui.dp(34f)))
         val info = Ui.vbox(ctx, Gravity.START)
         info.setPaddingRelative(Ui.dp(10f), 0, 0, 0)
-        info.addView(Ui.text(ctx, str(R.string.player_default) + "  •  " + str(R.string.level_short) + " " + Lang.num(save.level()), 12f, Ui.TEXT, Ui.bold))
+        val who = com.amin.racing3d.core.account.AccountClient(save).let { if (it.loggedIn) it.username else null } ?: str(R.string.player_default)
+        info.addView(Ui.text(ctx, who + "  •  " + str(R.string.level_short) + " " + Lang.num(save.level()), 12f, Ui.TEXT, Ui.bold))
         info.addView(Ui.statBar(ctx, save.levelProgress(), Ui.CYAN), LinearLayout.LayoutParams(Ui.dp(112f), Ui.dp(5f)).also { it.topMargin = Ui.dp(4f) })
         card.addView(info)
         return card
@@ -286,7 +296,7 @@ class MainMenuScreen(host: GameHost) : Screen(host) {
             ),
             arrayOf(
                 pillTile("🎁", str(R.string.menu_gift), Ui.PINK, null) { host.push(GiftCodeScreen(host)) },
-                pillTile("📶", str(R.string.menu_multiplayer), Ui.CYAN, null) { host.push(MultiplayerScreen(host)) },
+                pillTile("🌐", str(R.string.menu_multiplayer), Ui.CYAN, null) { host.push(MultiplayerScreen(host)) },
                 pillTile(if (acct.loggedIn) "👤" else "☁", if (acct.loggedIn) (acct.username ?: str(R.string.menu_account)) else str(R.string.menu_account), Ui.YELLOW,
                     if (unread > 0) Lang.num(unread) else if (!acct.loggedIn) "!" else null) { host.push(AccountScreen(host)) }
             )
@@ -329,29 +339,42 @@ class MainMenuScreen(host: GameHost) : Screen(host) {
         return f
     }
 
-    private fun modeTile(icon: String, title: String, sub: String, accent: Int, badge: String?, progress: Float = -1f, onClick: () -> Unit): View {
+    /** v3 mode card: glass card with a big faded watermark icon, accent strip on top, optional badge / progress */
+    private fun modeTile(icon: String, title: String, sub: String, accent: Int, badge: String?, progress: Float = -1f, hero: Boolean = false, onClick: () -> Unit): View {
         val f = FrameLayout(ctx)
+        val w = if (hero) 172f else 150f
+        f.background = if (hero) Ui.gradient(Ui.withAlpha(accent, 0x88), Ui.withAlpha(0xFF3A1060.toInt(), 0xEE), Ui.withAlpha(0xFFFFFFFF.toInt(), 0x88), 18f, GradientDrawable.Orientation.TL_BR)
+            else Ui.gradient(Ui.withAlpha(accent, 0x3A), Ui.withAlpha(panelBg, 0xE8), Ui.withAlpha(accent, 0x99), 18f, GradientDrawable.Orientation.TL_BR)
+        f.clipToOutline = true
+        f.outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
+        // watermark
+        val wm = Ui.text(ctx, icon, if (compact) 50f else 62f, accent)
+        wm.alpha = if (hero) 0.28f else 0.16f
+        wm.rotation = -12f
+        f.addView(wm, FrameLayout.LayoutParams(Ui.WRAP, Ui.WRAP, Gravity.BOTTOM or Gravity.END).also { it.marginEnd = Ui.dp(-8f); it.bottomMargin = Ui.dp(-14f) })
+        // accent strip
+        val strip = View(ctx)
+        strip.background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(accent, Ui.withAlpha(accent, 0)))
+        f.addView(strip, FrameLayout.LayoutParams(Ui.MATCH, Ui.dp(3f), Gravity.TOP))
         val card = Ui.vbox(ctx, Gravity.START)
-        card.setPadding(Ui.dp(12f), Ui.dp(if (compact) 7f else 9f), Ui.dp(12f), Ui.dp(if (compact) 6f else 8f))
-        card.background = Ui.gradient(Ui.withAlpha(accent, 0x4A), Ui.withAlpha(panelBg, 0xE4), Ui.withAlpha(accent, 0xAA), 18f,
-            GradientDrawable.Orientation.TL_BR)
-        val ic = Ui.text(ctx, icon, 19f, accent, Ui.bold)
+        card.setPadding(Ui.dp(12f), Ui.dp(if (compact) 8f else 11f), Ui.dp(12f), Ui.dp(if (compact) 6f else 8f))
+        val ic = Ui.text(ctx, icon, if (compact) 15f else 18f, accent, Ui.bold)
         ic.gravity = Gravity.CENTER
-        ic.background = Ui.bg(Ui.withAlpha(accent, 0x30), Ui.withAlpha(accent, 0x77), 19f, 1f)
+        ic.background = Ui.bg(Ui.withAlpha(accent, if (hero) 0x55 else 0x2E), Ui.withAlpha(accent, 0x88), 12f, 1f)
         val icS = if (compact) 28f else 34f
-        ic.textSize = if (compact) 15f else 19f
         card.addView(ic, LinearLayout.LayoutParams(Ui.dp(icS), Ui.dp(icS)))
-        val t = Ui.text(ctx, title, if (compact) 13.5f else 14.5f, accent, Ui.black)
+        val t = Ui.text(ctx, title, if (compact) 13.5f else 15f, if (hero) Ui.TEXT else accent, Ui.black)
+        if (hero) t.setShadowLayer(Ui.dp(8f).toFloat(), 0f, 0f, accent)
         t.isSingleLine = true
         t.ellipsize = TextUtils.TruncateAt.END
-        card.addView(t, Ui.lp(topDp = if (compact) 2f else 4f))
-        val s = Ui.text(ctx, sub, 10f, Ui.withAlpha(Ui.TEXT, 0xB8))
+        card.addView(t, Ui.lp(topDp = if (compact) 2f else 5f))
+        val s = Ui.text(ctx, sub, 10f, Ui.withAlpha(Ui.TEXT, if (hero) 0xE0 else 0xB8))
         s.maxLines = if (compact) 1 else 2
         s.ellipsize = TextUtils.TruncateAt.END
         s.setLineSpacing(0f, 0.95f)
         card.addView(s, Ui.lp(topDp = 1f))
         if (progress >= 0f) card.addView(Ui.statBar(ctx, progress.coerceIn(0.02f, 1f), accent), LinearLayout.LayoutParams(Ui.MATCH, Ui.dp(4f)).also { it.topMargin = Ui.dp(5f) })
-        f.addView(card, FrameLayout.LayoutParams(Ui.dp(150f), Ui.dp(tileH)))
+        f.addView(card, FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH))
         if (badge != null) {
             val isNew = badge == str(R.string.badge_new)
             val b = Ui.text(ctx, badge, if (isNew) 9.5f else 15f, if (isNew) Ui.BG else Ui.TEXT, Ui.black)
@@ -362,10 +385,27 @@ class MainMenuScreen(host: GameHost) : Screen(host) {
             }
             f.addView(b, FrameLayout.LayoutParams(Ui.WRAP, Ui.WRAP, Gravity.TOP or Gravity.END).also { it.topMargin = Ui.dp(10f); it.marginEnd = Ui.dp(10f) })
         }
+        if (hero) {
+            // slow light sweep across the hero card
+            val shine = View(ctx)
+            shine.background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(0x00FFFFFF, 0x30FFFFFF, 0x00FFFFFF))
+            shine.rotation = 20f
+            f.addView(shine, FrameLayout.LayoutParams(Ui.dp(46f), Ui.dp(tileH + 60f), Gravity.START or Gravity.CENTER_VERTICAL))
+            val sweep = ValueAnimator.ofFloat(-Ui.dp(80f).toFloat(), Ui.dp(w + 40f).toFloat())
+            sweep.duration = 2600
+            sweep.repeatCount = ValueAnimator.INFINITE
+            sweep.startDelay = 900
+            sweep.addUpdateListener { shine.translationX = it.animatedValue as Float }
+            f.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) = sweep.start()
+                override fun onViewDetachedFromWindow(v: View) = sweep.cancel()
+            })
+        }
         f.isClickable = true
+        f.contentDescription = title
         f.setOnClickListener { Ui.onClickSound?.invoke(); onClick() }
         Ui.pressable(f)
-        val lp = LinearLayout.LayoutParams(Ui.dp(150f), Ui.dp(tileH))
+        val lp = LinearLayout.LayoutParams(Ui.dp(w), Ui.dp(tileH))
         lp.marginStart = Ui.dp(5f); lp.marginEnd = Ui.dp(5f)
         f.layoutParams = lp
         return f
