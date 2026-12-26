@@ -4,7 +4,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'desktop'))
 from english_arena.database.store import Store
 from english_arena.games.catalog import GAMES, questions, check_answer
 from english_arena.services.identity import is_amin, profile_for, normalize_name
-from english_arena.services.scoring import evaluate_reading
+from english_arena.services.scoring import evaluate_reading, evaluate_open_response, align_words
 from english_arena.services.ai import AIProvider
 
 class StartupTests(unittest.TestCase):
@@ -45,6 +45,14 @@ class GameTests(unittest.TestCase):
    with self.subTest(game=g['id']): self.assertFalse(check_answer(g['id'],q,wrong))
 
 class ScoringTests(unittest.TestCase):
+ def test_levenshtein_alignment_explicitly_marks_insert_delete_substitute(self):
+  self.assertEqual(align_words(['we','read','books'],['we','read','old','books']),[('match','we','we'),('match','read','read'),('insert',None,'old'),('match','books','books')])
+  self.assertIn(('substitute','cat','dog'),align_words(['the','cat'],['the','dog']))
+ def test_open_response_rubric_is_explainable_and_evidence_based(self):
+  empty=evaluate_open_response('Talk about sport','')
+  developed=evaluate_open_response('Talk about sport','I enjoy playing football because it is exciting.')
+  self.assertEqual(empty['score'],0);self.assertGreater(developed['score'],0);self.assertEqual(developed['score'],developed['development']+developed['vocabulary_variety']+developed['sentence_form']+developed['connectors'])
+  self.assertIn('does not judge semantic relevance',developed['rubric_note'])
  def test_reading_perfect_evidence(self):
   result=evaluate_reading('The cat sat on the mat.','The cat sat on the mat.',60,6)
   self.assertEqual(result['overall'],100);self.assertEqual(result['missing'],[]);self.assertEqual(result['wpm'],6)

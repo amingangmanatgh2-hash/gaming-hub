@@ -49,8 +49,16 @@ def main():
             QProcess.startDetached(sys.executable, sys.argv)
         window.restart_callback = controlled_restart
         QTimer.singleShot(550, lambda: (splash.finish(window), window.show()))
-        # CI-only smoke mode proves that the real native UI initializes and enters the Qt event loop.
+        # CI-only smoke mode builds every navigation page and every game screen,
+        # then enters the real Qt event loop before exiting cleanly.
         if '--smoke-test' in sys.argv:
+            from english_arena.games.catalog import GAMES
+            for row in range(window.nav.count()):
+                window.nav.setCurrentRow(row)
+                app.processEvents()
+            for game in GAMES:
+                window.start_game(game['id'])
+                app.processEvents()
             QTimer.singleShot(1200, app.quit)
         return app.exec()
     except Exception:

@@ -2,12 +2,12 @@ from __future__ import annotations
 import csv, random, sys, time
 from pathlib import Path
 from PySide6.QtCore import Qt, QTimer, QProcess, QObject, Signal, QRunnable, QThreadPool
-from PySide6.QtGui import QFont
+from PySide6.QtGui import QFont, QPainter, QPen, QBrush, QColor, QPainterPath
 from PySide6.QtWidgets import *
 from english_arena.games.catalog import GAMES, game_by_id, questions, check_answer
 from english_arena.database.store import Store
 from english_arena.services.identity import profile_for
-from english_arena.services.scoring import evaluate_reading
+from english_arena.services.scoring import evaluate_reading, evaluate_open_response
 from english_arena.services.ai import AIProvider
 from english_arena.services.audio import AudioRecorder
 
@@ -19,12 +19,33 @@ class Task(QRunnable):
   try:self.signals.done.emit(self.fn())
   except Exception as e:self.signals.error.emit(str(e))
 
+class ScoreTrend(QWidget):
+ def __init__(self, values, parent=None):
+  super().__init__(parent);self.values=[max(0,min(100,int(v))) for v in values][-10:];self.setMinimumHeight(150);self.setMaximumHeight(190)
+ def paintEvent(self,event):
+  p=QPainter(self);p.setRenderHint(QPainter.Antialiasing);r=self.rect().adjusted(24,14,-20,-24)
+  p.setPen(QPen(QColor('#273452'),1))
+  for n in range(0,101,25):
+   y=r.bottom()-r.height()*n/100;p.drawLine(r.left(),int(y),r.right(),int(y))
+  p.setPen(QColor('#8290b0'));p.setFont(QFont('Segoe UI',8))
+  for n in (0,50,100):p.drawText(0,int(r.bottom()-r.height()*n/100)-6,20,14,Qt.AlignRight,str(n))
+  if not self.values:
+   p.setPen(QColor('#91a0c0'));p.setFont(QFont('Segoe UI',10));p.drawText(r,Qt.AlignCenter,'Play a game to build your real score trend.');return
+  points=[]
+  for i,v in enumerate(self.values):
+   x=r.left()+(r.width()/max(1,len(self.values)-1))*i;y=r.bottom()-r.height()*v/100;points.append((x,y))
+  path=QPainterPath();path.moveTo(*points[0])
+  for point in points[1:]:path.lineTo(*point)
+  p.setPen(QPen(QColor('#a18aff'),3));p.drawPath(path)
+  p.setPen(Qt.NoPen);p.setBrush(QBrush(QColor('#c2b5ff')))
+  for x,y in points:p.drawEllipse(int(x-4),int(y-4),8,8)
+
 NAV=[('Home','⌂'),('All Games','▦'),('Students','♙'),('Spin & Speak','◉'),('AI Studio','✦'),('Leaderboard','♜'),('Teacher Dashboard','▤'),('AI Models','⬡'),('Statistics','▥'),('Settings','⚙'),('About','ⓘ')]
-STYLE='''QWidget{background:#0b1020;color:#edf1ff;font-family:"Segoe UI",sans-serif;font-size:14px} QLabel{background:transparent} QPushButton{background:#202a45;color:#f2f4ff;border:1px solid #313d60;border-radius:10px;padding:10px 15px;font-weight:600} QPushButton:hover{background:#394773;border-color:#8b75ff} QPushButton:pressed{background:#684cf0} QPushButton#primary{background:#7658ff;border:0} QPushButton#primary:hover{background:#917bff} QLineEdit,QTextEdit,QComboBox,QSpinBox{background:#121a2e;color:#f4f5ff;border:1px solid #303c5c;border-radius:8px;padding:9px;selection-background-color:#7658ff} QComboBox QAbstractItemView{background:#121a2e;color:white} QScrollArea{border:0} QFrame#card{background:#121a2e;border:1px solid #222e4b;border-radius:16px} QFrame#sidebar{background:#0e1527;border:0} QListWidget{background:#0e1527;border:0} QProgressBar{background:#19233b;border:0;border-radius:6px;height:10px;text-align:center} QProgressBar::chunk{background:#8b70ff;border-radius:6px} QCheckBox{spacing:8px}'''
+STYLE='''QWidget{background:#0b1020;color:#edf1ff;font-family:"Segoe UI",sans-serif;font-size:14px} QLabel{background:transparent} QPushButton{background:#202a45;color:#f2f4ff;border:1px solid #313d60;border-radius:10px;padding:10px 15px;font-weight:600} QPushButton:hover{background:#394773;border-color:#8b75ff} QPushButton:pressed{background:#684cf0} QPushButton#primary{background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #8a6dff,stop:1 #5a55df);border:0} QPushButton#primary:hover{background:#9b85ff} QLineEdit,QTextEdit,QComboBox,QSpinBox{background:#121a2e;color:#f4f5ff;border:1px solid #303c5c;border-radius:8px;padding:9px;selection-background-color:#7658ff} QComboBox QAbstractItemView{background:#121a2e;color:white} QScrollArea{border:0} QFrame#card{background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #151f36,stop:1 #10182a);border:1px solid #283653;border-radius:16px} QFrame#sidebar{background:#0e1527;border:0;border-right:1px solid #1e2942} QListWidget{background:#0e1527;border:0;outline:0} QListWidget::item{color:#a8b3ce;padding:12px 10px;border-radius:9px;margin:2px 0} QListWidget::item:hover{background:#18233b;color:#f3f3ff} QListWidget::item:selected{background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #433576,stop:1 #22294a);color:white;border-left:3px solid #a795ff} QProgressBar{background:#19233b;border:0;border-radius:6px;height:10px;text-align:center} QProgressBar::chunk{background:#8b70ff;border-radius:6px} QCheckBox{spacing:8px} QHeaderView::section{background:#18233b;color:#b9c3dc;border:0;padding:9px;font-weight:700} QTableWidget{background:#111a2d;alternate-background-color:#141e33;gridline-color:#25314c;border:1px solid #25314c;border-radius:10px} QTableWidget::item{padding:6px}'''
 
 class MainWindow(QMainWindow):
  def __init__(self, store=None):
-  super().__init__(); self.store=store or Store(); self.ai=AIProvider(); saved={r['key']:r['value'] for r in self.store.db.execute('SELECT key,value FROM settings')}; self.ai.provider=saved.get('ai_provider','Automatic'); self.ai.base_url=saved.get('api_url',self.ai.base_url); self.active_game=None; self.rounds=[]; self.round_index=0; self.correct=0; self.started=time.monotonic(); self.allow_close=False; self.thread_pool=QThreadPool.globalInstance(); self.recorder=None; self.record_path=None; self.restart_callback=None
+  super().__init__(); self.store=store or Store(); self.ai=AIProvider(); saved={r['key']:r['value'] for r in self.store.db.execute('SELECT key,value FROM settings')}; self.ai.provider=saved.get('ai_provider','Automatic'); self.ai.base_url=saved.get('api_url',self.ai.base_url); self.target_wpm=int(saved.get('reading_target_wpm','110')); self.active_game=None; self.rounds=[]; self.round_index=0; self.correct=0; self.started=time.monotonic(); self.allow_close=False; self.thread_pool=QThreadPool.globalInstance(); self.recorder=None; self.record_path=None; self.restart_callback=None
   self.setWindowTitle('ENGLISH ARENA | Amin KarimPour'); self.resize(1366,768); self.setMinimumSize(1000,640); self.setStyleSheet(STYLE)
   self.root=QWidget(); self.setCentralWidget(self.root); outer=QHBoxLayout(self.root); outer.setContentsMargins(0,0,0,0); outer.setSpacing(0)
   self.side=QFrame(objectName='sidebar'); self.side.setFixedWidth(226); sl=QVBoxLayout(self.side); sl.setContentsMargins(15,20,15,18)
@@ -67,19 +88,34 @@ class MainWindow(QMainWindow):
   if name=='Settings':return self.settings_page()
   return self.about_page()
  def home(self):
-  w,l=self.page('Welcome to English Arena','A focused, friendly space for English practice and classroom play.')
-  stats=self.store.stats(); students=self.store.students()
-  row=QHBoxLayout()
-  for title,val,sub in [('STUDENTS',str(len(students)),'in your local roster'),('GAMES','20','playable offline'),('SESSIONS',str(stats['games']),'saved on this device'),('AI STATUS','LOCAL','offline content ready')]:
-   c,cl=self.card(title,sub);x=QLabel(val);x.setStyleSheet('font-size:30px;font-weight:800;color:#a795ff');cl.addWidget(x);row.addWidget(c)
+  w,l=self.page('Your classroom, in one place','Offline-ready English practice · Created by Amin KarimPour')
+  stats=self.store.stats();students=self.store.students();recent=self.store.recent(8);provider=self.ai.status()
+  # Oversized hero with clear primary action and actual provider state.
+  hero=QFrame();hero.setMinimumHeight(166);hero.setStyleSheet('QFrame{background:qlineargradient(x1:0,y1:0,x2:1,y2:1,stop:0 #302963,stop:.52 #20284f,stop:1 #15283d);border:1px solid #4a4d7d;border-radius:20px}')
+  hl=QHBoxLayout(hero);hl.setContentsMargins(26,20,26,20);left=QVBoxLayout();eyebrow=QLabel('ENGLISH ARENA  /  CLASSROOM HUB');eyebrow.setStyleSheet('font-size:10px;letter-spacing:2px;color:#c5baff;font-weight:800');left.addWidget(eyebrow)
+  title=QLabel('Ready to play?');title.setStyleSheet('font-size:30px;font-weight:900;color:#fff');left.addWidget(title)
+  intro=QLabel('Choose a quick activity, practice together, and track real progress.');intro.setWordWrap(True);intro.setStyleSheet('font-size:13px;color:#c7cee7');left.addWidget(intro)
+  launch=QPushButton('  Explore all 20 games  →  ');launch.setObjectName('primary');launch.clicked.connect(lambda:self.nav.setCurrentRow(1));left.addWidget(launch,0,Qt.AlignLeft);hl.addLayout(left,1)
+  orbit=QLabel('◈');orbit.setAlignment(Qt.AlignCenter);orbit.setMinimumWidth(130);orbit.setStyleSheet('font-size:76px;font-weight:900;color:#d0c5ff;background:rgba(12,18,43,70);border-radius:54px');hl.addWidget(orbit);l.addWidget(hero)
+  row=QHBoxLayout();row.setSpacing(12)
+  metrics=[('LEARNERS',str(len(students)),'Local roster','♙','#9d8aff'),('GAMES','20','Playable offline','✦','#78c8ff'),('SESSIONS',str(stats['games']),f"Average {stats['average']}/100",'◷','#5de0b6'),('AI / CONTENT','CONFIGURED' if self.ai.base_url else 'OFFLINE',provider,'⬡','#ffc279')]
+  for label,value,caption,icon,color in metrics:
+   c,cl=self.card(label,caption);c.setMinimumHeight(122);row.addWidget(c,1);cl.setSpacing(6)
+   top=QHBoxLayout();badge=QLabel(icon);badge.setStyleSheet(f'font-size:19px;color:{color};font-weight:900');top.addWidget(badge);top.addStretch();cl.insertLayout(0,top)
+   val=QLabel(value);val.setStyleSheet(f'font-size:25px;font-weight:900;color:{color}');cl.addWidget(val)
   l.addLayout(row)
-  c,cl=self.card('Quick launch','Start a classroom activity in one click.');grid=QGridLayout()
-  for i,g in enumerate(GAMES[:8]):
-   b=QPushButton(f"{g['icon']}  {g['name']}");b.clicked.connect(lambda _,gid=g['id']:self.start_game(gid));grid.addWidget(b,i//4,i%4)
-  cl.addLayout(grid);l.addWidget(c)
-  c,cl=self.card('Recent activity','Real saved game results from this device.');recent=self.store.recent(5)
-  if not recent:cl.addWidget(QLabel('No sessions yet. Play a game to see class activity here.'))
-  for x in recent:cl.addWidget(QLabel(f"{x['student'] or 'Practice'}  ·  {game_by_id(x['game_id'])['name'] if game_by_id(x['game_id']) else x['game_id']}  ·  {x['score']}/100  ·  {x['created_at']}"))
+  lower=QHBoxLayout();lower.setSpacing(14)
+  c,cl=self.card('Quick launch','Pick up and play. Results save on this device.')
+  grid=QGridLayout();grid.setSpacing(8)
+  quick=[GAMES[i] for i in (0,5,12,16)]
+  for i,g in enumerate(quick):
+   b=QPushButton(f"{g['icon']}  {g['name']}");b.setMinimumHeight(45);b.clicked.connect(lambda _,gid=g['id']:self.start_game(gid));grid.addWidget(b,i//2,i%2)
+  cl.addLayout(grid);lower.addWidget(c,1)
+  chartcard,chartlayout=self.card('Recent score trend','Latest saved sessions · out of 100');chart=ScoreTrend([r['score'] for r in reversed(recent)]);chartlayout.addWidget(chart);lower.addWidget(chartcard,1);l.addLayout(lower)
+  c,cl=self.card('Recent classroom activity','Actual saved results · newest first');
+  if not recent:cl.addWidget(QLabel('No sessions yet. Start a game and your class activity will appear here.'))
+  for x in recent:
+   game=game_by_id(x['game_id']);roww=QHBoxLayout();student=QLabel(x['student'] or 'Practice session');student.setStyleSheet('font-weight:700');detail=QLabel(f"{game['name'] if game else x['game_id']}  ·  {x['created_at']}");detail.setStyleSheet('color:#8996b3');score=QLabel(f"{x['score']} / 100");score.setStyleSheet('font-weight:800;color:#b4a3ff');roww.addWidget(student);roww.addWidget(detail,1);roww.addWidget(score);cl.addLayout(roww)
   l.addWidget(c);l.addStretch();return w
  def games_page(self):
   w,l=self.page('All Games','Twenty different classroom games. Each has its own prompt style and scoring.')
@@ -197,7 +233,7 @@ class MainWindow(QMainWindow):
  def start_game(self,gid):
   self.active_game=game_by_id(gid);single=self.active_game['kind'] in ('reading','speak','creative');self.rounds=questions(gid,'A1' if hasattr(self,'student_select') and self.selected_student_profile().get('active') else 'A2',1 if single else 5)
   if gid=='spin_speak' and getattr(self,'spin_passage',''):self.rounds[0]['item']=(f"Read the passage, then speak about {self.spin_topic_choice.currentText()}.",self.spin_passage)
-  self.round_index=0;self.correct=0;self.started=time.monotonic();self.render_game()
+  self.round_index=0;self.correct=0;self.round_scores=[];self.open_rubrics=[];self.started=time.monotonic();self.render_game()
  def selected_student_profile(self):
   if not hasattr(self,'student_select') or not self.student_select.currentData():return {'active':False,'difficulty':'A2'}
   s=self.store.db.execute('SELECT * FROM students WHERE id=?',(self.student_select.currentData(),)).fetchone();return profile_for(s['name'],s['manual_amin'])
@@ -267,24 +303,43 @@ class MainWindow(QMainWindow):
   self.feedback.setText(message+' You can type or correct the transcript above.');self.record_button.setEnabled(True);self.stop_record_button.setEnabled(False)
  def submit_answer(self):
   if self.check_btn.text()=='Next round':self.round_index+=1;self.render_round();return
-  q=self.rounds[self.round_index];answer=self.answer.currentText() if isinstance(self.answer,QComboBox) else self.answer.text();ok=check_answer(self.active_game['id'],q['item'],answer)
-  if ok:self.correct+=1;self.feedback.setText('✓  Correct — nice work!');self.feedback.setStyleSheet('color:#66dfb4;font-weight:700')
+  q=self.rounds[self.round_index];answer=self.answer.currentText() if isinstance(self.answer,QComboBox) else self.answer.text()
+  if q['kind'] in ('speak','creative'):
+   rubric=evaluate_open_response(str(q['item'][0]),answer);self.open_rubrics.append(rubric);round_score=rubric['score'];self.round_scores.append(round_score)
+   if round_score>=70:self.correct+=1
+   self.feedback.setText(f"Practice indicators: {round_score}/100. {rubric['feedback']}\n{rubric['rubric_note']}");self.feedback.setWordWrap(True);self.feedback.setStyleSheet('color:#c3b7ff;font-weight:600')
   else:
-   expected=q['item'][-1] if q['kind']!='choice' else q['item'][2];self.feedback.setText('✗  Not quite. Answer: '+str(expected));self.feedback.setStyleSheet('color:#ff9b9b')
+   ok=check_answer(self.active_game['id'],q['item'],answer);round_score=100 if ok else 0;self.round_scores.append(round_score)
+   if ok:self.correct+=1;self.feedback.setText('✓  Correct — nice work!');self.feedback.setStyleSheet('color:#66dfb4;font-weight:700')
+   else:
+    expected=q['item'][-1] if q['kind']!='choice' else q['item'][2];self.feedback.setText('✗  Not quite. Answer: '+str(expected));self.feedback.setStyleSheet('color:#ff9b9b')
   self.answer.setEnabled(False);self.check_btn.setText('Next round')
  def finish_game(self):
-  score=round(100*self.correct/max(1,len(self.rounds)));gid=self.active_game['id'];student_id=self.student_select.currentData();difficulty=self.difficulty.currentText();details={'correct':self.correct,'rounds':len(self.rounds)}
+  score=round(sum(getattr(self,'round_scores',[]))/max(1,len(self.round_scores)));gid=self.active_game['id'];student_id=self.student_select.currentData();difficulty=self.difficulty.currentText();details={'round_scores':getattr(self,'round_scores',[]),'open_response_rubrics':getattr(self,'open_rubrics',[]),'rounds':len(self.rounds)}
   self.store.save_session(student_id,gid,score,difficulty,details)
   if gid=='read_aloud' and self.rounds:
-   transcript=self.answer.text() if isinstance(self.answer,QLineEdit) else '';metrics=evaluate_reading(self.rounds[0]['item'][1],transcript,time.monotonic()-self.started);score=metrics['overall'];self.store.db.execute('UPDATE sessions SET score=?,details=? WHERE id=(SELECT MAX(id) FROM sessions)',(score,__import__('json').dumps(metrics)));self.store.db.commit()
-  dlg=QDialog(self);dlg.setWindowTitle('Session results');dlg.resize(520,430);v=QVBoxLayout(dlg);title=QLabel(f'{score} / 100');title.setAlignment(Qt.AlignCenter);title.setStyleSheet('font-size:44px;font-weight:900;color:#a896ff');v.addWidget(title);v.addWidget(QLabel(f"{self.correct} of {len(self.rounds)} rounds correct · {difficulty} difficulty"))
+   transcript=self.answer.text() if isinstance(self.answer,QLineEdit) else '';metrics=evaluate_reading(self.rounds[0]['item'][1],transcript,time.monotonic()-self.started,self.target_wpm);score=metrics['overall'];self.store.db.execute('UPDATE sessions SET score=?,details=? WHERE id=(SELECT MAX(id) FROM sessions)',(score,__import__('json').dumps(metrics)));self.store.db.commit()
+  dlg=QDialog(self);dlg.setWindowTitle('Session results');dlg.resize(620,620);v=QVBoxLayout(dlg);title=QLabel(f'{score} / 100');title.setAlignment(Qt.AlignCenter);title.setStyleSheet('font-size:44px;font-weight:900;color:#a896ff');v.addWidget(title)
+  if self.active_game['kind'] in ('speak','creative'):summary=f"{self.correct} response(s) met the 70-point practice indicator · {difficulty} difficulty"
+  else:summary=f"{self.correct} of {len(self.rounds)} rounds correct · {difficulty} difficulty"
+  v.addWidget(QLabel(summary))
+  if self.active_game['kind'] in ('speak','creative') and getattr(self,'open_rubrics',[]):
+   rubric=self.open_rubrics[-1]
+   for label,key,maxval in [('Response development','development',40),('Vocabulary variety','vocabulary_variety',25),('Sentence form','sentence_form',15),('Linking words','connectors',20)]:
+    roww=QHBoxLayout();roww.addWidget(QLabel(label));bar=QProgressBar();bar.setRange(0,maxval);bar.setValue(rubric[key]);bar.setFormat(f"{rubric[key]} / {maxval}");roww.addWidget(bar,1);v.addLayout(roww)
+   note=QLabel(rubric['rubric_note']);note.setWordWrap(True);note.setStyleSheet('color:#9ca8c5;font-size:11px');v.addWidget(note)
   if gid=='read_aloud':
-   for k in ('accuracy','completeness','fluency','speed_score','wpm'):v.addWidget(QLabel(f'{k.replace("_"," ").title()}: {metrics[k]}'+(' WPM' if k=='wpm' else '')))
-   v.addWidget(QLabel(metrics['pronunciation_note']));self.reading_feedback_label=QLabel('Local alignment feedback: '+metrics['feedback']);self.reading_feedback_label.setWordWrap(True);v.addWidget(self.reading_feedback_label)
+   for k,label,maximum in [('accuracy','Reading accuracy',60),('completeness','Completeness',10),('fluency','Fluency estimate',15),('speed_score','Target speed',15)]:
+    roww=QHBoxLayout();roww.addWidget(QLabel(label));bar=QProgressBar();bar.setRange(0,maximum);bar.setValue(metrics[k]);bar.setFormat(f"{metrics[k]} / {maximum}");roww.addWidget(bar,1);v.addLayout(roww)
+   v.addWidget(QLabel(f"Correct words: {metrics['correct_words']} / {metrics['expected_words']}   ·   Speed: {metrics['wpm']} WPM (class target {metrics['target_wpm']} WPM)"))
+   missing=', '.join(metrics['missing']) or 'None';extras=', '.join(metrics['extra']) or 'None';wrong=', '.join(f"{x['heard']} → {x['expected']}" for x in metrics['incorrect']) or 'None'
+   for label,text in [('Missing words',missing),('Incorrect words',wrong),('Extra words',extras)]:
+    line=QLabel(f'{label}: {text}');line.setWordWrap(True);v.addWidget(line)
+   v.addWidget(QLabel(metrics['pronunciation_note']));v.addWidget(QLabel(metrics['fluency_note']));self.reading_feedback_label=QLabel('Local alignment feedback: '+metrics['feedback']);self.reading_feedback_label.setWordWrap(True);v.addWidget(self.reading_feedback_label)
    if self.ai.base_url and self.ai.provider in ('Automatic','Cloud AI'):
     passage=self.rounds[0]['item'][1];transcript=self.answer.text();task=Task(lambda:self.ai.evaluate_reading(passage,transcript));task.signals.done.connect(self.reading_feedback_done);task.signals.error.connect(self.reading_feedback_error);self.thread_pool.start(task)
   v.addWidget(QLabel('Assessment scores reflect the answers entered; practice difficulty does not change scoring.'))
-  if score>=85 and student_id:
+  if score>=85 and student_id and self.active_game['kind'] not in ('speak','creative'):
    v.addWidget(QLabel('Excellent performance! Would you like to award a positive point?'));award=QPushButton('Award Positive');award.setObjectName('primary');award.clicked.connect(lambda:self.award_point(student_id,gid,dlg));v.addWidget(award);later=QPushButton('Later');later.clicked.connect(dlg.accept);v.addWidget(later)
   b=QPushButton('Replay');b.clicked.connect(lambda:(dlg.accept(),self.start_game(gid)));v.addWidget(b);done=QPushButton('Done');done.clicked.connect(dlg.accept);v.addWidget(done);dlg.exec();self.navigate_refresh()
  def reading_feedback_done(self,text):
@@ -337,9 +392,9 @@ class MainWindow(QMainWindow):
    QMessageBox.information(self,'Export','Report exported.')
  def settings_page(self):
   w,l=self.page('Settings','Choose how English Arena uses available content providers.')
-  c,cl=self.card('AI Provider','Online mode requires a deployed Cloudflare Worker URL. Never embed Cloudflare API credentials in the desktop application.');form=QFormLayout();self.provider_select=QComboBox();self.provider_select.addItems(['Automatic','Cloud AI','Local AI','Offline Content Only']);self.provider_select.setCurrentText(self.ai.provider);self.api_url=QLineEdit(self.ai.base_url);self.api_url.setPlaceholderText('https://your-worker.example.workers.dev');form.addRow('AI Provider',self.provider_select);form.addRow('Cloud Worker URL',self.api_url);cl.addLayout(form);save=QPushButton('Save settings');save.setObjectName('primary');save.clicked.connect(self.save_settings);cl.addWidget(save);cl.addWidget(QLabel('Automatic uses configured Cloud AI, otherwise built-in offline content. Local AI is reported unavailable unless integrated and tested.'));l.addWidget(c);l.addStretch();return w
+  c,cl=self.card('AI Provider','Online mode requires a deployed Cloudflare Worker URL. Never embed Cloudflare API credentials in the desktop application.');form=QFormLayout();self.provider_select=QComboBox();self.provider_select.addItems(['Automatic','Cloud AI','Local AI','Offline Content Only']);self.provider_select.setCurrentText(self.ai.provider);self.api_url=QLineEdit(self.ai.base_url);self.api_url.setPlaceholderText('https://your-worker.example.workers.dev');self.target_wpm_spin=QSpinBox();self.target_wpm_spin.setRange(40,220);self.target_wpm_spin.setSuffix(' WPM');self.target_wpm_spin.setValue(self.target_wpm);form.addRow('AI Provider',self.provider_select);form.addRow('Cloud Worker URL',self.api_url);form.addRow('Reading speed target',self.target_wpm_spin);cl.addLayout(form);save=QPushButton('Save settings');save.setObjectName('primary');save.clicked.connect(self.save_settings);cl.addWidget(save);cl.addWidget(QLabel('Automatic uses configured Cloud AI, otherwise built-in offline content. Local AI is reported unavailable unless integrated and tested.'));l.addWidget(c);l.addStretch();return w
  def save_settings(self):
-  self.ai.provider=self.provider_select.currentText();self.ai.base_url=self.api_url.text().strip().rstrip('/');self.store.db.executemany('INSERT OR REPLACE INTO settings(key,value) VALUES(?,?)',[('ai_provider',self.ai.provider),('api_url',self.ai.base_url)]);self.store.db.commit();self.online.setText('●  '+self.ai.status().upper());QMessageBox.information(self,'Settings','Provider settings saved locally.')
+  self.ai.provider=self.provider_select.currentText();self.ai.base_url=self.api_url.text().strip().rstrip('/');self.target_wpm=self.target_wpm_spin.value();self.store.db.executemany('INSERT OR REPLACE INTO settings(key,value) VALUES(?,?)',[('ai_provider',self.ai.provider),('api_url',self.ai.base_url),('reading_target_wpm',str(self.target_wpm))]);self.store.db.commit();self.online.setText('●  '+self.ai.status().upper());QMessageBox.information(self,'Settings','Provider settings saved locally.')
  def about_page(self):
   w,l=self.page('About English Arena','A classroom-first English learning platform created by Amin KarimPour.')
   c,cl=self.card('ENGLISH ARENA','');big=QLabel('◈  ENGLISH ARENA');big.setStyleSheet('font-size:34px;font-weight:900;color:#ac9aff');cl.addWidget(big);cl.addWidget(QLabel('Created by Amin KarimPour'));cl.addWidget(QLabel('Offline games and local student data are available without an account. Cloud AI is optional and must be configured by the teacher.'));cl.addWidget(QLabel('Assessment results are based on actual learner responses. Amin Easy Practice changes challenge difficulty only.'));l.addWidget(c);l.addStretch();return w
