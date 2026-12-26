@@ -68,7 +68,9 @@ internal fun mpStartName(i: Int): String = when (i) {
 
 internal fun mpReasonText(reason: Int): String = when (reason) {
     MpProto.CLOSE_HOST_LEFT -> tx("میزبان اتاق را بست یا از بازی خارج شد.", "The host closed the room or left the game.")
-    MpProto.CLOSE_LOST -> tx("اتصال به میزبان قطع شد (بیش از ۱۲ ثانیه بدون پاسخ). مطمئن شوید هر دو گوشی به همان وای‌فای یا هات‌اسپات وصل‌اند.",
+    MpProto.CLOSE_LOST -> if (MpHub.lastOnline) tx("اتصال اینترنت با میزبان قطع شد و دوباره برقرار نشد. اینترنت را بررسی کنید و دوباره وارد شوید.",
+            "The internet connection to the host dropped and did not come back. Check your connection and join again.")
+        else tx("اتصال به میزبان قطع شد (بیش از ۱۲ ثانیه بدون پاسخ). مطمئن شوید هر دو گوشی به همان وای‌فای یا هات‌اسپات وصل‌اند.",
         "Lost the connection to the host (no answer for 12 s). Make sure both phones are on the same Wi-Fi or hotspot.")
     MpProto.CLOSE_KICKED -> tx("میزبان شما را از اتاق بیرون کرد.", "The host removed you from the room.")
     MpProto.CLOSE_SOCKET -> tx("خطای شبکه روی این گوشی. وای‌فای را بررسی و دوباره امتحان کنید.", "Network error on this phone. Check Wi-Fi and try again.")
@@ -81,7 +83,9 @@ internal fun mpJoinError(code: Int): String = when (code) {
     MpProto.J_STARTED -> tx("بازی در این اتاق شروع شده؛ صبر کنید تا به لابی برگردند.", "This room is already playing – wait until they are back in the lobby.")
     MpProto.J_VERSION -> tx("نسخه بازی شما با میزبان یکی نیست. هر دو گوشی باید آخرین نسخه را داشته باشند.", "Your game version differs from the host's. Both phones need the same version.")
     MpProto.J_KICKED -> tx("میزبان اجازه ورود دوباره به شما نمی‌دهد.", "The host does not allow you back in.")
-    MpProto.J_TIMEOUT -> tx("میزبان پاسخ نداد. شاید اتاق بسته شده یا شبکه بسته‌ها را مسدود می‌کند.", "The host did not answer. The room may be closed or the network blocks the packets.")
+    MpProto.J_NEED_PASS -> tx("این اتاق رمز دارد.", "This room has a password.")
+    MpProto.J_TIMEOUT -> if (MpHub.lastOnline) tx("میزبان پاسخ نداد؛ شاید اینترنت او قطع است. دوباره امتحان کنید.", "The host did not answer; their internet may be down. Try again.")
+        else tx("میزبان پاسخ نداد. شاید اتاق بسته شده یا شبکه بسته‌ها را مسدود می‌کند.", "The host did not answer. The room may be closed or the network blocks the packets.")
     else -> tx("اتصال ناموفق بود.", "Could not connect.")
 }
 
@@ -95,12 +99,17 @@ object MpHub {
     var onJoinFailed: ((Int) -> Unit)? = null
     private var host: GameHost? = null
 
+    /** the last session was online (messages about lost connections differ) */
+    var lastOnline = false
+        private set
+
     fun attach(h: GameHost, s: MpSession) {
         session?.let { if (it !== s) it.close() }
+        lastOnline = s.online
         host = h
         session = s
         lobby = null
-        MpNet.acquireLock(h.activity)
+        if (!s.online) MpNet.acquireLock(h.activity)
         s.listener = { e -> handle(s, e) }
     }
 
@@ -121,7 +130,7 @@ object MpHub {
     }
 
     private fun detach() {
-        if (session != null) MpNet.releaseLock()
+        if (session != null && session?.online != true) MpNet.releaseLock()
         session = null
         lobby = null
     }
@@ -176,32 +185,81 @@ private fun twoCols(ctx: android.content.Context, wide: Boolean, left: View, rig
 }
 
 // =====================================================================================
-/** Multiplayer home: name, create a room, find rooms, how to connect without internet. */
+/** Multiplayer home (v3): name, ONLINE (quick match / rooms / code / create) and LOCAL (Wi-Fi / hotspot). */
 class MultiplayerScreen(host: GameHost) : Screen(host) {
     override val dim = 0.5f
     private lateinit var nameIn: EditText
 
-    override fun build(): View = page(str(R.string.menu_multiplayer), 800f) { col ->
+    override fun build(): View = page(str(R.string.menu_multiplayer), 900f) { col ->
         val wide = screenWidthDp >= 640f
-        val left = Ui.vbox(ctx, Gravity.START)
-        val card = Ui.panel(ctx, true, Ui.withAlpha(Ui.CYAN, 0x77))
-        card.addView(Ui.text(ctx, "📶  " + tx("بازی با دوستان روی یک شبکه — بدون اینترنت", "Play with friends on one network — no internet"), 15f, Ui.CYAN, Ui.bold), Ui.lp())
-        card.addView(Ui.text(ctx, tx("تا ۴ نفر، هر کس با ماشین و ارتقاهای خودش. پیشرفت و سکه‌های هر نفر فقط روی گوشی خودش ذخیره می‌شود.",
-            "Up to 4 players, each with their own car and upgrades. Everyone's progress stays on their own phone."), 12.5f, Ui.DIM), Ui.lp(topDp = 4f))
-        card.addView(Ui.text(ctx, tx("نام شما", "Your name"), 12f, Ui.TEXT, Ui.bold), Ui.lp(topDp = 12f))
+        // ---- name strip
+        val top = Ui.hbox(ctx)
+        top.background = Ui.gradient(Ui.withAlpha(Ui.CYAN, 0x22), Ui.withAlpha(Ui.PINK, 0x22), Ui.withAlpha(Ui.CYAN, 0x66), 16f, android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT)
+        top.setPadding(Ui.dp(14f), Ui.dp(8f), Ui.dp(14f), Ui.dp(8f))
+        top.addView(Ui.text(ctx, "🪪  " + tx("نام شما", "Your name"), 13f, Ui.TEXT, Ui.bold))
         nameIn = mpInput(ctx, tx("نام نمایشی", "Display name"), MpHub.playerName(save), MpSession.NAME_MAX)
-        card.addView(nameIn, Ui.lp(topDp = 4f))
-        card.addView(Ui.button(ctx, "➕  " + tx("ساخت اتاق (میزبان)", "Create a room (host)"), Ui.PINK, true, 17f) { saveName(); host.push(MpCreateScreen(host, false)) }, Ui.lp(topDp = 14f))
-        card.addView(Ui.button(ctx, "🔎  " + tx("پیدا کردن اتاق‌ها", "Find rooms"), Ui.CYAN, false, 17f) { saveName(); host.push(MpBrowserScreen(host)) }, Ui.lp(topDp = 10f))
-        val ips = MpNet.localIpv4s()
-        val net = Ui.text(ctx, if (ips.isEmpty()) "⚠ " + tx("این گوشی به هیچ شبکه محلی وصل نیست. وای‌فای یا هات‌اسپات را روشن کنید.", "This phone is not on a local network. Turn on Wi-Fi or the hotspot.")
-            else "✓ " + tx("شبکه محلی: ", "Local network: ") + ips.joinToString("  ") { mpIp(it) }, 12f, if (ips.isEmpty()) 0xFFFF8A3D.toInt() else Ui.GREEN)
-        card.addView(net, Ui.lp(topDp = 10f))
-        left.addView(card, Ui.lp())
+        top.addView(nameIn, LinearLayout.LayoutParams(0, Ui.WRAP, 1f).also { it.marginStart = Ui.dp(12f) })
+        top.addView(Ui.text(ctx, tx("تا ۴ نفر · هر کس با ماشین خودش", "Up to 4 · everyone in their own car"), 11.5f, Ui.DIM), LinearLayout.LayoutParams(Ui.WRAP, Ui.WRAP).also { it.marginStart = Ui.dp(12f) })
+        col.addView(top, Ui.lp())
 
-        val right = Ui.vbox(ctx, Gravity.START)
+        // ---- online (internet)
+        val on = Ui.panel(ctx, true, Ui.withAlpha(Ui.PINK, 0xAA))
+        on.background = Ui.gradient(0xFF2A0F3A.toInt(), 0xFF0D1424.toInt(), Ui.withAlpha(Ui.PINK, 0xAA), 20f)
+        val onHead = Ui.hbox(ctx)
+        onHead.addView(Ui.text(ctx, "🌐", 26f, Ui.PINK))
+        val onT = Ui.vbox(ctx, Gravity.START)
+        onT.addView(Ui.text(ctx, tx("آنلاین — با هر کسی", "Online — with anyone"), 17f, Ui.PINK, Ui.black), Ui.lp())
+        onT.addView(Ui.text(ctx, tx("از هر جای ایران و دنیا، با اینترنت (وای‌فای یا داده)", "From anywhere, over the internet (Wi-Fi or mobile data)"), 11.5f, Ui.DIM), Ui.lp())
+        onHead.addView(onT, LinearLayout.LayoutParams(0, Ui.WRAP, 1f).also { it.marginStart = Ui.dp(10f) })
+        val newChip = Ui.text(ctx, tx("جدید", "NEW"), 10f, Ui.BG, Ui.black)
+        newChip.setPadding(Ui.dp(8f), Ui.dp(1f), Ui.dp(8f), Ui.dp(2f))
+        newChip.background = Ui.gradient(Ui.PINK, Ui.YELLOW, 0, 9f, android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT)
+        onHead.addView(newChip)
+        on.addView(onHead, Ui.lp())
+        on.addView(Ui.button(ctx, "⚡  " + tx("بازی سریع", "Quick match"), Ui.PINK, true, 18f) { saveName(); host.push(MpOnlineJoinScreen(host, null, quick = true)) }, Ui.lp(topDp = 12f))
+        val r1 = Ui.hbox(ctx)
+        r1.addView(Ui.button(ctx, "🌍  " + tx("اتاق‌ها", "Rooms"), Ui.CYAN, false, 14.5f) { saveName(); host.push(MpOnlineBrowserScreen(host)) }, LinearLayout.LayoutParams(0, Ui.WRAP, 1f))
+        r1.addView(Ui.button(ctx, "🔑  " + tx("ورود با کد", "Join code"), Ui.YELLOW, false, 14.5f) { saveName(); host.push(MpCodePromptScreen(host)) }, LinearLayout.LayoutParams(0, Ui.WRAP, 1f).also { it.marginStart = Ui.dp(8f) })
+        on.addView(r1, Ui.lp(topDp = 8f))
+        on.addView(Ui.button(ctx, "➕  " + tx("ساخت اتاق آنلاین (برای دوستان)", "Create an online room (for friends)"), Ui.GREEN, false, 14.5f) { saveName(); host.push(MpCreateScreen(host, false, online = true)) }, Ui.lp(topDp = 8f))
+        on.addView(Ui.text(ctx, tx("کد اتاق را برای دوستانتان بفرستید تا وارد شوند. مصرف اینترنت کم است (حدود ۱ مگابایت در ۵ دقیقه).",
+            "Send the room code to friends so they can join. Low data use (about 1 MB per 5 minutes)."), 11.5f, Ui.DIM), Ui.lp(topDp = 8f))
+
+        // ---- local (same Wi-Fi / hotspot)
+        val lan = Ui.panel(ctx, true, Ui.withAlpha(Ui.CYAN, 0x88))
+        val lanHead = Ui.hbox(ctx)
+        lanHead.addView(Ui.text(ctx, "📶", 24f, Ui.CYAN))
+        val lanT = Ui.vbox(ctx, Gravity.START)
+        lanT.addView(Ui.text(ctx, tx("محلی — بدون اینترنت", "Local — no internet"), 16f, Ui.CYAN, Ui.black), Ui.lp())
+        lanT.addView(Ui.text(ctx, tx("روی یک وای‌فای یا هات‌اسپات گوشی، بدون مصرف اینترنت", "Same Wi-Fi or phone hotspot, no data used"), 11.5f, Ui.DIM), Ui.lp())
+        lanHead.addView(lanT, LinearLayout.LayoutParams(0, Ui.WRAP, 1f).also { it.marginStart = Ui.dp(10f) })
+        lan.addView(lanHead, Ui.lp())
+        val r2 = Ui.hbox(ctx)
+        r2.addView(Ui.button(ctx, "➕  " + tx("ساخت اتاق", "Create room"), Ui.CYAN, false, 14.5f) { saveName(); host.push(MpCreateScreen(host, false)) }, LinearLayout.LayoutParams(0, Ui.WRAP, 1f))
+        r2.addView(Ui.button(ctx, "🔎  " + tx("پیدا کردن", "Find rooms"), Ui.CYAN, false, 14.5f) { saveName(); host.push(MpBrowserScreen(host)) }, LinearLayout.LayoutParams(0, Ui.WRAP, 1f).also { it.marginStart = Ui.dp(8f) })
+        lan.addView(r2, Ui.lp(topDp = 12f))
+        val ips = MpNet.localIpv4s()
+        val net = Ui.text(ctx, if (ips.isEmpty()) "⚠ " + tx("به شبکه محلی وصل نیستید.", "Not on a local network.")
+            else "✓ " + tx("شبکه محلی: ", "Local network: ") + ips.joinToString("  ") { mpIp(it) }, 11.5f, if (ips.isEmpty()) 0xFFFF8A3D.toInt() else Ui.GREEN)
+        lan.addView(net, Ui.lp(topDp = 8f))
+        lan.addView(Ui.button(ctx, "📖  " + tx("راهنمای اتصال بدون اینترنت", "How to connect without internet"), Ui.YELLOW, false, 13f) { host.push(MpLanHelpScreen(host)) }, Ui.lp(topDp = 8f))
+        col.addView(twoCols(ctx, wide, on, lan).also { r -> if (wide) (r.getChildAt(0).layoutParams as LinearLayout.LayoutParams).weight = 1.15f }, Ui.lp(topDp = 10f))
+        staggerIn(col, 0L, 16f)
+    }
+
+    private fun saveName() {
+        val n = MpSession.cleanName(nameIn.text.toString())
+        save.putPrefString("mp_name", n)
+    }
+
+    override fun onHidden() { if (::nameIn.isInitialized) saveName() }
+}
+
+/** Wi-Fi / hotspot instructions (moved off the multiplayer home in v3). */
+class MpLanHelpScreen(host: GameHost) : Screen(host) {
+    override val dim = 0.55f
+    override fun build(): View = page(tx("راهنمای اتصال محلی", "Local connection guide"), 640f) { col ->
         val g = Ui.panel(ctx, true, Ui.withAlpha(Ui.YELLOW, 0x66))
-        g.addView(Ui.text(ctx, "📖  " + tx("راهنمای اتصال", "How to connect"), 15f, Ui.YELLOW, Ui.bold), Ui.lp())
         val steps = listOf(
             tx("روش ۱ — یک وای‌فای: همه گوشی‌ها به یک مودم وصل شوند (اینترنت لازم نیست).", "Option 1 — same Wi-Fi: all phones join one router (internet not needed)."),
             tx("روش ۲ — هات‌اسپات: میزبان از تنظیمات گوشی «هات‌اسپات» را روشن کند، بقیه به آن وصل شوند. داده موبایل لازم نیست؛ بازی حجمی مصرف نمی‌کند.",
@@ -209,17 +267,11 @@ class MultiplayerScreen(host: GameHost) : Screen(host) {
             tx("میزبان «ساخت اتاق» را بزند؛ بقیه «پیدا کردن اتاق‌ها». اگر اتاق دیده نشد، IP نمایش‌داده‌شده در لابی میزبان را وارد کنید.",
                 "The host taps “Create a room”, the others “Find rooms”. If the room doesn't show up, type the IP shown in the host's lobby."),
             tx("بعضی مودم‌ها «جداسازی کلاینت» (AP isolation) دارند و اجازه ارتباط گوشی‌ها را نمی‌دهند؛ در این حالت از هات‌اسپات استفاده کنید.",
-                "Some routers use client/AP isolation and block phone-to-phone traffic; use the hotspot instead."))
-        for ((i, s) in steps.withIndex()) g.addView(Ui.text(ctx, Lang.digits((i + 1).toString()) + ". " + s, 12.5f, Ui.TEXT), Ui.lp(topDp = 6f))
+                "Some routers use client/AP isolation and block phone-to-phone traffic; use the hotspot instead."),
+            tx("دوستتان دور است؟ از بخش «آنلاین» استفاده کنید.", "Friend far away? Use the Online section."))
+        for ((i, s) in steps.withIndex()) g.addView(Ui.text(ctx, Lang.digits((i + 1).toString()) + ". " + s, 12.5f, Ui.TEXT), Ui.lp(topDp = if (i == 0) 0f else 6f))
         g.addView(Ui.button(ctx, "⚙  " + tx("تنظیمات هات‌اسپات گوشی", "Phone hotspot settings"), Ui.YELLOW, false, 14f) { openHotspotSettings() }, Ui.lp(topDp = 12f))
-        right.addView(g, Ui.lp())
-        col.addView(twoCols(ctx, wide, left, right), Ui.lp())
-        staggerIn(col, 0L, 16f)
-    }
-
-    private fun saveName() {
-        val n = MpSession.cleanName(nameIn.text.toString())
-        save.putPrefString("mp_name", n)
+        col.addView(g, Ui.lp())
     }
 
     private fun openHotspotSettings() {
@@ -230,13 +282,11 @@ class MultiplayerScreen(host: GameHost) : Screen(host) {
         }
         host.toast(tx("تنظیمات باز نشد؛ از تنظیمات گوشی هات‌اسپات را روشن کنید.", "Could not open Settings; turn on the hotspot from the phone's settings."), Ui.YELLOW)
     }
-
-    override fun onHidden() { if (::nameIn.isInitialized) saveName() }
 }
 
 // =====================================================================================
 /** Host: room settings (create, or edit from the lobby). */
-class MpCreateScreen(host: GameHost, private val edit: Boolean) : Screen(host) {
+class MpCreateScreen(host: GameHost, private val edit: Boolean, private val online: Boolean = MpHub.session?.online == true) : Screen(host) {
     override val dim = 0.5f
     private var s: RoomSettings = MpHub.session?.settings?.takeIf { edit } ?: RoomSettings(
         name = save.prefString("mp_room_name").ifBlank { MpHub.playerName(save) + tx(" — اتاق", "'s room") },
@@ -250,7 +300,10 @@ class MpCreateScreen(host: GameHost, private val edit: Boolean) : Screen(host) {
     private val times = intArrayOf(0, 120, 180, 300, 480)
     private val cps = intArrayOf(4, 6, 8, 10)
 
-    override fun build(): View = page(tx(if (edit) "تنظیمات اتاق" else "ساخت اتاق", if (edit) "Room settings" else "Create a room"), 860f) { col ->
+    private var public = save.prefInt("mp_public", 1) == 1
+    private var busy = false
+
+    override fun build(): View = page(tx(if (edit) "تنظیمات اتاق" else if (online) "ساخت اتاق آنلاین" else "ساخت اتاق", if (edit) "Room settings" else if (online) "Create an online room" else "Create a room"), 860f) { col ->
         val wide = screenWidthDp >= 640f
         val left = Ui.vbox(ctx, Gravity.START)
         val right = Ui.vbox(ctx, Gravity.START)
@@ -262,6 +315,10 @@ class MpCreateScreen(host: GameHost, private val edit: Boolean) : Screen(host) {
             a.addView(label(tx("رمز (اختیاری)", "Password (optional)")), Ui.lp(topDp = 10f))
             passIn = mpInput(ctx, tx("بدون رمز", "No password"), "", 16, password = true)
             a.addView(passIn, Ui.lp(topDp = 4f))
+            if (online) {
+                a.addView(label(tx("چه کسانی ببینند؟", "Who can see it?")), Ui.lp(topDp = 10f))
+                a.addView(Ui.segmented(ctx, listOf("🌍 " + tx("همه (عمومی)", "Everyone (public)"), "🔑 " + tx("فقط با کد", "Code only")), if (public) 0 else 1) { public = it == 0 }, Ui.lp(topDp = 4f))
+            }
         }
         a.addView(label(tx("حداکثر بازیکن", "Max players")), Ui.lp(topDp = 10f))
         a.addView(Ui.segmented(ctx, listOf(Lang.digits("2"), Lang.digits("3"), Lang.digits("4")), s.maxPlayers - 2) { s = s.copy(maxPlayers = it + 2) }, Ui.lp(topDp = 4f))
@@ -327,6 +384,14 @@ class MpCreateScreen(host: GameHost, private val edit: Boolean) : Screen(host) {
         if (edit) {
             MpHub.session?.updateSettings(st)
             host.back()
+            return
+        }
+        if (online) {
+            if (busy) return
+            busy = true
+            save.putPrefInt("mp_public", if (public) 1 else 0)
+            host.toast(tx("در حال ساخت اتاق روی سرور…", "Creating the room on the server…"), Ui.CYAN)
+            OnlineHub.hostRoom(host, st, if (::passIn.isInitialized) passIn.text.toString() else "", public) { err -> busy = false; host.toast(err, Ui.RED) }
             return
         }
         if (!MpNet.hasLan()) host.toast(tx("هشدار: شبکه محلی پیدا نشد؛ دیگران تا وقتی وای‌فای/هات‌اسپات روشن نشود اتاق را نمی‌بینند.",
@@ -545,7 +610,26 @@ class MpLobbyScreen(host: GameHost) : Screen(host) {
             val ip = Ui.panel(ctx, true, Ui.withAlpha(Ui.PINK, 0x66))
             info = Ui.text(ctx, "", 12.5f, Ui.TEXT)
             ip.addView(info, Ui.lp())
-            if (sess?.isHost == true) {
+            if (sess?.online == true) {
+                val code = sess.roomCode
+                val cc = Ui.hbox(ctx)
+                cc.background = Ui.gradient(Ui.withAlpha(Ui.YELLOW, 0x30), Ui.withAlpha(Ui.PINK, 0x22), Ui.withAlpha(Ui.YELLOW, 0x99), 14f, android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT)
+                cc.setPadding(Ui.dp(12f), Ui.dp(8f), Ui.dp(12f), Ui.dp(8f))
+                val cl = Ui.vbox(ctx, Gravity.START)
+                cl.addView(Ui.text(ctx, "🌐 " + tx("کد اتاق آنلاین", "Online room code") + (if (sess.isHost && !sess.publicRoom) tx(" (خصوصی)", " (private)") else ""), 11.5f, Ui.DIM), Ui.lp())
+                val big = Ui.text(ctx, codeLabel(code), 24f, Ui.YELLOW, Ui.black)
+                big.letterSpacing = 0.12f
+                cl.addView(big, Ui.lp())
+                cc.addView(cl, LinearLayout.LayoutParams(0, Ui.WRAP, 1f))
+                val sh = Ui.button(ctx, "📤", Ui.YELLOW, true, 16f) { OnlineHub.shareCode(host, code) }
+                sh.setPadding(Ui.dp(14f), Ui.dp(6f), Ui.dp(14f), Ui.dp(6f)); sh.contentDescription = tx("ارسال کد", "Share code")
+                cc.addView(sh)
+                val cp = Ui.button(ctx, "📋", Ui.CYAN, false, 16f) { OnlineHub.copyCode(host, code) }
+                cp.setPadding(Ui.dp(14f), Ui.dp(6f), Ui.dp(14f), Ui.dp(6f)); cp.contentDescription = tx("کپی کد", "Copy code")
+                cc.addView(cp, LinearLayout.LayoutParams(Ui.WRAP, Ui.WRAP).also { it.marginStart = Ui.dp(6f) })
+                ip.addView(cc, Ui.lp(topDp = 8f))
+                if (sess.isHost) ip.addView(Ui.button(ctx, "⚙  " + tx("تنظیمات اتاق", "Room settings"), Ui.CYAN, false, 14f) { host.push(MpCreateScreen(host, true)) }, Ui.lp(topDp = 10f))
+            } else if (sess?.isHost == true) {
                 val ips = MpNet.localIpv4s()
                 ip.addView(Ui.text(ctx, "📡 " + tx("IP این گوشی (برای ورود دستی): ", "This phone's IP (manual join): ") +
                     (if (ips.isEmpty()) tx("شبکه‌ای نیست", "no network") else ips.joinToString("  ") { mpIp(it) }), 12f, Ui.YELLOW).uiDir(), Ui.lp(topDp = 6f))
