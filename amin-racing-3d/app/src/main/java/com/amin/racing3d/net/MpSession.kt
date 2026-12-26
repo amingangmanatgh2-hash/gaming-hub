@@ -15,7 +15,8 @@ import java.security.SecureRandom
 /**
  * One local multiplayer session: either the host of a room or a client connected to one.
  *
- * Transport: a single UDP socket per device (no internet, no server). Control messages that must
+ * Transport ([MpTransport]): a UDP socket on the same Wi-Fi / hotspot, or (v3) a WebSocket to an
+ * online room on the game server that relays the very same packets. Control messages that must
  * arrive (join, lobby, start, results, close) are repeated until acknowledged or superseded, the
  * 20 Hz car states are fire-and-forget (a lost packet is simply replaced by the next one).
  *
@@ -40,7 +41,13 @@ class MpSession private constructor(
     private val t0 = SystemClock.elapsedRealtime()
     private fun nowMs(): Int = (SystemClock.elapsedRealtime() - t0).toInt()
 
-    private lateinit var socket: DatagramSocket
+    private lateinit var tr: MpTransport
+    /** true when this session plays over the internet (relay) */
+    val online: Boolean get() = tr.online
+    /** online room code (6 letters), empty on a local network */
+    @Volatile var roomCode: String = ""; private set
+    /** online: the room is listed for everyone (false = only people with the code) */
+    @Volatile var publicRoom = true; private set
     @Volatile private var running = false
     private var rxThread: Thread? = null
     private var txThread: Thread? = null
@@ -121,28 +128,46 @@ class MpSession private constructor(
             return t.ifEmpty { "Player" }
         }
 
-        /** Opens a room. Throws on socket errors (shown to the user). */
+        /** Opens a room on the local network. Throws on socket errors (shown to the user). */
         fun host(versionCode: Int, name: String, car: Int, paint: Int, numCars: Int, s: RoomSettings, password: String): MpSession {
             val m = MpSession(true, versionCode, name, car, paint, numCars)
-            m.openSocket(true)
-            m.roomId = m.rnd.nextInt().let { if (it == 0) 1 else it }
-            m.settings = s.copy(name = s.name.trim().take(24).ifEmpty { m.localName }, maxPlayers = s.maxPlayers.coerceIn(2, MpProto.MAX_PLAYERS))
-            m.passHash = if (password.isEmpty()) ByteArray(0) else hashPass(m.roomId, password)
-            m.localId = 0
-            m.localReady = true
-            m.joined = true
-            m.peers.add(Peer(0, null, 0, m.localName, m.localCar, m.localPaint, m.token, m.key).also { it.ready = true; it.lastHeard = m.nowMs() })
+            m.tr = UdpTransport(true); m.port = m.tr.localPort
+            m.setupHost(s, password)
+            return m
+        }
+
+        /** Online room: [transport] is already connected to the room [code] as its host. */
+        fun hostOnline(versionCode: Int, name: String, car: Int, paint: Int, numCars: Int, s: RoomSettings, password: String,
+                       transport: MpTransport, code: String, public: Boolean): MpSession {
+            val m = MpSession(true, versionCode, name, car, paint, numCars)
+            m.tr = transport; m.port = transport.localPort
+            m.roomCode = code; m.publicRoom = public
+            m.setupHost(s, password)
+            return m
+        }
+
+        /** Joins [room] on the local network; the answer arrives as [MpEvent.Lobby] or [MpEvent.JoinFailed]. */
+        fun join(versionCode: Int, name: String, car: Int, paint: Int, numCars: Int, room: RoomInfo, password: String): MpSession {
+            val m = MpSession(false, versionCode, name, car, paint, numCars)
+            m.tr = UdpTransport(false); m.port = m.tr.localPort
+            m.roomId = room.roomId
+            m.hostAddr = room.address
+            m.hostPort = room.port
+            m.joinPass = password
+            m.joinStartedAt = m.nowMs()
+            m.hostLastHeard = m.nowMs()
             m.start()
             return m
         }
 
-        /** Joins [room]; the answer arrives as [MpEvent.Lobby] or [MpEvent.JoinFailed]. */
-        fun join(versionCode: Int, name: String, car: Int, paint: Int, numCars: Int, room: RoomInfo, password: String): MpSession {
+        /** Online: [transport] is connected to room [code] as a guest; the room id is learned from the host's beacon. */
+        fun joinOnline(versionCode: Int, name: String, car: Int, paint: Int, numCars: Int, transport: MpTransport, code: String, password: String): MpSession {
             val m = MpSession(false, versionCode, name, car, paint, numCars)
-            m.openSocket(false)
-            m.roomId = room.roomId
-            m.hostAddr = room.address
-            m.hostPort = room.port
+            m.tr = transport; m.port = transport.localPort
+            m.roomCode = code
+            m.roomId = 0
+            m.hostAddr = RelayTransport.HOST_ADDR
+            m.hostPort = 1
             m.joinPass = password
             m.joinStartedAt = m.nowMs()
             m.hostLastHeard = m.nowMs()
@@ -158,22 +183,15 @@ class MpSession private constructor(
         }
     }
 
-    private fun openSocket(host: Boolean) {
-        var lastErr: Exception? = null
-        val ports = if (host) (MpProto.GAME_PORT..MpProto.GAME_PORT + 3).toList() else listOf(0)
-        for (p in ports) {
-            try {
-                val s = DatagramSocket(null)
-                s.reuseAddress = true
-                s.broadcast = true
-                s.bind(InetSocketAddress(p))
-                s.soTimeout = 200
-                socket = s
-                port = s.localPort
-                return
-            } catch (e: Exception) { lastErr = e }
-        }
-        throw lastErr ?: IllegalStateException("socket")
+    private fun setupHost(s: RoomSettings, password: String) {
+        roomId = rnd.nextInt().let { if (it == 0) 1 else it }
+        settings = s.copy(name = s.name.trim().take(24).ifEmpty { localName }, maxPlayers = s.maxPlayers.coerceIn(2, MpProto.MAX_PLAYERS))
+        passHash = if (password.isEmpty()) ByteArray(0) else hashPass(roomId, password)
+        localId = 0
+        localReady = true
+        joined = true
+        peers.add(Peer(0, null, 0, localName, localCar, localPaint, token, key).also { it.ready = true; it.lastHeard = nowMs() })
+        start()
     }
 
     private fun start() {
@@ -214,9 +232,11 @@ class MpSession private constructor(
     /** host: removes a player; it cannot rejoin this room */
     fun kick(playerId: Int) {
         if (!isHost || playerId == 0) return
-        val p = synchronized(lock) { peers.firstOrNull { it.id == playerId }?.also { peers.remove(it); kicked.add(it.token); it.addr?.let { a -> kickedAddrs.add(a) }; lobbyDirty = true } } ?: return
+        val p = synchronized(lock) { peers.firstOrNull { it.id == playerId }?.also { peers.remove(it); kicked.add(it.token); if (!tr.online) it.addr?.let { a -> kickedAddrs.add(a) }; lobbyDirty = true } } ?: return
         val a = p.addr ?: return
-        repeat(3) { send(writer.header(MpProto.T_KICK, roomId), a, p.port) }
+        synchronized(lock) { repeat(3) { send(writer.header(MpProto.T_KICK, roomId), a, p.port) } }
+        // online: the server also disconnects the phone and bars its account from this room
+        tr.kick(a)
         emit(MpEvent.PlayerLeft(p.name))
     }
 
@@ -263,7 +283,7 @@ class MpSession private constructor(
     /** test hook: the process dies without saying goodbye (no CLOSED / LEAVE packets) */
     internal fun simulateCrash() {
         closed = true; running = false
-        try { socket.close() } catch (_: Exception) {}
+        tr.close()
     }
 
     fun close(reason: Int = MpProto.CLOSE_LOCAL) {
@@ -272,13 +292,16 @@ class MpSession private constructor(
         try {
             if (isHost) {
                 val targets = synchronized(lock) { peers.filter { it.id != 0 && it.addr != null }.map { it.addr!! to it.port } }
-                repeat(3) { for ((a, p) in targets) send(writer.header(MpProto.T_CLOSED, roomId), a, p) }
+                synchronized(lock) {
+                    if (tr.online) repeat(2) { val w = writer.header(MpProto.T_CLOSED, roomId); tr.sendAll(w.array, w.size) }
+                    else repeat(3) { for ((a, p) in targets) send(writer.header(MpProto.T_CLOSED, roomId), a, p) }
+                }
             } else if (hostAddr != null && localId >= 0) {
                 repeat(3) { send(writer.header(MpProto.T_LEAVE, roomId).b(localId).i(key), hostAddr!!, hostPort) }
             }
         } catch (_: Exception) {}
         running = false
-        try { socket.close() } catch (_: Exception) {}
+        tr.close()
         match?.ended = true
         if (reason != MpProto.CLOSE_LOCAL) emit(MpEvent.Closed(reason))
         main.post { closedDelivered = true }
@@ -291,11 +314,13 @@ class MpSession private constructor(
         while (running) {
             try {
                 pk.length = buf.size
-                socket.receive(pk)
+                tr.receive(pk)
                 if (pk.length > MpProto.MAX_PACKET) continue
                 val r = try { PacketReader(buf, pk.length) } catch (e: MpBadPacket) { continue }
                 if (isHost) hostPacket(r, pk.address, pk.port) else clientPacket(r, pk.address, pk.port)
             } catch (e: SocketTimeoutException) {
+            } catch (e: TransportClosed) {
+                if (running) close(e.reason)
             } catch (e: MpBadPacket) {
                 // malformed: ignore the packet, never the session
             } catch (e: Exception) {
@@ -308,6 +333,7 @@ class MpSession private constructor(
         while (running) {
             try {
                 if (isHost) hostTick() else clientTick()
+                tr.tick()
             } catch (e: Exception) {
                 if (running) Log.w(TAG, "tx", e)
             }
@@ -317,8 +343,18 @@ class MpSession private constructor(
 
     private fun send(w: PacketWriter, addr: InetAddress, port: Int) {
         if (!running && !closed) return
-        try { socket.send(DatagramPacket(w.array, 0, w.size, addr, port)) } catch (_: Exception) {}
+        tr.send(w.array, w.size, addr, port)
     }
+
+    /** same packet to every connected guest: one upload online, one datagram per phone on a LAN */
+    private fun sendPeers(w: PacketWriter, onlyConnected: Boolean = false) {
+        if (!running && !closed) return
+        if (tr.online) { tr.sendAll(w.array, w.size); return }
+        for (p in peers) if (p.id != 0 && p.addr != null && (!onlyConnected || p.connected)) send(w, p.addr!!, p.port)
+    }
+
+    /** online rooms send 15 updates a second instead of 20 (less mobile data, fewer server requests) */
+    private val stateIntervalMs: Int get() = if (tr.online) 66 else 50
 
     // ================================================================== host
     private fun peerFor(r: PacketReader, addr: InetAddress, port: Int): Peer? {
@@ -478,7 +514,7 @@ class MpSession private constructor(
                 }
             }
             // beacons for the room browser
-            if (now - lastBeacon > 1000) { lastBeacon = now; broadcastBeacon() }
+            if (now - lastBeacon > 1000) { lastBeacon = now; if (tr.online) publishOnline(now) else broadcastBeacon() }
             // pings (latency for the player list)
             if (now - lastPing > 1000) {
                 lastPing = now
@@ -497,11 +533,11 @@ class MpSession private constructor(
                 if (lobbyDirty) { lobbyDirty = false; sendLobby() }
             }
             // snapshots, 20 Hz
-            if (now - lastSnap >= 50) {
+            if (now - lastSnap >= stateIntervalMs) {
                 lastSnap = now
                 val w = writer.header(MpProto.T_SNAP, roomId).i(m.cfg.matchId).i(now).b(peers.size)
                 for (p in peers) writePlayerState(w, p)
-                for (p in peers) if (p.id != 0 && p.addr != null && p.connected) send(w, p.addr!!, p.port)
+                sendPeers(w, onlyConnected = true)
                 m.applySnapshot(this.peersSnapshot(), now)
             }
             // end of the match
@@ -538,7 +574,7 @@ class MpSession private constructor(
     private fun sendResults(res: MpResults) {
         val w = writer.header(MpProto.T_RESULTS, roomId).i(res.matchId).b(res.mode).b(res.entries.size)
         for (e in res.entries) w.b(e.id).str(e.name, NAME_MAX).b(e.car).b(e.rank).l(e.score).i(e.finishMs).bool(e.finished).bool(e.connected)
-        for (p in peers) if (p.id != 0 && p.addr != null) send(w, p.addr!!, p.port)
+        sendPeers(w)
     }
 
     private fun writeSettings(w: PacketWriter, s: RoomSettings) {
@@ -550,9 +586,7 @@ class MpSession private constructor(
         writeSettings(w, settings)
         w.b(peers.size)
         for (p in peers) w.b(p.id).str(p.name, NAME_MAX).b(p.car).i(p.paint).bool(p.ready).s(p.pingMs.coerceAtMost(9999)).bool(p.connected)
-        for (p in peers) if (p.id != 0 && p.addr != null) {
-            send(w, p.addr!!, p.port)
-        }
+        sendPeers(w)
         val st = LobbyState(settings, peers.map { PlayerInfo(it.id, it.name, it.car, it.paint, it.ready, it.pingMs, it.id == 0, it.connected) }, 0, true, match != null)
         lobby = st
         emit(MpEvent.Lobby(st))
@@ -574,6 +608,18 @@ class MpSession private constructor(
 
     private fun sendBeacon(addr: InetAddress, port: Int) { synchronized(lock) { send(beaconPacket(), addr, port) } }
 
+    private var lastMeta = ""
+    private var lastMetaAt = 0
+
+    /** online: room info for the server's public room list (sent when it changes, else every 10 s) */
+    private fun publishOnline(now: Int) {
+        val s = settings
+        fun q(v: String) = "\"" + v.filter { it >= ' ' && it != '\\' }.replace("\"", "'") + "\""
+        val meta = "{\"t\":\"meta\",\"name\":${q(s.name)},\"host\":${q(localName)},\"players\":${peers.size},\"max\":${s.maxPlayers}," +
+            "\"mode\":${s.mode},\"inGame\":${match != null},\"pw\":${passHash.isNotEmpty()},\"pub\":$publicRoom,\"vc\":$versionCode}"
+        if (meta != lastMeta || now - lastMetaAt > 10_000) { lastMeta = meta; lastMetaAt = now; tr.publish(meta) }
+    }
+
     private fun broadcastBeacon() {
         val w = beaconPacket()
         for (b in MpNet.broadcastAddresses()) send(w, b, MpProto.DISCOVERY_PORT)
@@ -593,7 +639,25 @@ class MpSession private constructor(
         send(writer.header(MpProto.T_READY, roomId).b(localId).i(key).bool(localReady).b(localCar).i(localPaint), a, hostPort)
     }
 
+    /** online room as announced by its host (null on a LAN or before the beacon arrived) */
+    @Volatile var onlineRoom: RoomInfo? = null; private set
+
     private fun clientPacket(r: PacketReader, addr: InetAddress, port: Int) {
+        if (roomId == 0 && addr == hostAddr && r.type == MpProto.T_BEACON && r.roomId != 0 && !joined) {
+            val name = r.str(24); val host = r.str(NAME_MAX); val n = r.b(); val max = r.b(); val mode = r.b()
+            val inGame = r.bool(); val pass = r.bool(); val hp = r.i(); val vc = r.i()
+            onlineRoom = RoomInfo(r.roomId, name, host, n, max, mode, inGame, pass, addr, hp, vc, SystemClock.elapsedRealtime())
+            hostLastHeard = nowMs()
+            val fail = when {
+                vc != versionCode -> MpProto.J_VERSION
+                pass && joinPass.isEmpty() -> MpProto.J_NEED_PASS
+                else -> -1
+            }
+            if (fail >= 0) { emit(MpEvent.JoinFailed(fail)); running = false; closed = true; tr.close(); return }
+            roomId = r.roomId
+            joinNonceSentAt = 0
+            return
+        }
         if (addr != hostAddr || r.roomId != roomId) return
         hostLastHeard = nowMs()
         if (reconnecting) { reconnecting = false; emit(MpEvent.Reconnected) }
@@ -602,7 +666,7 @@ class MpSession private constructor(
                 val nonce = r.i(); val res = r.b(); val id = r.b(); r.i()
                 if (nonce != key || joined) return
                 if (res == MpProto.J_OK) { localId = id; joined = true; sendReady() }
-                else { emit(MpEvent.JoinFailed(res)); running = false; closed = true; try { socket.close() } catch (_: Exception) {} }
+                else { emit(MpEvent.JoinFailed(res)); running = false; closed = true; tr.close() }
             }
             MpProto.T_LOBBY -> {
                 if (!joined) return
@@ -651,6 +715,7 @@ class MpSession private constructor(
                 m.applySnapshot(list, hostT)
             }
             MpProto.T_RESULTS -> {
+                if (!joined) return
                 val mid = r.i(); val mode = r.b(); val n = r.b().coerceAtMost(MpProto.MAX_PLAYERS)
                 if (shownResultsFor == mid) return
                 val list = ArrayList<MpResultEntry>()
@@ -686,7 +751,12 @@ class MpSession private constructor(
     private fun clientTick() {
         val now = nowMs()
         if (!joined) {
-            if (now - joinStartedAt > 6000) { emit(MpEvent.JoinFailed(MpProto.J_TIMEOUT)); running = false; closed = true; try { socket.close() } catch (_: Exception) {}; return }
+            if (now - joinStartedAt > (if (tr.online) 15000 else 6000)) { emit(MpEvent.JoinFailed(MpProto.J_TIMEOUT)); running = false; closed = true; tr.close(); return }
+            if (roomId == 0) {
+                // online: ask the host for its room beacon (room id, version, password) before joining
+                if (now - joinNonceSentAt > 600) { send(writer.header(MpProto.T_BEACON, 0).i(versionCode), hostAddr ?: return, hostPort); joinNonceSentAt = now }
+                return
+            }
             if (now - joinNonceSentAt > 400) sendJoin()
             return
         }
@@ -701,7 +771,7 @@ class MpSession private constructor(
             if (match == null) sendReady()
         }
         val m = match
-        if (m != null && now - lastStateSent >= 50) {
+        if (m != null && now - lastStateSent >= stateIntervalMs) {
             lastStateSent = now
             m.stateSeq++
             send(writer.header(MpProto.T_STATE, roomId).b(localId).i(key).i(m.cfg.matchId).i(m.stateSeq)

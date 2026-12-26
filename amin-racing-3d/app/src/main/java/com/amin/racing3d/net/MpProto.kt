@@ -42,6 +42,8 @@ object MpProto {
     const val J_STARTED = 3
     const val J_VERSION = 4
     const val J_KICKED = 5
+    /** online: the room has a password and none was typed (the UI asks, then joins again) */
+    const val J_NEED_PASS = 6
     /** client side: the host did not answer */
     const val J_TIMEOUT = 100
     const val J_NETWORK = 101

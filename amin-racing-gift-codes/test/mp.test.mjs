@@ -54,7 +54,7 @@ ok(e.status === 404, 'unknown code → 404');
 
 const host = await connect(code, 'host', hostAuth);
 ok(!!host.ws, 'host connected');
-await sleep(1700);
+await sleep(400);
 host.ws.send(JSON.stringify({ t: 'meta', name: 'Night race', host: 'Amin', players: 1, max: 4, mode: 2, inGame: false, pw: false, pub: true, vc: 11 }));
 await sleep(300);
 r = await api('GET', '/v1/mp/rooms?vc=11', g1Auth);

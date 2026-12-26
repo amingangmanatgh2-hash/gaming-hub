@@ -280,7 +280,8 @@ export class MpRoom {
   report(meta, force) {
     const now = Date.now();
     if (!force && now - this.lastReport < 15_000) return;
-    if (force && now - this.lastReport < 1500) return;
+    // (the game sends room info at most once a second, and only when it changed or every 10 s)
+    if (force && now - this.lastReport < 300) return;
     this.lastReport = now;
     const self = this;
     const p = (async () => {
