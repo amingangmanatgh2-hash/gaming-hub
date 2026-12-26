@@ -84,6 +84,10 @@ fun main() {
     Thread.sleep(1600)
     check(apiA.rooms().first.firstOrNull { it.code == code }?.players == 3, "room list shows 3 players")
 
+    println("== quick chat through the relay")
+    a.s.sendChat(5)
+    check(host.await<MpEvent.Chat>(4000) { it.fromId == a.s.localId && it.msg == 5 } != null && b.await<MpEvent.Chat>(4000) { it.msg == 5 && it.name == "Sara" } != null, "A's chat reached host + B over the internet relay")
+
     println("== password room")
     val ps = RoomSettings("Secret", maxPlayers = 2)
     val pcode = apiB.create(ps, "Reza", hasPassword = true, public = false)
