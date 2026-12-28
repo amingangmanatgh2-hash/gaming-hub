@@ -71,6 +71,14 @@ class PersistenceTests(unittest.TestCase):
   self.store.update_student(sid,'Amin','Green',1);self.assertEqual(self.store.students(cid)[0]['manual_amin'],1)
  def test_group_lifecycle(self):
   self.store.add_group('Blue');self.store.add_student('Ari',group_name='Blue');self.assertIn('Blue',self.store.groups());self.store.rename_group('Blue','Violet');self.assertEqual(self.store.students()[0]['group_name'],'Violet');self.store.delete_group('Violet');self.assertEqual(self.store.students()[0]['group_name'],'')
+ def test_leaderboard_time_and_class_filters_use_only_matching_sessions(self):
+  import datetime
+  self.store.add_class('Class A');cid=self.store.classes()[0]['id'];sid=self.store.add_student('Mina',cid);other=self.store.add_student('Nima')
+  self.store.save_session(sid,'word_master',90,'A2');self.store.save_session(sid,'grammar_battle',40,'A2');self.store.save_session(other,'word_master',75,'A2')
+  today=datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S');old=(datetime.datetime.now()-datetime.timedelta(days=10)).strftime('%Y-%m-%d %H:%M:%S')
+  ids=[r['id'] for r in self.store.db.execute('SELECT id FROM sessions WHERE student_id=? ORDER BY id',(sid,))];self.store.db.execute('UPDATE sessions SET created_at=? WHERE id=?',(today,ids[0]));self.store.db.execute('UPDATE sessions SET created_at=? WHERE id=?',(old,ids[1]));self.store.db.commit()
+  weekly=self.store.leaderboard('weekly',cid);self.assertEqual(len(weekly),1);self.assertEqual(weekly[0]['games'],1);self.assertEqual(weekly[0]['average'],90)
+  self.assertEqual(self.store.leaderboard('all-time',cid)[0]['games'],2)
  def test_session_leaderboard_positive_and_export(self):
   cid=None;sid=self.store.add_student('Mina',cid);self.store.save_session(sid,'word_master',80,'A2');self.store.award_point(sid,'word_master','Helpful peer')
   row=self.store.leaderboard()[0];self.assertEqual(row['average'],80);self.assertEqual(row['positive'],1)

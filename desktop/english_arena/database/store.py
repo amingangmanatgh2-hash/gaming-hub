@@ -90,7 +90,10 @@ class Store:
     def save_session(self,sid,game_id,score,difficulty,details=None):
         self.db.execute('INSERT INTO sessions(student_id,game_id,score,difficulty,details) VALUES(?,?,?,?,?)',(sid,game_id,int(score),difficulty,json.dumps(details or {}))); self.db.commit()
     def award_point(self,sid,game,reason): self.db.execute('INSERT INTO positive_points(student_id,game,reason) VALUES(?,?,?)',(sid,game,reason));self.db.commit()
-    def leaderboard(self): return self.db.execute('''SELECT s.id,s.name,COUNT(g.id) games,COALESCE(ROUND(AVG(g.score)),0) average,COALESCE(SUM(g.score),0) points,(SELECT COUNT(*) FROM positive_points p WHERE p.student_id=s.id) positive FROM students s LEFT JOIN sessions g ON g.student_id=s.id GROUP BY s.id ORDER BY points DESC,average DESC''').fetchall()
+    def leaderboard(self,period='all-time',class_id=None):
+        period_sql={'daily':" AND date(g.created_at,'localtime')=date('now','localtime')",'weekly':" AND date(g.created_at,'localtime')>=date('now','-6 days','localtime')"}.get(period,'')
+        point_period={'daily':" AND date(p.created_at,'localtime')=date('now','localtime')",'weekly':" AND date(p.created_at,'localtime')>=date('now','-6 days','localtime')"}.get(period,'')
+        return self.db.execute(f'''SELECT s.id,s.name,COUNT(g.id) games,COALESCE(ROUND(AVG(g.score)),0) average,COALESCE(SUM(g.score),0) points,(SELECT COUNT(*) FROM positive_points p WHERE p.student_id=s.id{point_period}) positive FROM students s LEFT JOIN sessions g ON g.student_id=s.id{period_sql} WHERE (? IS NULL OR s.class_id=?) GROUP BY s.id ORDER BY points DESC,average DESC,s.name COLLATE NOCASE''',(class_id,class_id)).fetchall()
     def recent(self,limit=8): return self.db.execute('SELECT g.*,s.name student FROM sessions g LEFT JOIN students s ON s.id=g.student_id ORDER BY g.id DESC LIMIT ?',(limit,)).fetchall()
     def stats(self): return self.db.execute('SELECT COUNT(*) games,COALESCE(ROUND(AVG(score)),0) average FROM sessions').fetchone()
     def close(self): self.db.close()

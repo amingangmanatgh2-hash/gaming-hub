@@ -58,7 +58,7 @@ class MainWindow(QMainWindow):
   footer=QLabel('ENGLISH ARENA  ·  v1.0');footer.setStyleSheet('color:#64708d;font-size:10px;padding:8px');sl.addWidget(footer)
   outer.addWidget(self.side); right=QVBoxLayout(); right.setContentsMargins(24,16,24,22); top=QHBoxLayout(); self.crumb=QLabel('HOME');self.crumb.setStyleSheet('font-size:11px;color:#8a97b9;font-weight:700;letter-spacing:1px');top.addWidget(self.crumb);top.addStretch(); self.online_badge=QLabel('AI PROVIDER  ·  OFFLINE CONTENT'); self.online_badge.setStyleSheet('background:#18263a;color:#82e3c1;border-radius:12px;padding:8px 12px;font-size:10px');top.addWidget(self.online_badge);right.addLayout(top)
   self.stack=QStackedWidget();right.addWidget(self.stack,1);outer.addLayout(right,1)
-  self.pages={}; self.navigate(0); self.nav.setCurrentRow(0)
+  self.pages={}; self.current_page_name=None; self.class_select=None; self.student_select=None; self.navigate(0); self.nav.setCurrentRow(0)
  def card(self,title,subtitle=''):
   box=QFrame(objectName='card'); lay=QVBoxLayout(box);lay.setContentsMargins(20,18,20,18)
   t=QLabel(title);t.setStyleSheet('font-size:18px;font-weight:750;color:#f4f5ff');lay.addWidget(t)
@@ -70,7 +70,10 @@ class MainWindow(QMainWindow):
   s=QScrollArea();s.setWidgetResizable(True);content=QWidget();l=QVBoxLayout(content);l.setContentsMargins(4,8,8,12);l.setSpacing(16);l.addWidget(self.header(title,sub));s.setWidget(content);self.stack.addWidget(s);return s,l
  def navigate(self,row):
   if row<0:return
-  name=NAV[row][0]; self.crumb.setText(name.upper())
+  name=NAV[row][0]
+  if self.current_page_name=='Students' and name!='Students':self.class_select=None;self.student_table=None;self.search=None
+  if self.current_page_name=='Game' and name!='Game':self.student_select=None;self.game_class_select=None;self.difficulty=None
+  self.current_page_name=name;self.crumb.setText(name.upper())
   if name in self.pages:
    old=self.pages.pop(name);self.stack.removeWidget(old);old.deleteLater()
   self.pages[name]=self.build_page(name)
@@ -142,7 +145,7 @@ class MainWindow(QMainWindow):
   idx=self.class_select.findData(current)
   if idx>=0:self.class_select.setCurrentIndex(idx)
   self.class_select.currentIndexChanged.connect(self.refresh_students)
- def selected_class(self):return self.class_select.currentData() if hasattr(self,'class_select') else None
+ def selected_class(self):return self.class_select.currentData() if getattr(self,'class_select',None) is not None else None
  def add_class_dialog(self):
   n,ok=QInputDialog.getText(self,'New class','Class name:')
   if ok:
@@ -160,7 +163,7 @@ class MainWindow(QMainWindow):
   try:self.store.add_student(self.student_name.text(),self.selected_class(),self.group_input.text());self.student_name.clear();self.group_input.clear();self.refresh_students()
   except Exception as e:QMessageBox.warning(self,'Student',str(e))
  def refresh_students(self):
-  if not hasattr(self,'student_table'):return
+  if getattr(self,'student_table',None) is None:return
   rows=self.store.students(self.selected_class(),self.search.text() if hasattr(self,'search') else '')
   self.student_table.setRowCount(len(rows))
   for r,s in enumerate(rows):
@@ -215,17 +218,18 @@ class MainWindow(QMainWindow):
   if path:self.store.export_csv(path,self.selected_class());QMessageBox.information(self,'Export','Student list exported.')
  def spin_page(self):
   w,l=self.page('Spin & Speak','Fair random selection, with the selected learner and speaking prompt visible to the class.')
-  c,cl=self.card('Classroom roulette','Selection is random from your local roster.');self.spin_result=QLabel('Ready to spin?');self.spin_result.setAlignment(Qt.AlignCenter);self.spin_result.setStyleSheet('font-size:30px;font-weight:800;color:#b3a5ff;padding:26px');cl.addWidget(self.spin_result);b=QPushButton('SPIN THE ARENA');b.setObjectName('primary');b.clicked.connect(self.spin);cl.addWidget(b);l.addWidget(c)
+  c,cl=self.card('Classroom roulette','Selection is random from the chosen class roster.');self.spin_class_select=QComboBox();self.spin_class_select.addItem('All classes',None)
+  for klass in self.store.classes():self.spin_class_select.addItem(klass['name'],klass['id'])
+  cl.addWidget(self.spin_class_select);self.spin_result=QLabel('Ready to spin?');self.spin_result.setAlignment(Qt.AlignCenter);self.spin_result.setStyleSheet('font-size:30px;font-weight:800;color:#b3a5ff;padding:26px');cl.addWidget(self.spin_result);b=QPushButton('SPIN THE ARENA');b.setObjectName('primary');b.clicked.connect(self.spin);cl.addWidget(b);l.addWidget(c)
   c,cl=self.card('Speaking topic and AI reading passage','');self.spin_topic_choice=QComboBox();self.spin_topic_choice.addItems(['My favorite food','My morning routine','A place I want to visit','My favorite sport','Something I learned this week']);cl.addWidget(self.spin_topic_choice);self.spin_topic=QLabel('Your topic will appear here.');self.spin_topic.setWordWrap(True);self.spin_topic.setStyleSheet('font-size:19px;padding:12px');cl.addWidget(self.spin_topic);self.spin_passage_label=QLabel('Spin to select a student and prepare their passage.');self.spin_passage_label.setWordWrap(True);self.spin_passage_label.setStyleSheet('color:#c9d0e5;background:#19233b;border-radius:10px;padding:14px');cl.addWidget(self.spin_passage_label);launch=QPushButton('Start selected student’s Spin & Speak');launch.setObjectName('primary');launch.clicked.connect(lambda:self.start_game('spin_speak'));cl.addWidget(launch);l.addWidget(c);l.addStretch();return w
  def spin(self):
-  students=self.store.students(self.selected_class() if hasattr(self,'class_select') else None)
-  if not students:students=self.store.students()
-  if not students:self.spin_result.setText('Add students to the roster first.');return
+  class_id=self.spin_class_select.currentData();students=self.store.students(class_id)
+  if not students:self.spin_result.setText('No students in this selection. Add learners or choose another class.');return
   ticks={'n':0}; timer=QTimer(self)
   def roll():
    ticks['n']+=1;shown=random.choice(students);self.spin_result.setText('◉  '+shown['name']);
    if ticks['n']>=24:
-    timer.stop();chosen=random.choice(students);profile=profile_for(chosen['name'],chosen['manual_amin']);self._spin_student_id=chosen['id'];topic=self.spin_topic_choice.currentText();self.spin_result.setText(f"◉  {chosen['name']}  ·  {profile['label']}  ·  {profile['difficulty']}");self.spin_topic.setText(topic);self.spin_passage='';self.spin_passage_label.setText('Generating an offline-ready passage…')
+    timer.stop();chosen=random.choice(students);profile=profile_for(chosen['name'],chosen['manual_amin']);self._spin_student_id=chosen['id'];self._spin_class_id=class_id;topic=self.spin_topic_choice.currentText();self.spin_result.setText(f"◉  {chosen['name']}  ·  {profile['label']}  ·  {profile['difficulty']}");self.spin_topic.setText(topic);self.spin_passage='';self.spin_passage_label.setText('Generating an offline-ready passage…')
     task=Task(lambda:self.ai.generate('reading',topic,profile['difficulty'],name=chosen['name'],length='Short')['text']);task.signals.done.connect(self.spin_passage_done);task.signals.error.connect(lambda e:self.spin_passage_label.setText('Passage unavailable: '+e));self.thread_pool.start(task)
   timer.timeout.connect(roll);timer.start(65)
  def spin_passage_done(self,text):
@@ -234,14 +238,31 @@ class MainWindow(QMainWindow):
   self.active_game=game_by_id(gid);single=self.active_game['kind'] in ('reading','speak','creative');self.rounds=questions(gid,'A1' if hasattr(self,'student_select') and self.selected_student_profile().get('active') else 'A2',1 if single else 5)
   if gid=='spin_speak' and getattr(self,'spin_passage',''):self.rounds[0]['item']=(f"Read the passage, then speak about {self.spin_topic_choice.currentText()}.",self.spin_passage)
   self.round_index=0;self.correct=0;self.round_scores=[];self.open_rubrics=[];self.started=time.monotonic();self.render_game()
+ def refresh_game_student_picker(self):
+  if getattr(self,'student_select',None) is None:return
+  current=self.student_select.currentData();class_id=self.game_class_select.currentData() if getattr(self,'game_class_select',None) is not None else None
+  self.student_select.blockSignals(True);self.student_select.clear();self.student_select.addItem('Practice without student',None)
+  for student in self.store.students(class_id):
+   label=student['name'] if class_id is not None else f"{student['name']} · {student['class_name'] or 'No class'}"
+   self.student_select.addItem(label,student['id'])
+  idx=self.student_select.findData(current)
+  if idx>=0:self.student_select.setCurrentIndex(idx)
+  self.student_select.blockSignals(False)
+  if getattr(self,'difficulty',None) is not None:self.difficulty.setCurrentText(self.selected_student_profile()['difficulty'])
  def selected_student_profile(self):
-  if not hasattr(self,'student_select') or not self.student_select.currentData():return {'active':False,'difficulty':'A2'}
+  if getattr(self,'student_select',None) is None or not self.student_select.currentData():return {'active':False,'difficulty':'A2'}
   s=self.store.db.execute('SELECT * FROM students WHERE id=?',(self.student_select.currentData(),)).fetchone();return profile_for(s['name'],s['manual_amin'])
  def game_page(self):
+  self.current_page_name='Game'
   if 'Game' in self.pages:self.stack.removeWidget(self.pages.pop('Game'))
   w,l=self.page(self.active_game['name'],self.active_game['desc']);self.pages['Game']=w
-  c,cl=self.card('Session setup','Results are saved locally and linked to the selected learner.');row=QHBoxLayout();self.student_select=QComboBox();self.student_select.addItem('Practice without student',None)
-  for s in self.store.students():self.student_select.addItem(s['name'],s['id'])
+  c,cl=self.card('Session setup','Choose a class and student. Scores are saved against that learner and class.');row=QHBoxLayout();self.game_class_select=QComboBox();self.game_class_select.addItem('All classes',None)
+  for klass in self.store.classes():self.game_class_select.addItem(klass['name'],klass['id'])
+  if self.active_game['id']=='spin_speak' and getattr(self,'_spin_class_id',None) is not None:
+   idx=self.game_class_select.findData(self._spin_class_id)
+   if idx>=0:self.game_class_select.setCurrentIndex(idx)
+  row.addWidget(QLabel('Class'));row.addWidget(self.game_class_select,1);self.student_select=QComboBox();self.refresh_game_student_picker()
+  self.game_class_select.currentIndexChanged.connect(self.refresh_game_student_picker)
   if self.active_game['id']=='spin_speak' and getattr(self,'_spin_student_id',None):
    idx=self.student_select.findData(self._spin_student_id)
    if idx>=0:self.student_select.setCurrentIndex(idx)
@@ -363,10 +384,20 @@ class MainWindow(QMainWindow):
   text=self.content_output.toPlainText().strip()
   if text:self.store.db.execute('INSERT INTO content(kind,title,body) VALUES(?,?,?)',(self.ai_kind.currentText(),self.ai_topic.text(),text));self.store.db.commit();QMessageBox.information(self,'Saved','Content saved on this device.')
  def leaderboard_page(self):
-  w,l=self.page('Leaderboard','Rankings use saved game scores and teacher-awarded positive points only.')
-  c,cl=self.card('All-time class standings','');table=QTableWidget(0,5);table.setHorizontalHeaderLabels(['Rank','Student','Total score points','Average','Games · positives']);table.horizontalHeader().setSectionResizeMode(1,QHeaderView.Stretch)
-  for i,s in enumerate(self.store.leaderboard()):table.insertRow(i);[table.setItem(i,j,QTableWidgetItem(str(v))) for j,v in enumerate([i+1,s['name'],s['points'],s['average'],f"{s['games']} · {s['positive']}"])]
-  cl.addWidget(table);l.addWidget(c);l.addStretch();return w
+  w,l=self.page('Leaderboard','Live rankings from saved game results. Choose the time window and class to compare like with like.')
+  c,cl=self.card('Class standings','Only recorded sessions in the selected period are included.');filters=QHBoxLayout();self.board_period=QComboBox()
+  for label,value in [('All time','all-time'),('Today','daily'),('Last 7 days','weekly')]:self.board_period.addItem(label,value)
+  self.board_class=QComboBox();self.board_class.addItem('All classes',None)
+  for klass in self.store.classes():self.board_class.addItem(klass['name'],klass['id'])
+  filters.addWidget(QLabel('Period'));filters.addWidget(self.board_period);filters.addSpacing(16);filters.addWidget(QLabel('Class'));filters.addWidget(self.board_class);filters.addStretch();cl.addLayout(filters)
+  self.board_table=QTableWidget(0,5);self.board_table.setHorizontalHeaderLabels(['Rank','Student','Total score points','Average score','Games · positive points']);self.board_table.horizontalHeader().setSectionResizeMode(1,QHeaderView.Stretch);cl.addWidget(self.board_table)
+  self.board_period.currentIndexChanged.connect(self.refresh_leaderboard);self.board_class.currentIndexChanged.connect(self.refresh_leaderboard);self.refresh_leaderboard();l.addWidget(c);l.addStretch();return w
+ def refresh_leaderboard(self):
+  if getattr(self,'board_table',None) is None or getattr(self,'board_period',None) is None:return
+  rows=self.store.leaderboard(self.board_period.currentData(),self.board_class.currentData());self.board_table.setRowCount(len(rows))
+  for i,s in enumerate(rows):
+   values=[i+1,s['name'],s['points'],f"{s['average']} / 100",f"{s['games']} · {s['positive']}"]
+   for j,value in enumerate(values):self.board_table.setItem(i,j,QTableWidgetItem(str(value)))
  def teacher_page(self):
   w,l=self.page('Teacher Dashboard','Classroom tools and transparent learner profile settings.')
   c,cl=self.card('Student profiles','Amin recognition uses exact aliases and conservative fuzzy matching; teacher overrides are explicit.');table=QTableWidget(0,4);table.setHorizontalHeaderLabels(['Student','Profile','Difficulty default','Recent score']);table.horizontalHeader().setSectionResizeMode(0,QHeaderView.Stretch)
