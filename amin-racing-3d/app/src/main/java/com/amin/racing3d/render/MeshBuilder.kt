@@ -45,6 +45,66 @@ class MeshBuilder {
 
     val vertexCount: Int get() = vCount
 
+    /**
+     * v3.1 ray probes over the geometry built so far (body + glass), used to seat details such as
+     * number plates and roof antennas on the surface of any model. [hitEmissive] reports whether the
+     * last hit landed on a lamp.
+     */
+    var hitEmissive = false
+        private set
+
+    private inline fun eachTri(f: (Int, Int, Int) -> Unit) {
+        var t = 0
+        while (t + 2 < iCount) { f(idx[t], idx[t + 1], idx[t + 2]); t += 3 }
+        t = 0
+        while (t + 2 < gCount) { f(gIdx[t], gIdx[t + 1], gIdx[t + 2]); t += 3 }
+    }
+
+    /** Extreme z where the line (x, y, ·) meets the mesh: the rear-most (+z) or front-most (−z) surface; NaN if none. */
+    fun rayZ(x: Float, y: Float, rear: Boolean): Float {
+        var best = Float.NaN; var em = false
+        val F = Mesh.FLOATS_PER_VERTEX
+        eachTri { a, b, c ->
+            val ax = verts[a * F]; val ay = verts[a * F + 1]; val az = verts[a * F + 2]
+            val bx = verts[b * F]; val by = verts[b * F + 1]; val bz = verts[b * F + 2]
+            val cx = verts[c * F]; val cy = verts[c * F + 1]; val cz = verts[c * F + 2]
+            val d = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy)
+            if (kotlin.math.abs(d) > 1e-9f) {
+                val l1 = ((by - cy) * (x - cx) + (cx - bx) * (y - cy)) / d
+                val l2 = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / d
+                val l3 = 1f - l1 - l2
+                if (l1 >= 0f && l2 >= 0f && l3 >= 0f) {
+                    val z = l1 * az + l2 * bz + l3 * cz
+                    if (best.isNaN() || (rear && z > best) || (!rear && z < best)) { best = z; em = verts[a * F + 10] > 0.5f }
+                }
+            }
+        }
+        hitEmissive = em
+        return best
+    }
+
+    /** Highest y where the vertical line (x, ·, z) meets the mesh; NaN if none. */
+    fun rayY(x: Float, z: Float): Float {
+        var best = Float.NaN
+        val F = Mesh.FLOATS_PER_VERTEX
+        eachTri { a, b, c ->
+            val ax = verts[a * F]; val ay = verts[a * F + 1]; val az = verts[a * F + 2]
+            val bx = verts[b * F]; val by = verts[b * F + 1]; val bz = verts[b * F + 2]
+            val cx = verts[c * F]; val cy = verts[c * F + 1]; val cz = verts[c * F + 2]
+            val d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz)
+            if (kotlin.math.abs(d) > 1e-9f) {
+                val l1 = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d
+                val l2 = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / d
+                val l3 = 1f - l1 - l2
+                if (l1 >= 0f && l2 >= 0f && l3 >= 0f) {
+                    val y = l1 * ay + l2 * by + l3 * cy
+                    if (best.isNaN() || y > best) best = y
+                }
+            }
+        }
+        return best
+    }
+
     /** Following geometry is window glass: rendered in the translucent glass pass. */
     fun glass(): MeshBuilder {
         color(0xFF0A121C.toInt(), 0f, 0, 0.95f)

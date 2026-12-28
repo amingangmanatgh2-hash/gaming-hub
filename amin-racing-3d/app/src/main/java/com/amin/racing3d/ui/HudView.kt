@@ -1516,6 +1516,8 @@ class HudView(context: Context, private val world: World, private val input: Inp
         else -> cityDist(s.score.toFloat())
     }
 
+    private val bubbleTail = android.graphics.Path()
+
     /** countdown, timer, standings with ping, checkpoint guidance, name tags and connection warnings */
     private fun drawMp(canvas: Canvas, m: com.amin.racing3d.net.MpMatch, w: Float, h: Float, now: Long) {
         val fa = Lang.isFa
@@ -1537,6 +1539,25 @@ class HudView(context: Context, private val world: World, private val input: Inp
             pFill.color = col; canvas.drawRect(rect.left + 6f * d, rect.bottom - 2.5f * d, rect.right - 6f * d, rect.bottom - 1f * d, pFill)
             pSmall.color = Ui.TEXT
             canvas.drawText(label, x, y - 1.5f * d, pSmall)
+            // v3.1: quick-chat bubble above the sender's tag (pops in, fades out)
+            val msg = com.amin.racing3d.ui.MpChat.bubble(r.id, now)
+            if (msg >= 0) {
+                val age = com.amin.racing3d.ui.MpChat.bubbleAge(r.id, now)
+                val pop = (age / 160f).coerceIn(0f, 1f)
+                val fade = ((com.amin.racing3d.ui.MpChat.BUBBLE_MS - age) / 500f).coerceIn(0f, 1f)
+                val txt = com.amin.racing3d.ui.MpChat.text(msg)
+                pSmall.textSize = 13f * d * (0.7f + 0.3f * pop)
+                val bw = pSmall.measureText(txt)
+                val by = rect.top - 6f * d
+                rect.set(x - bw / 2 - 9f * d, by - 22f * d, x + bw / 2 + 9f * d, by)
+                pFill.color = Ui.withAlpha(0xFFF4F7FF.toInt(), (235 * fade).toInt())
+                canvas.drawRoundRect(rect, 11f * d, 11f * d, pFill)
+                bubbleTail.reset()
+                bubbleTail.moveTo(x - 5f * d, by - 0.5f); bubbleTail.lineTo(x + 5f * d, by - 0.5f); bubbleTail.lineTo(x, by + 6f * d); bubbleTail.close()
+                canvas.drawPath(bubbleTail, pFill)
+                pSmall.color = Ui.withAlpha(0xFF0B1220.toInt(), (255 * fade).toInt())
+                canvas.drawText(txt, x, by - 6.5f * d, pSmall)
+            }
         }
 
         // ---- countdown / GO

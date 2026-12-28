@@ -441,6 +441,88 @@ object Models {
         }
     }
 
+    // --------------------------------------------------------------------------------------
+    // v3.1 detail kit: number plates seated on whatever the bumper looks like (found with ray
+    // probes, so every body style gets a plate that sits flush and never covers a lamp), plus an
+    // optional shark-fin antenna and a third brake light at the rear edge of the roof.
+    // --------------------------------------------------------------------------------------
+    const val PLATE_WHITE = 0xFFF2F2F2.toInt()
+    const val PLATE_TAXI = 0xFFF2C21B.toInt()
+
+    /** best (y, zInner, zOuter) for a plate between [yLo] and [yHi], closest to [target]; null if no flat spot */
+    private fun seatPlate(b: MeshBuilder, rear: Boolean, yLo: Float, yHi: Float, target: Float): FloatArray? {
+        var best: FloatArray? = null; var bestScore = Float.MAX_VALUE
+        var y = yLo
+        while (y <= yHi + 1e-4f) {
+            var zIn = 0f; var zOut = 0f; var ok = true; var first = true
+            loop@ for (sx in floatArrayOf(-0.29f, -0.15f, 0f, 0.15f, 0.29f)) for (sy in floatArrayOf(-0.075f, 0f, 0.075f)) {
+                val z = b.rayZ(sx, y + sy, rear)
+                if (z.isNaN() || b.hitEmissive) { ok = false; break@loop }
+                if (first) { zIn = z; zOut = z; first = false }
+                else if (rear) { zIn = minOf(zIn, z); zOut = maxOf(zOut, z) } else { zIn = maxOf(zIn, z); zOut = minOf(zOut, z) }
+            }
+            if (ok) {
+                val spread = kotlin.math.abs(zOut - zIn)
+                val score = spread * 14f + kotlin.math.abs(y - target)
+                if (spread < 0.14f && score < bestScore) { bestScore = score; best = floatArrayOf(y, zIn, zOut) }
+            }
+            y += 0.02f
+        }
+        return best
+    }
+
+    internal fun plate(b: MeshBuilder, y: Float, zIn: Float, zOut: Float, rear: Boolean, color: Int = PLATE_WHITE) {
+        val d = if (rear) 1f else -1f
+        // holder fills any gap to a curved bumper
+        b.color(0xFF0D0E11.toInt(), 0f, 0, 0.3f)
+        val depth = kotlin.math.abs(zOut - zIn) + 0.02f
+        b.box(0f, y, (zIn + zOut) / 2 + d * 0.005f, 0.56f, 0.155f, depth)
+        val zf = zOut + d * 0.014f
+        b.color(color, 0f, 0, 0.35f)
+        b.box(0f, y, zf, 0.52f, 0.12f, 0.012f)
+        // Iranian layout: blue strip on the left, the number in the middle, the region box on the right
+        b.color(0xFF1E4FB8.toInt(), 0f, 0, 0.3f)
+        b.box(-0.23f, y, zf + d * 0.004f, 0.06f, 0.12f, 0.012f)
+        b.color(0xFF0A0B0D.toInt(), 0f, 0, 0.2f)
+        b.box(-0.01f, y, zf + d * 0.005f, 0.3f, 0.045f, 0.012f)
+        b.box(0.185f, y + 0.045f, zf + d * 0.005f, 0.1f, 0.006f, 0.012f)
+        b.box(0.185f, y - 0.01f, zf + d * 0.005f, 0.07f, 0.035f, 0.012f)
+    }
+
+    internal fun detailKit(b: MeshBuilder, fin: Boolean = false, brake3: Boolean = false, plates: Boolean = true,
+                           plateColor: Int = PLATE_WHITE) {
+        val s = lastShell ?: return
+        if (plates) {
+            val tTop = maxOf(s.tailTop, s.sill + 0.3f)
+            seatPlate(b, true, s.sill + 0.04f, tTop + 0.1f, s.sill + (tTop - s.sill) * 0.42f)?.let { plate(b, it[0], it[1], it[2], true, plateColor) }
+            val nTop = maxOf(s.noseTop, s.sill + 0.25f)
+            seatPlate(b, false, s.sill + 0.02f, nTop, s.sill + (nTop - s.sill) * 0.3f)?.let { plate(b, it[0], it[1], it[2], false, plateColor) }
+        }
+        if (fin || brake3) {
+            // roof profile along the centre line
+            var roofY = -1f; var z = -s.l / 2
+            val ys = ArrayList<Float>(); val zs = ArrayList<Float>()
+            while (z <= s.l / 2) { val y = b.rayY(0f, z); if (!y.isNaN()) { ys.add(y); zs.add(z); roofY = maxOf(roofY, y) }; z += 0.03f }
+            var zEnd = Float.NaN
+            for (i in ys.indices) if (ys[i] > roofY - 0.03f) zEnd = zs[i]
+            if (zEnd.isNaN() || roofY < s.belt + 0.2f) return
+            if (fin) {
+                val zc = zEnd - 0.16f; val y0 = b.rayY(0f, zc) - 0.01f
+                b.color(0xFF0B0C0F.toInt(), 0f, 0, 0.9f)
+                b.taper(-0.035f, 0.035f, zc - 0.1f, zc + 0.1f, y0, -0.012f, 0.012f, zc + 0.03f, zc + 0.09f, y0 + 0.085f, bottom = false)
+            }
+            if (brake3) {
+                val zb = zEnd + 0.04f; val yb = b.rayY(0f, zb)
+                if (!yb.isNaN()) {
+                    b.color(0xFF101114.toInt(), 0f, 0, 0.6f)
+                    b.box(0f, yb - 0.004f, zb, 0.42f, 0.03f, 0.05f)
+                    b.color(TAIL, 0f, 2, 0.8f)
+                    b.box(0f, yb + 0.006f, zb + 0.008f, 0.36f, 0.018f, 0.04f)
+                }
+            }
+        }
+    }
+
     internal fun mirrors(b: MeshBuilder, hw: Float, y: Float, z: Float) {
         paint(b)
         b.box(-(hw + 0.07f), y, z, 0.14f, 0.08f, 0.16f)
@@ -495,6 +577,7 @@ object Models {
         mirrors(b, hw, 0.86f, -l * 0.12f)
         autoDoors(b, false)
         archesAndUnder(b, w, l, floatArrayOf(zf, zr), r, 0.22f)
+        detailKit(b, fin = true, brake3 = true)
         return VehicleModel(
             b.build(), l, w, hw - 0.1f, floatArrayOf(zf, zr), r,
             floatArrayOf(-(hw - 0.3f), 0.63f, -l / 2, hw - 0.3f, 0.63f, -l / 2),
@@ -541,6 +624,7 @@ object Models {
         mirrors(b, hw, 0.9f, -l * 0.1f)
         autoDoors(b, false)
         archesAndUnder(b, w, l, floatArrayOf(zf, zr), r, 0.23f)
+        detailKit(b)
         return VehicleModel(
             b.build(), l, w, hw - 0.1f, floatArrayOf(zf, zr), r,
             floatArrayOf(-0.68f, 0.57f, -l / 2, 0.68f, 0.57f, -l / 2),
@@ -593,6 +677,7 @@ object Models {
         mirrors(b, hw, 1.2f, -l * 0.15f)
         autoDoors(b, true)
         archesAndUnder(b, w, l, floatArrayOf(zf, zr), r, 0.4f)
+        detailKit(b, brake3 = true)
         return VehicleModel(
             b.build(), l, w, hw - 0.12f, floatArrayOf(zf, zr), r,
             floatArrayOf(-(hw - 0.22f), 0.9f, -l / 2, hw - 0.22f, 0.9f, -l / 2),
@@ -644,6 +729,7 @@ object Models {
         mirrors(b, hw - 0.12f, 0.8f, -l * 0.12f)
         autoDoors(b, false)
         archesAndUnder(b, w, l, floatArrayOf(zf, zr), r, 0.2f)
+        detailKit(b)
         return VehicleModel(
             b.build(), l, w, hw - 0.1f, floatArrayOf(zf, zr), r,
             floatArrayOf(-(hw - 0.3f), 0.55f, -l / 2 + 0.15f, hw - 0.3f, 0.55f, -l / 2 + 0.15f),
@@ -705,6 +791,7 @@ object Models {
         mirrors(b, hw, 0.84f, -l * 0.02f)
         autoDoors(b, false, handleColor = CHROME)
         archesAndUnder(b, w, l, floatArrayOf(zf, zr), r, 0.24f)
+        detailKit(b)
         return VehicleModel(
             b.build(), l, w, hw - 0.1f, floatArrayOf(zf, zr), r,
             floatArrayOf(-(hw - 0.24f), 0.6f, -l / 2, hw - 0.24f, 0.6f, -l / 2),
@@ -729,6 +816,7 @@ object Models {
         for (sx in floatArrayOf(-0.62f, -0.46f, 0.46f, 0.62f)) b.cylinderZ(sx, 0.31f, l / 2 + 0.04f, 0.05f, 0.12f, 10)
         autoDoors(b, true)
         archesAndUnder(b, w, l, zs, r, 0.22f)
+        detailKit(b, fin = true, brake3 = true)
         return VehicleModel(b.build(), l, w, hw - 0.1f, zs, r,
             floatArrayOf(-(hw - 0.25f), 0.62f, -l / 2, hw - 0.25f, 0.62f, -l / 2),
             floatArrayOf(-(hw - 0.22f), 0.68f, l / 2, hw - 0.22f, 0.68f, l / 2),
@@ -781,6 +869,7 @@ object Models {
         mirrors(b, hw, 1.42f, zc0 + 0.32f)
         autoDoors(b, true)
         archesAndUnder(b, w, l, zs, r, 0.48f)
+        detailKit(b)
         return VehicleModel(b.build(), l, w, hw - 0.12f, zs, r,
             floatArrayOf(-(hw - 0.2f), 1.02f, -l / 2, hw - 0.2f, 1.02f, -l / 2),
             floatArrayOf(-(hw - 0.05f), 1.2f, l / 2, hw - 0.05f, 1.2f, l / 2),
@@ -845,6 +934,7 @@ object Models {
         mirrors(b, hw, 1.58f, zg0 + 0.12f)
         autoDoors(b, false)
         archesAndUnder(b, w, l, zs, r, 0.56f)
+        detailKit(b)
         return VehicleModel(b.build(), l, w, hw - 0.1f, zs, r,
             floatArrayOf(-(hw - 0.28f), 1.08f, -l / 2 + 0.1f, hw - 0.28f, 1.08f, -l / 2 + 0.1f),
             floatArrayOf(-(hw - 0.08f), 1.0f, l / 2 - 0.12f, hw - 0.08f, 1.0f, l / 2 - 0.12f),
@@ -890,6 +980,7 @@ object Models {
         b.cylinderZ(0.5f, 0.3f, l / 2 + 0.03f, 0.05f, 0.14f, 8)
         autoDoors(b, true)
         archesAndUnder(b, w, l, zs, r, 0.24f)
+        detailKit(b)
         return VehicleModel(b.build(), l, w, hw - 0.1f, zs, r,
             floatArrayOf(-(hw - 0.25f), 0.62f, -l / 2, hw - 0.25f, 0.62f, -l / 2),
             floatArrayOf(-(hw - 0.22f), 0.68f, l / 2, hw - 0.22f, 0.68f, l / 2),
@@ -953,6 +1044,7 @@ object Models {
         mirrors(b, hw - 0.15f, 0.8f, -l * 0.13f)
         autoDoors(b, false)
         archesAndUnder(b, w, l, zs, r, 0.2f)
+        detailKit(b, plates = false)
         return VehicleModel(b.build(), l, w, hw - 0.08f, zs, r,
             floatArrayOf(-(hw - 0.32f), 0.52f, -l / 2 + 0.15f, hw - 0.32f, 0.52f, -l / 2 + 0.15f),
             floatArrayOf(-(hw - 0.2f), 0.58f, l / 2, hw - 0.2f, 0.58f, l / 2),
@@ -1012,6 +1104,7 @@ object Models {
         mirrors(b, hw, 0.9f, -l * 0.17f)
         autoDoors(b, false)
         archesAndUnder(b, w, l, zs, r, 0.22f)
+        detailKit(b, fin = true, brake3 = true)
         return VehicleModel(b.build(), l, w, hw - 0.1f, zs, r,
             floatArrayOf(-(hw - 0.26f), 0.66f, -l / 2, hw - 0.26f, 0.66f, -l / 2),
             floatArrayOf(-(hw - 0.17f), 0.78f, l / 2, hw - 0.17f, 0.78f, l / 2),
@@ -1055,6 +1148,7 @@ object Models {
         mirrors(b, hw, 0.88f, -l * 0.13f)
         autoDoors(b, true)
         archesAndUnder(b, w, l, zs, r, 0.21f)
+        detailKit(b, fin = true, brake3 = true)
         return VehicleModel(b.build(), l, w, hw - 0.1f, zs, r,
             floatArrayOf(-(hw - 0.25f), 0.67f, -l / 2 + 0.1f, hw - 0.25f, 0.67f, -l / 2 + 0.1f),
             floatArrayOf(-(hw - 0.2f), 0.7f, l / 2, hw - 0.2f, 0.7f, l / 2),
@@ -1087,6 +1181,7 @@ object Models {
         b.cylinderZ(0.5f, 0.3f, l / 2 + 0.03f, 0.045f, 0.12f, 8)
         autoDoors(b, true)
         archesAndUnder(b, w, l, zs, r, 0.23f)
+        detailKit(b, plateColor = PLATE_TAXI)
         return VehicleModel(b.build(), l, w, hw - 0.1f, zs, r,
             floatArrayOf(-(hw - 0.25f), 0.62f, -l / 2, hw - 0.25f, 0.62f, -l / 2),
             floatArrayOf(-(hw - 0.22f), 0.68f, l / 2, hw - 0.22f, 0.68f, l / 2),
@@ -1146,6 +1241,7 @@ object Models {
         mirrors(b, bh, 0.85f, -l * 0.1f)
         autoDoors(b, false)
         archesAndUnder(b, w + 0.12f, l, zs, r, 0.2f)
+        detailKit(b, fin = true)
         return VehicleModel(b.build(), l, w, hw - 0.06f, zs, r,
             floatArrayOf(-(hw - 0.28f), 0.5f, -l / 2, hw - 0.28f, 0.5f, -l / 2),
             floatArrayOf(-0.62f, 0.66f, l / 2, 0.62f, 0.66f, l / 2),
@@ -1185,6 +1281,7 @@ object Models {
         sedanBody(b, l, w, r, detail = 0.5f)
         autoDoors(b, true)
         archesAndUnder(b, w, l, zs, r, 0.24f)
+        detailKit(b)
         return VehicleModel(b.build(), l, w, w / 2 - 0.1f, zs, r,
             floatArrayOf(-(w / 2 - 0.25f), 0.62f, -l / 2, w / 2 - 0.25f, 0.62f, -l / 2),
             floatArrayOf(-(w / 2 - 0.22f), 0.68f, l / 2, w / 2 - 0.22f, 0.68f, l / 2), floatArrayOf())
@@ -1204,6 +1301,7 @@ object Models {
             b.box(w / 2 + 0.004f, 0.62f, z, 0.008f, 0.08f, 0.16f)
         }
         archesAndUnder(b, w, l, zs, r, 0.24f)
+        detailKit(b, plateColor = PLATE_TAXI)
         return VehicleModel(b.build(), l, w, w / 2 - 0.1f, zs, r,
             floatArrayOf(-(w / 2 - 0.25f), 0.62f, -l / 2, w / 2 - 0.25f, 0.62f, -l / 2),
             floatArrayOf(-(w / 2 - 0.22f), 0.68f, l / 2, w / 2 - 0.22f, 0.68f, l / 2), floatArrayOf())

@@ -48,6 +48,8 @@ class MpDebugBot(versionCode: Int, host: MpSession, numCars: Int) {
                         val k = if (d < v * dt) 1f else v * dt / d
                         x += dx * k; z += dz * k
                     } else if (m.course.count == 0 && t < 9f) {
+                        // v3.1: say hi once, so the chat bubble above this car shows up in the screenshots
+                        if (t >= 5.5f && t - dt < 5.5f) s.sendChat(0)
                         v = 9f
                         x -= sin(yaw) * v * dt; z -= cos(yaw) * v * dt
                     }

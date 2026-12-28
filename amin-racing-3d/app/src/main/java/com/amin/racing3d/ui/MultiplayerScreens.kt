@@ -129,6 +129,7 @@ object MpHub {
             is MpEvent.Chat -> {
                 val mine = e.fromId == (session?.lobby?.localId ?: -1) || (session?.isHost == true && e.fromId == 0)
                 h.toast("💬 " + (if (mine) tx("شما", "You") else e.name) + ":  " + MpChat.text(e.msg), if (mine) Ui.CYAN else Ui.YELLOW)
+                MpChat.heard(e.fromId, e.msg)
                 if (!mine) h.sfx(AudioEngine.SFX_CLICK)
             }
         }
@@ -888,9 +889,19 @@ internal fun mpAsciiDigits(s: String): String = buildString(s.length) {
 // =====================================================================================
 /** v3 quick chat: eight predefined messages (no free text — nothing to moderate, works in any language). */
 object MpChat {
-    private val FA = arrayOf("👋 سلام!", "🔥 بزن بریم!", "👍 آماده‌ام", "⏳ صبر کن", "😂", "😎 بازی خوبی بود", "🏁 یه دور دیگه؟", "💥 ای بابا!")
-    private val EN = arrayOf("👋 Hi!", "🔥 Let's go!", "👍 Ready", "⏳ Wait a moment", "😂", "😎 Good game", "🏁 One more?", "💥 Oops!")
+    private val FA = arrayOf("👋 سلام!", "🔥 بزن بریم!", "👍 آماده‌ام", "⏳ صبر کن", "😂 هاها", "😎 دمت گرم", "🏁 دوباره؟", "💥 ای بابا!")
+    private val EN = arrayOf("👋 Hi!", "🔥 Let's go!", "👍 Ready", "⏳ Wait", "😂 Haha", "😎 GG", "🏁 Again?", "💥 Oops!")
     fun text(i: Int): String = (if (Lang.isFa) FA else EN).getOrElse(i) { "?" }
+
+    /** v3.1: last message per player id, shown as a bubble above that player's car for a few seconds */
+    private val lastMsg = IntArray(16) { -1 }
+    private val lastAt = LongArray(16)
+    const val BUBBLE_MS = 4000L
+    fun heard(id: Int, msg: Int) { if (id in lastMsg.indices) { lastMsg[id] = msg; lastAt[id] = android.os.SystemClock.uptimeMillis() } }
+    /** message index of a live bubble for player [id], or -1 */
+    fun bubble(id: Int, now: Long): Int = if (id in lastMsg.indices && lastMsg[id] >= 0 && now - lastAt[id] < BUBBLE_MS) lastMsg[id] else -1
+    fun bubbleAge(id: Int, now: Long): Long = if (id in lastAt.indices) now - lastAt[id] else Long.MAX_VALUE
+    fun clearBubbles() { lastMsg.fill(-1) }
 
     /** wrapping rows of chat chips; each tap sends the message to the room */
     fun chips(ctx: android.content.Context, host: GameHost): View {

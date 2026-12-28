@@ -384,6 +384,132 @@ object Textures {
         return upload(px, n, n, true, true, 4f)
     }
 
+    /** facade styles in the [facades] array texture (picked per building in the vertex shader) */
+    const val FACADE_LAYERS = 5
+
+    /**
+     * v3.1 facade variety: a 2D array texture, one 256×256 tile (12 m × 14 m, 4 × 4 window cells)
+     * per style — 0 classic punched windows, 1 glass curtain wall, 2 brick with framed windows and
+     * stone sills, 3 office ribbon windows, 4 residential with balconies and A/C units. Alpha keeps
+     * the [building] convention: 0 wall (tinted per building), ≥ 0.25 glass, ≥ 0.75 may light at night.
+     */
+    fun facades(): Int = uploadFacades(facadePixels())
+
+    /** ARGB pixels of all facade layers, layer after layer (pure — also used by the offline preview). */
+    fun facadePixels(): IntArray {
+        val n = 256; val cell = 64
+        val all = IntArray(n * n * FACADE_LAYERS)
+        fun put(layer: Int, x: Int, y: Int, c: Int) { all[layer * n * n + y * n + x] = c }
+        for (y in 0 until n) for (x in 0 until n) {
+            val cx = x / cell; val cy = y / cell
+            val lx = x % cell; val ly = y % cell
+            val noise = hash(x, y, 4) * 14f + fbm(x / 32f, y / 32f, 8, 3, 2) * 20f
+            val lit = hash(cx, cy, 99) > 0.5f
+            fun glassPx(grad: Float, r0: Float, g0: Float, b0: Float, a: Int = if (lit) 255 else 128) =
+                argb(a, r0 + grad * 40f, g0 + grad * 44f, b0 + grad * 52f)
+            // 0: classic — same look as the original building texture
+            run {
+                val inWin = lx in 9..54 && ly in 12..50
+                val frame = lx in 7..56 && ly in 10..52
+                put(0, x, y, when {
+                    inWin && (lx == 31 || lx == 32) -> argb(if (lit) 255 else 128, 30f, 34f, 40f)
+                    inWin -> glassPx(1f - ly / 64f, 34f, 50f, 74f)
+                    frame -> argb(0, 120f, 124f, 130f)
+                    else -> { val c = 205f + noise; argb(0, c, c, c) }
+                })
+            }
+            // 1: glass curtain wall — panels with thin mullions and a dark spandrel at every slab
+            run {
+                val px = x % 32; val pv = hash(x / 32, cy, 7)
+                put(1, x, y, when {
+                    px < 2 || ly < 2 -> argb(0, 150f, 156f, 164f)
+                    ly >= 54 -> { val c = 70f + noise * 0.4f; argb(0, c, c + 6f, c + 12f) }
+                    else -> {
+                        // sky reflection: brighter towards the top of each panel, panels differ a little
+                        val g = (1f - ly / 54f) * 0.8f + pv * 0.35f
+                        val diag = if (((px + ly) % 46) in 0..5) 18f else 0f
+                        argb(if (hash(x / 32, cy, 99) > 0.45f) 255 else 128, 52f + g * 46f + diag, 82f + g * 52f + diag, 104f + g * 60f + diag)
+                    }
+                })
+            }
+            // 2: brick — running bond, white window frames, stone sill and lintel
+            run {
+                val row = y / 6; val off = if (row % 2 == 0) 0 else 8
+                val mortar = y % 6 == 5 || (x + off) % 16 == 15
+                val bv = hash((x + off) / 16, row, 31)
+                val inWin = lx in 18..45 && ly in 12..44
+                val frame = lx in 15..48 && ly in 9..47
+                val sill = lx in 13..50 && ly in 48..51
+                val lintel = lx in 15..48 && ly in 6..8
+                put(2, x, y, when {
+                    inWin && (lx == 31 || lx == 32 || ly == 26) -> argb(0, 236f, 234f, 228f)
+                    inWin -> glassPx(1f - (ly - 12) / 33f, 30f, 42f, 60f)
+                    frame -> argb(0, 238f, 236f, 230f)
+                    sill || lintel -> { val c = 214f + noise * 0.5f; argb(0, c, c - 4f, c - 12f) }
+                    mortar -> argb(0, 214f, 208f, 198f)
+                    else -> { val k = 0.82f + bv * 0.26f + noise / 260f; argb(0, 214f * k, 150f * k, 124f * k) }
+                })
+            }
+            // 3: office ribbon windows — concrete bands, continuous glazing, mullions every 1.5 m
+            run {
+                val px = x % 32
+                val glassRow = ly in 22..59
+                put(3, x, y, when {
+                    glassRow && px < 2 -> argb(0, 58f, 62f, 70f)
+                    glassRow -> glassPx(1f - (ly - 22) / 38f, 38f, 58f, 70f, if (hash(x / 32, cy, 99) > 0.5f) 255 else 128)
+                    ly in 60..63 -> argb(0, 96f, 98f, 102f)
+                    else -> { val c = 214f + noise * 0.8f - (if (ly in 19..21) 30f else 0f); argb(0, c, c, c - 2f) }
+                })
+            }
+            // 4: residential — window, balcony slab + railing in front of a recessed wall, some A/C boxes
+            run {
+                val ac = hash(cx, cy, 57) > 0.6f
+                val inWin = lx in 14..49 && ly in 8..38
+                val frame = lx in 12..51 && ly in 6..40
+                val balc = lx in 6..57 && ly in 39..56
+                val slab = balc && ly >= 53
+                val rail = balc && ly in 39..41
+                val bar = balc && !slab && !rail && lx % 5 == 0
+                val acBox = ac && lx in 42..55 && ly in 44..52
+                put(4, x, y, when {
+                    acBox && (ly == 44 || lx == 42 || lx == 55) -> argb(0, 150f, 152f, 156f)
+                    acBox -> argb(0, 232f - (if (lx % 3 == 0) 40f else 0f), 232f, 228f)
+                    slab -> { val c = 228f + noise * 0.4f; argb(0, c, c, c) }
+                    rail || bar -> argb(0, 70f, 74f, 80f)
+                    balc -> argb(0, 120f + noise * 0.4f, 118f + noise * 0.4f, 116f)
+                    inWin && (lx == 31 || lx == 32) -> argb(0, 210f, 210f, 206f)
+                    inWin -> glassPx(1f - (ly - 8) / 31f, 34f, 48f, 66f)
+                    frame -> argb(0, 225f, 225f, 220f)
+                    else -> { val c = 210f + noise; argb(0, c, c - 2f, c - 6f) }
+                })
+            }
+        }
+        return all
+    }
+
+    private fun uploadFacades(all: IntArray): Int {
+        val n = 256
+        val bb = ByteBuffer.allocateDirect(all.size * 4).order(ByteOrder.nativeOrder())
+        for (p in all) {
+            bb.put(((p shr 16) and 0xFF).toByte()); bb.put(((p shr 8) and 0xFF).toByte())
+            bb.put((p and 0xFF).toByte()); bb.put(((p ushr 24) and 0xFF).toByte())
+        }
+        bb.position(0)
+        val ids = IntArray(1); GLES30.glGenTextures(1, ids, 0)
+        val t = GLES30.GL_TEXTURE_2D_ARRAY
+        GLES30.glBindTexture(t, ids[0])
+        GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1)
+        GLES30.glTexImage3D(t, 0, GLES30.GL_RGBA, n, n, FACADE_LAYERS, 0, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, bb)
+        GLES30.glTexParameteri(t, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_REPEAT)
+        GLES30.glTexParameteri(t, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_REPEAT)
+        GLES30.glTexParameteri(t, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
+        GLES30.glGenerateMipmap(t)
+        GLES30.glTexParameteri(t, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR_MIPMAP_LINEAR)
+        if (maxAniso > 1f) GLES30.glTexParameterf(t, TEXTURE_MAX_ANISOTROPY_EXT, minOf(4f, maxAniso))
+        GLES30.glBindTexture(t, 0)
+        return ids[0]
+    }
+
     // ---------------------------------------------------------------- sprites
     fun sprite(): Int {
         val n = 64

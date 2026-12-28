@@ -32,7 +32,9 @@ out float vSpec;
 out float vAlpha;
 out float vFinish;
 out float vGlassTint;
+flat out float vFacade;
 void main() {
+    vFacade = 0.0;
     mat4 m = mat4(iM0, iM1, iM2, iM3);
     vec4 w = m * vec4(aPos, 1.0);
     vWorld = w.xyz;
@@ -68,7 +70,12 @@ void main() {
         float sy = length(iM1.xyz);
         float sz = length(iM2.xyz);
         float uw = abs(aNormal.x) > 0.5 ? sz : sx;
-        vUv = vec2(aUv.x * uw / uTexScale.x, aUv.y * sy / uTexScale.y);
+        // v3.1: floors counted from the street up, so the ground floor is never cut in half
+        vUv = vec2(aUv.x * uw / uTexScale.x, (aUv.y - 1.0) * sy / uTexScale.y);
+        // facade style per building (stable hash of its position), weighted by height
+        float fh = fract(sin(dot(floor(iM3.xz * 0.5), vec2(12.9898, 78.233))) * 43758.5453);
+        if (sy > 26.0) vFacade = fh < 0.4 ? 1.0 : (fh < 0.72 ? 3.0 : 0.0);
+        else vFacade = fh < 0.3 ? 2.0 : (fh < 0.6 ? 4.0 : (fh < 0.82 ? 0.0 : 3.0));
     } else {
         vUv = aUv;
     }
@@ -90,8 +97,10 @@ in float vSpec;
 in float vAlpha;
 in float vFinish;
 in float vGlassTint;
+flat in float vFacade;
 uniform sampler2D uTex;
 uniform sampler2DShadow uShadowMap;
+uniform mediump sampler2DArray uFacade;
 uniform highp int uTexMode;
 uniform int uShadowOn;
 uniform float uShadowTexel;
@@ -163,8 +172,10 @@ void main() {
         vec3 t2 = texture(uTex, vUv * 0.137 + vec2(0.31, 0.77)).rgb;
         albedo *= mix(t1, t2, 0.45);
     } else if (uTexMode == 3) {
-        vec4 tx = texture(uTex, vUv);
-        albedo = mix(albedo * tx.rgb, tx.rgb, step(0.25, tx.a));
+        vec4 tx = texture(uFacade, vec3(vUv, vFacade));
+        // curtain-wall glass picks up some of the building's tint (blue, bronze, green towers)
+        vec3 gl = vFacade > 0.5 && vFacade < 1.5 ? tx.rgb * mix(vec3(1.0), vColor * 1.3, 0.5) : tx.rgb;
+        albedo = mix(albedo * tx.rgb, gl, step(0.25, tx.a));
         spec = max(spec, step(0.25, tx.a) * 0.75);
         windowLit = step(0.75, tx.a);
     }

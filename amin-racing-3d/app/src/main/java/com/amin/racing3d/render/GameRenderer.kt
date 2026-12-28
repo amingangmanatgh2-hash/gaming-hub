@@ -104,6 +104,7 @@ class GameRenderer(
     private var texRoadTwo = 0
     private var texGround = 0
     private var texBuilding = 0
+    private var texFacades = 0
     private var texSprite = 0
     private var texAtlas = 0
     private var texWhite = 0
@@ -232,6 +233,7 @@ class GameRenderer(
         val siren = GLES30.glGetUniformLocation(p, "uSiren")
         val interior = GLES30.glGetUniformLocation(p, "uInterior")
         val tex = GLES30.glGetUniformLocation(p, "uTex")
+        val facade = GLES30.glGetUniformLocation(p, "uFacade")
         val shadowMap = GLES30.glGetUniformLocation(p, "uShadowMap")
         val shadowOn = GLES30.glGetUniformLocation(p, "uShadowOn")
         val shadowTexel = GLES30.glGetUniformLocation(p, "uShadowTexel")
@@ -408,6 +410,7 @@ class GameRenderer(
         st.add { texRoadOne = Textures.road(false) }
         st.add { texRoadTwo = Textures.road(true) }
         st.add { texBuilding = Textures.building() }
+        st.add { texFacades = Textures.facades() }
         st.add { texAtlas = Textures.atlas(context) }
         st.add { texGround = Textures.ground(world.env, 0); groundEnvLoaded = world.env }
         // 4. traffic
@@ -1939,6 +1942,7 @@ class GameRenderer(
         GLES30.glUniform1f(u.siren, if (!flick) 0.5f else if (sp < 0.5f) 1f else 0f)
         GLES30.glUniform1i(u.tex, 0)
         GLES30.glUniform1i(u.shadowMap, 1)
+        GLES30.glUniform1i(u.facade, 2)
         GLES30.glUniform1i(u.shadowOn, if (useShadows) 1 else 0)
         GLES30.glUniform1f(u.shadowTexel, 1f / shadowSize)
         GLES30.glUniform1i(u.shadowSoft, if (q >= 3) 1 else 0)
@@ -1979,6 +1983,8 @@ class GameRenderer(
 
         GLES30.glActiveTexture(GLES30.GL_TEXTURE1)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, shadowTex)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE2)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D_ARRAY, texFacades)
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
 
         // untextured opaque geometry

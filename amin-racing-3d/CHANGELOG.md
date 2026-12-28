@@ -3,6 +3,31 @@
 Players always see version **1.0.0**. Builds are told apart by `versionCode`. Internal release
 numbers appear only in git tags (`amin-racing-v<internal>`).
 
+## Build 12 — internal 3.1.0 (`amin-racing-v3.1.0`)
+
+### 🏙️ City: five kinds of buildings
+- Buildings no longer share one window pattern. Every building gets one of five facades (chosen by
+  its height and position, the same every time): **glass curtain wall** (tinted blue / bronze /
+  green towers), **office ribbon windows**, **brick** with white frames and stone sills,
+  **apartments with balconies and A/C units**, and the classic punched windows.
+- Floors now count from the street up, so no ground floor is cut in half any more.
+- One texture array, so this costs no extra draw calls.
+
+### 🚗 Cars
+- Every base car (and traffic sedans / taxis) now has **number plates** front and rear, in the
+  Iranian layout — yellow on taxis. They are placed automatically on each car's bumper with ray
+  probes, so they sit flush and never cover a lamp. (The race car has none, as on a real race car.)
+- Shark-fin roof antenna on the modern cars, a **third brake light** at the top of the rear window
+  on the sports car, sport sedan, SUV, hot hatch and electric GT.
+
+### 💬 Multiplayer
+- Quick-chat messages now pop up as a **speech bubble above the sender's car** for 4 s during
+  the match (as well as the message at the top of the screen).
+- Shorter quick-chat labels, so none of them is cut off on small phones any more.
+
+### Tools
+- CI: the emulator job may run 60 min (the v3 screenshot tour grew past 45 min).
+
 ## Build 11 — internal 3.0.0 (`amin-racing-v3.0.0`)
 
 ### 🌐 Online multiplayer — play with anyone over the internet
