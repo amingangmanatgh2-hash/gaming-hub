@@ -54,9 +54,11 @@ def main():
         if '--smoke-test' in sys.argv:
             from english_arena.games.catalog import GAMES
             for row in range(window.nav.count()):
+                print(f'SMOKE navigation: {window.nav.item(row).text()}', flush=True)
                 window.nav.setCurrentRow(row)
                 app.processEvents()
             for game in GAMES:
+                print(f'SMOKE game screen: {game["id"]}', flush=True)
                 window.start_game(game['id'])
                 app.processEvents()
             QTimer.singleShot(1200, app.quit)

@@ -14,7 +14,9 @@ class StartupTests(unittest.TestCase):
   with tempfile.TemporaryDirectory() as home:
    env=os.environ.copy();env['QT_QPA_PLATFORM']='offscreen';env['APPDATA']=home;env['HOME']=home
    proc=subprocess.run([sys.executable,str(Path(__file__).resolve().parents[2]/'desktop'/'main.py'),'--smoke-test'],capture_output=True,text=True,env=env,timeout=30)
-   self.assertEqual(proc.returncode,0,msg=proc.stdout+'\n'+proc.stderr)
+   details=' | '.join((proc.stdout+' '+proc.stderr).split())[:2500]
+   if proc.returncode:print('::error title=English Arena packaged UI smoke failed::'+details.replace('%','%25').replace('\r','%0D').replace('\n','%0A'))
+   self.assertEqual(proc.returncode,0,msg=details)
 
 class IdentityTests(unittest.TestCase):
  def test_supported_aliases_and_unicode(self):
