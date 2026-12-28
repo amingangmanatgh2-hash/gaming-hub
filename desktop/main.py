@@ -54,7 +54,7 @@ def main():
         if '--smoke-test' in sys.argv:
             from english_arena.games.catalog import GAMES
             for row in range(window.nav.count()):
-                print(f'SMOKE navigation: {window.nav.item(row).text()}', flush=True)
+                print(f'SMOKE navigation index: {row}', flush=True)
                 window.nav.setCurrentRow(row)
                 app.processEvents()
             for game in GAMES:
