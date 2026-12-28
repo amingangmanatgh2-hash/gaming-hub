@@ -48,11 +48,11 @@ class MpDebugBot(versionCode: Int, host: MpSession, numCars: Int) {
                         val k = if (d < v * dt) 1f else v * dt / d
                         x += dx * k; z += dz * k
                     } else if (m.course.count == 0 && t < 9f) {
-                        // v3.1: say hi once, so the chat bubble above this car shows up in the screenshots
-                        if (t >= 5.5f && t - dt < 5.5f) s.sendChat(0)
                         v = 9f
                         x -= sin(yaw) * v * dt; z -= cos(yaw) * v * dt
                     }
+                    // v3.1: say hi (twice), so the chat bubble above this car shows up in the screenshots
+                    if (m.course.count == 0 && ((t >= 5.5f && t - dt < 5.5f) || (t >= 16.5f && t - dt < 16.5f))) s.sendChat(0)
                     if (m.mode == MpProto.M_DRIFT) drift += 1500
                 }
                 m.updateLocal(x, z, yaw, v, 0f, if (v == 0f) MpProto.F_BRAKE else 0, if (m.mode == MpProto.M_TAXI) (t * 3).toLong() else drift, v * dt, dt)
