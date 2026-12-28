@@ -254,6 +254,8 @@ class MainWindow(QMainWindow):
   s=self.store.db.execute('SELECT * FROM students WHERE id=?',(self.student_select.currentData(),)).fetchone();return profile_for(s['name'],s['manual_amin'])
  def game_page(self):
   self.current_page_name='Game'
+  # Drop Python references before Qt destroys the previous game page and its child widgets.
+  self.student_select=None;self.game_class_select=None;self.difficulty=None
   if 'Game' in self.pages:self.stack.removeWidget(self.pages.pop('Game'))
   w,l=self.page(self.active_game['name'],self.active_game['desc']);self.pages['Game']=w
   c,cl=self.card('Session setup','Choose a class and student. Scores are saved against that learner and class.');row=QHBoxLayout();self.game_class_select=QComboBox();self.game_class_select.addItem('All classes',None)
