@@ -69,16 +69,65 @@ function wrangler(args, { allowFail = false } = {}) {
   }
 }
 
+/** فهرست پایگاه‌داده‌ها را از خروجی wrangler (JSON یا جدول متنی) بیرون می‌کشد */
+function parseDatabaseList(raw) {
+  const text = String(raw || "");
+  const start = text.indexOf("[");
+  const end = text.lastIndexOf("]");
+  if (start >= 0 && end > start) {
+    try {
+      const parsed = JSON.parse(text.slice(start, end + 1));
+      const list = Array.isArray(parsed) ? parsed : parsed?.result || [];
+      if (Array.isArray(list)) return list;
+    } catch {
+      /* به سراغ جدول متنی می‌رویم */
+    }
+  }
+  const found = [];
+  const uuidRe = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+  for (const line of text.split("\n")) {
+    const match = line.match(uuidRe);
+    if (!match) continue;
+    const uuid = match[0];
+    const rest = line.slice(line.indexOf(uuid) + uuid.length);
+    const nameMatch = rest.match(/([A-Za-z0-9._-]{3,})/);
+    if (nameMatch) found.push({ uuid, id: uuid, name: nameMatch[1] });
+  }
+  return found;
+}
+
+function listDatabases() {
+  try {
+    return { raw: wrangler(["d1", "list", "--json"]), error: null };
+  } catch (err) {
+    const raw = `${err?.stdout || ""}\n${err?.stderr || ""}`;
+    return { raw, error: raw };
+  }
+}
+
 /** پیدا کردن شناسهٔ پایگاه‌دادهٔ madrese-db، یا ساخت آن در صورت نبود */
 function ensureDatabase() {
   log("بررسی پایگاه‌دادهٔ D1 …");
-  let databases = [];
-  const raw = wrangler(["d1", "list", "--json"], { allowFail: true });
-  try {
-    const parsed = JSON.parse(raw);
-    databases = Array.isArray(parsed) ? parsed : parsed?.result || [];
-  } catch {
-    fail("خواندن فهرست D1 ناموفق بود. توکن باید دسترسی «D1: Edit» داشته باشد.");
+  const { raw, error } = listDatabases();
+  let databases = parseDatabaseList(raw);
+
+  if (!databases.length) {
+    // تلاش دوم بدون --json (ممکن است نسخهٔ wrangler خروجی متفاوت بدهد)
+    try {
+      const text = wrangler(["d1", "list"]);
+      databases = parseDatabaseList(text);
+      if (!databases.length) {
+        fail(
+          "فهرست پایگاه‌داده‌های D1 خوانده نشد.",
+          `خروجی ابزار: ${String(error || text).replace(/\s+/g, " ").slice(0, 280)}`,
+        );
+      }
+    } catch (err) {
+      fail(
+        "دسترسی به D1 برقرار نشد.",
+        `${String(err?.stderr || err?.message || err).replace(/\s+/g, " ").slice(0, 260)}`,
+      );
+    }
   }
 
   const found = databases.find((db) => db.name === DB_NAME);
@@ -90,7 +139,7 @@ function ensureDatabase() {
   log(`پایگاه‌دادهٔ ${DB_NAME} وجود ندارد؛ ساخته می‌شود (پلن رایگان).`);
   const created = wrangler(["d1", "create", DB_NAME]);
   const match = created.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
-  if (!match) fail("ساخت پایگاه‌داده انجام نشد.", created.slice(0, 400));
+  if (!match) fail("ساخت پایگاه‌داده انجام نشد.", created.slice(0, 300));
   return match[0];
 }
 
