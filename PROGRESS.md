@@ -11,12 +11,15 @@
 | فاز | موضوع | وضعیت |
 |---|---|---|
 | ۱ | احراز هویت، نقش‌ها، پنل مدیر کل و مدیر مدرسه | ✅ **کامل + ۳۵ تست سبز** |
-| ۲ | برنامهٔ هفتگی، زنگ‌ها، کلاس زنده (WebSocket)، جایگزین‌ها | ⏸ متوقف به درخواست کاربر — پیش‌نویس در commit `3a61ada` |
+| ۲ | برنامهٔ هفتگی، زنگ‌ها، کلاس زنده (WebSocket)، جایگزین‌ها | ✅ **کامل + ۲۰ تست تازه (مجموع ۶۵ سبز)** |
 | ۳ | فایل‌ها، ویدیو/صدا، نمایش‌دهنده‌ها، آپلود تکه‌ای | ⏳ شروع نشده |
 | ۴ | حضور و غیاب، تکالیف، آزمون، کارنامه، خروجی CSV/Excel | ⏳ شروع نشده |
 | ۵ | دستیار «توتو»، PWA، صیقل نهایی، آزمون بار ۳۷۲ کاربر | ⏳ شروع نشده |
 
-**استقرار: ✅ انجام شد.** نشانی زنده: **https://madrese.amin-ck.workers.dev**
+**استقرار فاز ۲: ✅ انجام شد** (اجرای سبز `Deploy Madrese` — تست ۶۵/۶۵، انتشار و بررسی سلامت نسخهٔ زنده).
+صفحهٔ تازه: **https://madrese.amin-ck.workers.dev/join** برای ورود دانش‌آموز با کد کلاس.
+
+**استقرار فاز ۱: ✅ انجام شد.** نشانی زنده: **https://madrese.amin-ck.workers.dev**
 گردش‌کار `Deploy Madrese` (run سبز) تست‌ها را اجرا کرد، پایگاه‌دادهٔ `madrese-db` را ساخت، طرح را اعمال کرد، Worker و Durable Object را منتشر کرد و سپس نسخهٔ زنده را بررسی کرد:
 `health=200 · setup/status=200 · setup page=200` و پاسخ `{"setupDone":false,"setupOpen":true}` یعنی مسیر راه‌اندازی هنوز دست‌نخورده و منتظر اولین ثبت‌نام است.
 
@@ -28,10 +31,10 @@
 - بازیابی امن از GitHub: گردش‌کار `Madrese — بازیابی مدیر کل` + `scripts/reset-super-admin.mjs`
   (توکن یک‌بارمصرف ۶۰ دقیقه‌ای، فقط هش در D1، حذف حساب قبلی فقط در لحظهٔ استفاده).
 
-### فاز ۲ متوقف شد
-کارهای نوشته‌شده (کلاس زنده/WebSocket، برنامه، دسترسی زنگ، curriculum) در commit
-`3a61ada` نگه داشته شده و در commit بعدی از درخت کاری برداشته شد. برای ادامه،
-`git show 3a61ada --stat` و سپس بازگرداندن همان فایل‌ها کافی است؛ هیچ‌کدام به `api.js` وصل نشده بودند.
+### فاز ۲ کامل شد (این نشست)
+پیش‌نویس `3a61ada` بازگردانده، به API وصل و با ۲۰ تست تازه پوشش داده شد.
+همچنین دو قلم که هنگام ادغام گم شده بودند برگردانده شدند: جدول `setup_recovery` و
+ایندکس `idx_one_super_admin` در `src/schema.js` (بدون آن‌ها مسیر بازیابی ۵۰۰ می‌داد).
 
 ---
 
@@ -69,6 +72,48 @@
 
 ---
 
+## ۲.۵ فاز ۲ — آنچه ساخته و تست شد
+
+### زمان و برنامه (سمت مدیر مدرسه)
+- `PUT /api/mgr/periods` — ۱ تا ۱۲ زنگ با اعتبارسنجی ساعت، ترتیب خودکار و رد هم‌پوشانی؛ حذف خانه‌های برنامه‌ای که زنگ‌شان حذف شده.
+- `POST /api/mgr/timetable` — چیدن درس/معلم در خانه‌های هفته؛ **تشخیص تعارض معلم** (`409 teacher_clash` همراه نام کلاس متضاد).
+- `GET /api/mgr/timetable?classId=`، `GET|POST /api/mgr/subjects`، `GET|POST|PATCH /api/mgr/classes` (کد کلاس ۶ نویسه‌ای یکتا، بدون نویسه‌های گمراه‌کننده).
+- جانشین روزانه (`/api/mgr/substitutions`) و مجوز ورود موقت (`/api/mgr/grants` + حذف مجوز).
+- تقویم: تهران UTC+3:30 بدون ساعت تابستانی، هفته از شنبه، تاریخ/ساعت شمسی در نمایش.
+
+### کنترل ورود معلم (همه سمت سرور)
+- `POST /api/class/:id/enter` سه مبنا دارد: `timetable` (زنگ خودش + مهلت `CLASS_GRACE_MINUTES`، پیش‌فرض ۱۰ دقیقه)، `manager` (مدیر مدرسه همیشه)، `grant` (مجوز موقت)، به‌علاوهٔ جانشینی همان روز.
+- توکن اتصال، HMAC-SHA256 با `WS_SECRET` است و در Query String می‌آید: `u,r,n,c,s,k,e`.
+- Durable Object توکن را مستقل بررسی می‌کند و برای اقدام‌های مدیریتی هر ۲ دقیقه دسترسی را از D1 بازبینی می‌کند.
+
+### کلاس زنده (`src/routes/classroom.js` + `src/do/school.js`)
+- WebSocket با Hibernation API: `ctx.acceptWebSocket(server, ["class:ID", "user:ID"])` — بدون مصرف DO در زمان بی‌کاری.
+- پیام‌ها: `{t:"msg",text,replyTo}` → `{t:"msg",m:{...}}`؛ تاریخچهٔ ۲۰۰ پیام آخر در SQLite همان DO.
+- اقدام‌ها: `lock` (قفل چت؛ دانش‌آموز نمی‌نویسد)، `pin`، `del` (متن پاک می‌شود، «حذف شد» می‌ماند)، `slow` (۵/۱۰/۳۰ ثانیه)، `hand`/`lower`/`clearHands`، `mute`/`kick`، `end`.
+- حضور (`presence`) از سوکت‌های زنده، پاسخ به پیام با پیش‌نمایش بدون افشای پیام حذف‌شده.
+- ضد اسپم: حداقل ۱٫۲ ثانیه بین دو پیام یک نفر (HTTP: ۳ ثانیه)، سقف ۱۰۰۰ نویسه، پیام بیش از ۴KB دور ریخته می‌شود.
+- پایان کلاس: `endRoom` هم اتاق DO را می‌بندد هم نشست `live_sessions` را در D1؛ ورود بعدی دانش‌آموز «در انتظار شروع» می‌شود و معلم کلاس تازه می‌سازد (قفل و حالت آهسته صفر می‌شوند). `setAlarm` پایان خودکار زنگ را هم می‌بندد.
+- جایگزین HTTP برای اینترنت ضعیف: `GET /api/class/:id/state`، `GET /api/class/:id/poll?cursor=`، `POST /api/class/:id/send`، `POST /api/class/:id/act` — کلاینت فقط وقتی WebSocket وصل نشد یا قطع شد به آن می‌رود و **هر ۳۰ ثانیه یک‌بار** پرس‌وجو می‌کند.
+
+### دانش‌آموز
+- `POST /api/join` (بدون نشست، با محدودیت نرخ IP): کد کلاس + نام ⇒ ساخت/یافتن دانش‌آموز، عضویت `pending`، نشست هفت‌روزه.
+- تأیید/رد توسط معلم یا مدیر: `POST /api/class/:id/members/:uid/decide`؛ تا تأیید نشدن، ورود ۴۰۳ با پیام «عضویت شما هنوز تأیید نشده است».
+- `GET /api/student/state` — کلاس‌های خودش با وضعیت عضویت و «کلاس زنده فعال».
+
+### رابط کاربری (فاز ۲)
+- `public/join.html` + صفحهٔ «ورود دانش‌آموز با کد کلاس» (بدون رمز و بدون شمارهٔ موبایل).
+- پنل مدیر مدرسه با تب‌های: نمای کلی، کلاس‌ها و درس‌ها (کد کلاس + تأیید اعضا)، برنامهٔ هفتگی (جدول ۷ روز × زنگ‌ها با ویرایش درجا و پیام تعارض)، زنگ‌ها (ویرایش ساعت‌ها)، مجوز ورود، معلمان.
+- پنل معلم: برنامهٔ امروز با دکمهٔ «ورود به کلاس» + جدول هفته + کلاس زنده.
+- پنل دانش‌آموز: فهرست کلاس‌ها، وضعیت تأیید، ورود به کلاس زنده.
+- کلاس زنده (`src/client/room.js`): پیام، پاسخ، سنجاق، حذف، قفل، حالت آهسته، دست بلند، حضور، تایمر پایان، نوار اعضا/تأیید، و پیام «کلاس تمام شد»؛ اگر WebSocket وصل نشد خودکار به حالت پشتیبان می‌رود و نشان می‌دهد.
+- بدون هیچ درخواست بیرونی؛ بستهٔ JS فاز ۲: **۶۷KB**، CSS: **۱۱KB** (فشرده).
+
+### تست‌های فاز ۲
+`tests/phase2.test.mjs` (۱۵ تست، API با WebSocket واقعی) + `tests/phase2-client.test.mjs` (۵ تست، رابط کاربری در jsdom روی همان سرور):
+برنامه و زنگ + تعارض معلم، ورود معلم بدون زنگ/در زنگ خودش/مدیر/با مجوز موقت، توکن جعلی، پیام دوطرفه، قفل چت، پاسخ/سنجاق/حذف/دست بلند، رد اقدام مدیریتی از دانش‌آموز، polling پشتیبان، پایان کلاس و بسته‌شدن سوکت‌ها، فرم /join، ذخیرهٔ زنگ‌ها و برنامه از UI، پنل معلم و ارسال پیام از UI، پنل دانش‌آموز و ورود به اتاق.
+
+---
+
 ## ۳. تصمیم‌های معماری (با دلیل)
 
 1. **پروژهٔ جدا از Worker فعلی مخزن.** این مخزن قبلاً `gaming-hub` (مدار) را در ریشه با `wrangler.toml` دارد. مدرسه در پوشهٔ `madrese/` با `wrangler.jsonc` خودش است تا هیچ‌چیز از پروژه‌های دیگر حساب (که با `madrese-` شروع نمی‌شوند) خوانده یا تغییر داده نشود.
@@ -99,15 +144,11 @@
 
 ---
 
-## ۵. گام بعدی (فاز ۲) — بدون بازسازی
+## ۵. گام بعدی (فاز ۳) — آماده برای شروع
 
-فایل‌های آماده برای توسعه:
-- `madrese/src/do/school.js` — همین‌جا WebSocket Hibernation (`ctx.acceptWebSocket`, `webSocketMessage`) و اتاق کلاس‌ها اضافه می‌شود.
-- `madrese/src/schema.js` — جدول‌های فاز ۲: `classes`, `subjects`, `periods`, `timetable`, `substitutes`, `class_members`, `join_requests`, `sessions_live`.
-- `madrese/src/routes/manager.js` — تعریف کلاس/درس/زنگ/برنامه + مجوز معلم.
-- UI: تب «برنامهٔ هفتگی» در پنل مدیر، صفحهٔ کلاس زنده برای معلم/دانش‌آموز، تقویم شمسی (هفته از شنبه).
-
-قواعد کلیدی فاز ۲: ورود معلم به کلاس فقط در زنگ خودش + مهلت مجاز، یا با اجازهٔ مدیر؛ محدودیت‌های کلاینت هرگز ملاک نیست؛ HTTP polling فقط پس از شکست WebSocket و حداقل هر ۳۰ ثانیه.
+- فایل‌ها و نمایش‌دهنده‌ها: PDF/PPT/تصویر/ویدیو/صدا، آپلود تکه‌ای قابل ادامه، ذخیرهٔ تکه‌ها در SQLite همان `SchoolDO` (جدول‌های `media` و `media_chunks` از قبل ساخته شده‌اند).
+- رسانهٔ دانش‌آموز فقط برای معلم؛ هرگز HTML/SVG اجرا نمی‌شود؛ حذف خودکار پس از ۱۴ روز (۷ روز اگر R2 نبود — که نیست).
+- در همین فاز کلاس زنده می‌تواند فایل هم نشان دهد (روی همان WebSocket یک پیام `{t:"file"}` اضافه می‌شود).
 
 تخمین مصرف فاز ۲ (۳۶۰ دانش‌آموز، ۱۲ کلاس هم‌زمان، ۵ ساعت): اگر هر دانش‌آموز در هر کلاس ~۵ پیام بفرستد و پیام‌های معلم پخش شوند، در بدترین حالت ~۳۵٬۰۰۰ درخواست Worker و ~۱۰۰٬۰۰۰ پیام WebSocket در روز → **زیر سهمیهٔ ۱۰۰٬۰۰۰**، ولی نزدیک مرز اگر کلاس‌ها زیاد شوند؛ در فاز ۵ با آزمون محلی دقیق می‌شود.
 
@@ -124,7 +165,7 @@
 مسیرهای انتشار برای دفعات بعد:
 1. **GitHub Actions**: افزودن `CLOUDFLARE_API_TOKEN` و `CLOUDFLARE_ACCOUNT_ID` به Secretهای مخزن → اجرای دستی گردش‌کار **Deploy Madrese** (هم تست می‌کند هم منتشر).
 2. **از روی دستگاه خودتان**: `cd madrese && node scripts/deploy.mjs` با همان دو متغیر محیطی.
-3. سپس `npx wrangler secret put SETUP_CODE --config wrangler.deploy.jsonc` و باز کردن `/setup`.
+3. سپس صفحهٔ `/setup` را باز کنید — اولین ثبت‌نام، مدیر کل می‌شود. (کلید `WS_SECRET` برای کلاس زنده خودکار ساخته می‌شود.)
 
 ---
 
@@ -144,12 +185,13 @@ madrese/wrangler.jsonc
 madrese/build.mjs
 madrese/src/index.js  api.js  schema.js  router.js
 madrese/src/lib/{crypto,http,auth,validate,users,audit}.js
-madrese/src/routes/{setup,auth,admin,manager}.js
+madrese/src/lib/{access,time,wsToken}.js
+madrese/src/routes/{setup,auth,admin,manager,curriculum,classroom}.js
 madrese/src/do/school.js
-madrese/src/client/{main.js,app.css,fonts.css,sw.js,icon.svg}
-madrese/public/{index,login,setup,activate,app,404}.html  manifest.webmanifest  _headers
-madrese/scripts/deploy.mjs
-madrese/tests/{harness.mjs,phase1.test.mjs}
+madrese/src/client/{main.js,room.js,app.css,fonts.css,sw.js,icon.svg}
+madrese/public/{index,login,join,setup,activate,app,404}.html  manifest.webmanifest  _headers
+madrese/scripts/{deploy,reset-super-admin}.mjs
+madrese/tests/{harness.mjs,phase1,setup-atomic,recovery,phase2,phase2-client}.test.mjs
 ```
 
 **بازگشت سریع به کار:** `cd madrese && npm ci && cp .dev.vars.example .dev.vars && npm run dev` سپس `npm test`.
