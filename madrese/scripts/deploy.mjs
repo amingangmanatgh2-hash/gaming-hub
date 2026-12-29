@@ -28,13 +28,22 @@ function log(message) {
   console.log(`[madrese] ${message}`);
 }
 
+/** حذف نویسه‌های خارج از محدودهٔ BMP (ایموجی‌های خروجی wrangler لاگ گیت‌هاب را می‌شکنند) */
+function sanitize(text) {
+  return String(text || "")
+    .replace(/[\u0000-\u0008\u000b-\u001f]/g, " ")
+    .replace(/[\u{10000}-\u{10FFFF}]/gu, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function fail(message, hint) {
   // ::error:: یک «annotation» در GitHub Actions می‌سازد تا پیام خطا حتی وقتی
   // دسترسی به فایل لاگ نیست، از طریق API خوانده شود.
-  const text = `[madrese] ${message}${hint ? " — " + String(hint).replace(/\s+/g, " ").slice(0, 300) : ""}`;
+  const text = sanitize(`[madrese] ${message}${hint ? " — " + hint : ""}`).slice(0, 900);
   console.error(`[madrese] ✖ ${message}`);
   if (hint) console.error(`[madrese]   ${hint}`);
-  console.error(`::error::${text.slice(0, 900)}`);
+  console.error(`::error::${text}`);
   process.exit(1);
 }
 
@@ -63,7 +72,7 @@ function wrangler(args, { allowFail = false } = {}) {
     return out;
   } catch (err) {
     if (allowFail) return err.stdout?.toString() || "";
-    const stderr = err.stderr?.toString() || err.message;
+    const stderr = sanitize(err.stderr?.toString() || err.message);
     // هرگز خروجی حاوی توکن را کامل چاپ نمی‌کنیم؛ فقط خط پیام.
     fail(`دستور wrangler ${args[0]} شکست خورد.`, stderr.split("\n").slice(0, 6).join("\n"));
   }
@@ -119,13 +128,13 @@ function ensureDatabase() {
       if (!databases.length) {
         fail(
           "فهرست پایگاه‌داده‌های D1 خوانده نشد.",
-          `خروجی ابزار: ${String(error || text).replace(/\s+/g, " ").slice(0, 280)}`,
+          `خروجی ابزار: ${sanitize(error || text).slice(0, 280)}`,
         );
       }
     } catch (err) {
       fail(
         "دسترسی به D1 برقرار نشد.",
-        `${String(err?.stderr || err?.message || err).replace(/\s+/g, " ").slice(0, 260)}`,
+        `${sanitize(err?.stderr || err?.message || err).slice(0, 260)}`,
       );
     }
   }
