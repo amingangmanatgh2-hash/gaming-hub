@@ -577,3 +577,253 @@ footer.foot {
     transition-duration: 0.001ms !important;
   }
 }
+
+/* ───────────── فاز ۲: کلاس زنده، برنامهٔ هفتگی، زنگ‌ها ───────────── */
+
+.room {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.room .card-head {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.room-log {
+  min-height: 220px;
+  max-height: 52vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  background: var(--bg-soft);
+  border-radius: var(--radius);
+  scroll-behavior: smooth;
+}
+
+.msg {
+  max-width: min(78%, 520px);
+  align-self: flex-start;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px 12px 12px 4px;
+  padding: 8px 10px;
+}
+
+.msg.mine {
+  align-self: flex-end;
+  background: var(--brand-soft);
+  border-color: transparent;
+  border-radius: 12px 12px 4px 12px;
+}
+
+.msg.pinned {
+  outline: 2px solid var(--warn);
+}
+
+.msg-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.msg-name {
+  font-weight: 600;
+}
+
+.msg-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.msg-reply {
+  border-inline-start: 3px solid var(--brand);
+  padding-inline-start: 6px;
+  margin-block: 4px;
+  font-size: 12px;
+  color: var(--muted);
+  display: flex;
+  gap: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.msg-reply-name {
+  font-weight: 600;
+}
+
+.msg-actions {
+  display: flex;
+  gap: 10px;
+  margin-block-start: 4px;
+  font-size: 12px;
+}
+
+.link-btn {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--brand);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.link-btn.danger {
+  color: var(--danger);
+}
+
+.room-composer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.composer-row {
+  display: flex;
+  gap: 8px;
+}
+
+.composer-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  color: inherit;
+  font: inherit;
+}
+
+.room-bar {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.room-pin,
+.room-note,
+.room-hands {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+
+.room-pin {
+  background: var(--warn-soft);
+  color: var(--warn);
+  border-radius: 10px;
+  padding: 6px 10px;
+}
+
+.room-hands {
+  background: var(--bg-soft);
+  border-radius: 10px;
+  padding: 6px 10px;
+}
+
+.reply-box {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  background: var(--bg-soft);
+  border-radius: 10px;
+  padding: 6px 10px;
+}
+
+.periods {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.period-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.period-row input[type="time"] {
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  color: inherit;
+  font: inherit;
+  direction: ltr;
+}
+
+.table-wrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+table.tt {
+  border-collapse: collapse;
+  width: 100%;
+  min-width: 620px;
+  font-size: 13px;
+}
+
+table.tt th,
+table.tt td {
+  border: 1px solid var(--line);
+  padding: 6px;
+  text-align: center;
+  vertical-align: middle;
+}
+
+table.tt thead th {
+  background: var(--bg-soft);
+  font-weight: 600;
+}
+
+table.tt .tt-day {
+  background: var(--bg-soft);
+  white-space: nowrap;
+}
+
+.tt-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: center;
+  width: 100%;
+  min-height: 46px;
+  justify-content: center;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.tt-cell.filled {
+  background: var(--brand-soft);
+}
+
+.tt-cell:hover,
+.tt-cell:focus-visible {
+  outline: 2px solid var(--brand);
+}
+
+.hidden {
+  display: none !important;
+}
+
+.inline-form {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+}

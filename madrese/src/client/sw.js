@@ -12,6 +12,7 @@ const PRECACHE = [
   "/login",
   "/activate",
   "/app",
+  "/join",
   "/assets/app.css",
   "/assets/app.js",
   "/assets/fonts/arabic-400-normal.woff2",

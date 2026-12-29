@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>ورود دانش‌آموز با کد کلاس | مدرسه</title>
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#12704f" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/assets/icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/assets/app.css" />
+    <script src="/assets/app.js" defer></script>
+  </head>
+  <body data-page="join">
+    <div class="topbar">
+      <a class="brand" href="/" style="text-decoration: none; color: inherit"><span class="logo" aria-hidden="true">م</span> مدرسه</a>
+      <button class="btn btn-sm btn-ghost" id="theme-btn" type="button" aria-label="تغییر حالت روشن/تاریک">🌙</button>
+    </div>
+
+    <main class="shell" style="max-width: 460px">
+      <div class="card">
+        <h1>ورود به کلاس</h1>
+        <p class="small muted">کد کلاس را از معلم بگیرید، نام و نام خانوادگی خودتان را بنویسید. نام کاربری و رمز لازم نیست.</p>
+        <div class="alert hidden" id="join-alert" role="alert"></div>
+        <form id="join-form" autocomplete="off">
+          <div class="field">
+            <label for="class-code">کد کلاس</label>
+            <input id="class-code" name="classCode" dir="ltr" required minlength="4" maxlength="12" autocapitalize="characters" spellcheck="false" placeholder="AB12CD" />
+          </div>
+          <div class="field">
+            <label for="student-name">نام و نام خانوادگی</label>
+            <input id="student-name" name="name" required minlength="2" maxlength="40" placeholder="سارا احمدی" />
+          </div>
+          <button class="btn btn-primary btn-block" type="submit">ورود به کلاس</button>
+        </form>
+        <p class="small muted" style="margin-block-start: 12px">
+          پس از ثبت نام، معلم شما را تأیید می‌کند و بعد وارد کلاس زنده می‌شوید.
+          <a href="/login">ورود مدیر و معلم</a>
+        </p>
+      </div>
+      <footer class="foot"><a href="/">بازگشت به صفحهٔ اصلی</a></footer>
+    </main>
+  </body>
+</html>
