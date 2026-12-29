@@ -47,13 +47,37 @@ function fail(message, hint) {
   process.exit(1);
 }
 
-const apiToken = process.env.CF_API_TOKEN || process.env.CLOUDFLARE_API_TOKEN;
-const accountId = process.env.CF_ACCOUNT_ID || process.env.CLOUDFLARE_ACCOUNT_ID;
+/** پاک‌سازی مقدار Secret: فاصله/خط جدید، گیومه و پیشوند «NAME=» را حذف می‌کند */
+function normalizeCredential(value) {
+  let v = String(value || "").trim();
+  v = v.replace(/^[A-Za-z_][A-Za-z0-9_]*\s*=\s*/, "");
+  v = v.replace(/^["'`]+|["'`]+$/g, "");
+  return v.replace(/\s+/g, "");
+}
+
+const apiToken = normalizeCredential(process.env.CF_API_TOKEN || process.env.CLOUDFLARE_API_TOKEN);
+const accountId = normalizeCredential(process.env.CF_ACCOUNT_ID || process.env.CLOUDFLARE_ACCOUNT_ID);
 
 if (!apiToken || !accountId) {
   fail(
     "CF_API_TOKEN و CF_ACCOUNT_ID در محیط تنظیم نشده‌اند.",
     "این‌ها را به‌صورت Secret در GitHub Actions یا متغیر محیطی روی دستگاه خود قرار دهید (هرگز در فایل مخزن ننویسید).",
+  );
+}
+
+// اعتبارسنجی بدون افشای مقدار: فقط طول و نویسه‌های غیرمجاز گزارش می‌شود.
+if (!/^[0-9a-f]{32}$/i.test(accountId)) {
+  const bad = [...new Set(accountId.replace(/[0-9a-f]/gi, "").split(""))].join("");
+  fail(
+    "CF_ACCOUNT_ID معتبر نیست.",
+    `باید ۳۲ نویسهٔ هگز باشد؛ طول فعلی ${accountId.length}` +
+      (bad ? ` و نویسه‌های غیرمجاز: ${sanitize(bad).slice(0, 20)}` : ""),
+  );
+}
+if (apiToken.length < 30 || !/^[A-Za-z0-9_-]+$/.test(apiToken)) {
+  fail(
+    "CF_API_TOKEN معتبر نیست.",
+    `طول فعلی ${apiToken.length}؛ توکن Cloudflare باید بیش از ۳۰ نویسه و فقط حرف/عدد/-/_ باشد.`,
   );
 }
 
