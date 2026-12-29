@@ -98,7 +98,8 @@ object City {
     const val K_SHOPFRONT = 23  // shop windows + awning, tint = awning colour
     const val K_PLANTER = 24
     const val K_SHELTER = 25
-    const val NUM_KINDS = 26
+    const val K_CAMERA = 26     // v3.3 speed camera: pole on the kerb, arm over the road
+    const val NUM_KINDS = 27
 
     private val TOWER_TINTS = arrayOf(floatArrayOf(0.62f, 0.72f, 0.86f), floatArrayOf(0.78f, 0.8f, 0.84f), floatArrayOf(0.5f, 0.62f, 0.7f),
         floatArrayOf(0.86f, 0.8f, 0.7f), floatArrayOf(0.58f, 0.66f, 0.62f))
@@ -112,6 +113,12 @@ object City {
     val outerProps = ArrayList<Prop>()
     /** points of interest (x, z, type D_*) used by the map and interactions */
     val pois = ArrayList<FloatArray>()
+    /**
+     * v3.3 speed cameras: (poleX, poleZ, axis, lineCoord, lineHalf, along).
+     * axis 0 = the road runs north-south (x = lineCoord), 1 = east-west (z = lineCoord);
+     * a car "passes" the camera when its along-coordinate (z or x) crosses `along` on that road.
+     */
+    val speedCams = ArrayList<FloatArray>()
 
     private var seed = 1234567
     private fun rnd(): Float { seed = seed * 1103515245 + 12345; return ((seed ushr 8) and 0xFFFF) / 65536f }
@@ -146,6 +153,27 @@ object City {
         populateStreets()
         populateOutside()
         decorate()
+        placeSpeedCams()
+    }
+
+    /** v3.3: eight speed cameras on the long straights (ring highway, the avenue and two inner streets). */
+    private fun placeSpeedCams() {
+        // (axis, line, block index along the road, side of the road the pole stands on)
+        val spots = arrayOf(intArrayOf(0, 0, 2, 1), intArrayOf(0, N, 6, -1), intArrayOf(1, 0, 1, 1), intArrayOf(1, N, 8, -1),
+            intArrayOf(0, AVENUE, 3, 1), intArrayOf(1, AVENUE, 2, -1), intArrayOf(0, 3, 7, -1), intArrayOf(1, 7, 5, 1))
+        for (s in spots) {
+            val axis = s[0]; val line = s[1]; val side = s[3].toFloat()
+            val lc = lineCoord(line); val half = lineHalf(line)
+            // mid-block, nudged away from the street lamps on that kerb
+            val along = (s[2] + 0.5f) * P - side * 9f
+            val across = lc + side * (half + 1.0f)
+            val px = if (axis == 0) across else along
+            val pz = if (axis == 0) along else across
+            // the model's arm points along local +x; turn it towards the road
+            val yaw = if (axis == 0) (if (side > 0) 3.1416f else 0f) else (if (side > 0) 1.5708f else -1.5708f)
+            outerProps.add(Prop(K_CAMERA, px, pz, yaw, 1f, 1f, 1f))
+            speedCams.add(floatArrayOf(px, pz, axis.toFloat(), lc, half, along))
+        }
     }
 
     /** v3: roofs, rooftop clutter, tower crowns, shop fronts, street trees, planters and bus shelters. */

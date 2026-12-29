@@ -156,6 +156,8 @@ class HudView(context: Context, private val world: World, private val input: Inp
     private var subStart = 0L
     private var lastPaySeq = -1
     private var lastDistrictSeq = -1
+    private var lastCamSeq = -1
+    private var camFlashUntil = 0L
     private var lastCityTaxiState = -1
     private val pCard = Paint(Paint.ANTI_ALIAS_FLAG)
     private val sWeather = Array(GameData.weatherNames.size) { context.getString(GameData.weatherNames[it]) }
@@ -1787,6 +1789,25 @@ class HudView(context: Context, private val world: World, private val input: Inp
                 showMessage(m + "  " + "★".repeat(stars) + "☆".repeat(5 - stars), 3600)
             }
             lastPaySeq = world.hudPayoutSeq
+        }
+        // v3.3 speed camera
+        if (world.hudCamSeq != lastCamSeq) {
+            if (lastCamSeq != -1) {
+                val kmh = world.hudCamKmh
+                var m = t2("📸 دوربین سرعت: ", "📸 Speed camera: ") + Lang.num(kmh) + t2(" کیلومتر", " km/h")
+                if (world.hudCamRecord) m += if (world.hudCamPrev > 0) t2("  رکورد جدید! (قبلی " + Lang.num(world.hudCamPrev) + ")", "  New record! (was " + world.hudCamPrev + ")")
+                    else t2("  رکورد ثبت شد", "  Record set")
+                else m += t2("  رکورد: ", "  Best: ") + Lang.num(world.hudCamPrev)
+                if (world.hudCamCoins > 0) m += "  +" + Lang.num(world.hudCamCoins) + " ●"
+                showMessage(m, 3200)
+                camFlashUntil = now + 260
+            }
+            lastCamSeq = world.hudCamSeq
+        }
+        if (now < camFlashUntil) {
+            pFill.color = Ui.withAlpha(0xFFFFFFFF.toInt(), ((camFlashUntil - now) * 150 / 260).toInt().coerceIn(0, 150))
+            canvas.drawRect(0f, 0f, w, h, pFill)
+            invalidate()
         }
         val ts = sim.taxiState
         if (ts != lastCityTaxiState) {

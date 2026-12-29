@@ -136,6 +136,23 @@ class CityMapPainter(private val density: Float) {
                 cv.drawCircle(qx, qz, 4.6f * density, p)
             }
         }
+        // v3.3 speed cameras (Free Roam): a small orange camera badge on the road
+        if (w.speedCamsOn) {
+            for (c in City.speedCams) {
+                val vertical = c[2] < 0.5f
+                val qx = sx(if (vertical) c[3] else c[5]); val qz = sy(if (vertical) c[5] else c[3])
+                val rr = (if (labels) 8f else 4.2f) * density
+                p.color = 0xEE0B0F1C.toInt(); cv.drawCircle(qx, qz, rr + 1.6f * density, p)
+                p.color = 0xFFFF9F1C.toInt(); cv.drawCircle(qx, qz, rr, p)
+                if (labels) {
+                    tp.textSize = 10f * density; tp.color = 0xFF0B0F1C.toInt()
+                    cv.save(); cv.translate(qx, qz)
+                    if (headingUp) cv.rotate(-Math.toDegrees(heading.toDouble()).toFloat())
+                    cv.drawText("📸", 0f, 3.6f * density, tp)
+                    cv.restore()
+                }
+            }
+        }
         // points of interest
         if (labels) {
             for (poi in City.pois) {

@@ -111,6 +111,8 @@ interface GameListener {
     fun onHardBrake(strength: Float) {}
     /** a taxi passenger paid [coins] with a [stars] rating */
     fun onTaxiFare(coins: Int, stars: Int) {}
+    /** v3.3: a new personal record at speed camera [cam] */
+    fun onSpeedCamRecord(cam: Int, kmh: Int) {}
 }
 
 /**
@@ -1800,6 +1802,19 @@ class World(private val input: InputState) {
     @Volatile var hudPayoutSeq = 0
     @Volatile var hudCityDistrict = 0
     @Volatile var hudCityDistrictSeq = 0
+    // v3.3 speed cameras (Free Roam in the city, single player)
+    /** best km/h per camera from the save (set by the activity before startRace) */
+    var camBest = IntArray(8)
+    var camCoins = 0; private set
+    var camShots = 0; private set
+    private val camPrevAlong = FloatArray(8) { Float.NaN }
+    private val camCool = FloatArray(8)
+    val speedCamsOn: Boolean get() = isCity && mode == GameData.MODE_FREE && mp == null
+    @Volatile var hudCamSeq = 0
+    @Volatile var hudCamKmh = 0
+    @Volatile var hudCamCoins = 0
+    @Volatile var hudCamRecord = false
+    @Volatile var hudCamPrev = 0
 
     /** local multiplayer match (set by the activity before startRace, null for single player) */
     @Volatile var mp: com.amin.racing3d.net.MpMatch? = null
@@ -1820,6 +1835,7 @@ class World(private val input: InputState) {
         city.taxiEnabled = mode == GameData.MODE_TAXI
         city.fightEnabled = (mode == GameData.MODE_FREE || mode == GameData.MODE_TAXI) && mp == null
         fightCoins = 0; fightKos = 0
+        camCoins = 0; camShots = 0; camPrevAlong.fill(Float.NaN); camCool.fill(0f)
         city.careerRides = taxiCareerRides
         // start on Central Boulevard heading north into downtown
         val m = mp
@@ -1946,6 +1962,7 @@ class World(private val input: InputState) {
         if (racing && !mpWait) driftScoring(dt)
         taxiCoins = city.earned
         cityFightEvents()
+        if (speedCamsOn) speedCams(dt, racing)
         if (m != null) {
             val odoD = (city.odometer - mpLastOdo).coerceIn(0f, 20f)
             mpLastOdo = city.odometer
@@ -2349,6 +2366,13 @@ class World(private val input: InputState) {
         if (mode != GameData.MODE_FREE || state != STATE_RACING || onFoot) return
         speed = 0f; vx = 0f
         toggleDoor()
+    }
+
+    /** debug/demo builds: roll the car towards the avenue speed camera at ~120 km/h */
+    fun debugSpeedCam() {
+        if (!speedCamsOn || state != STATE_RACING || city.onFoot) return
+        val c = City.speedCams.getOrNull(4) ?: return
+        city.debugPlace(c[3] + City.laneOffset(City.AVENUE, 0), c[5] + 40f, 0f, 33.5f)
     }
 
     /** demo: thugs right away (street fight screenshots) */
@@ -2903,9 +2927,41 @@ class World(private val input: InputState) {
         hudGoonHp = best; hudGoonBoss = boss
     }
 
+    /** v3.3: flash + coins when the car crosses a speed camera's line on its road. */
+    private fun speedCams(dt: Float, racing: Boolean) {
+        val cams = City.speedCams
+        for (k in cams.indices) {
+            if (k >= camPrevAlong.size) break
+            val c = cams[k]
+            camCool[k] = max(0f, camCool[k] - dt)
+            val vertical = c[2] < 0.5f
+            val along = if (vertical) city.z else city.x
+            val lateral = if (vertical) city.x - c[3] else city.z - c[3]
+            val rel = along - c[5]
+            val prev = camPrevAlong[k]
+            camPrevAlong[k] = if (onFoot || abs(lateral) > c[4] + 1.5f) Float.NaN else rel
+            if (prev.isNaN() || onFoot || !racing || camCool[k] > 0f) continue
+            if (abs(lateral) > c[4] + 1.5f || (prev < 0f) == (rel < 0f) || abs(rel - prev) > 25f) continue
+            camCool[k] = 4f
+            val kmh = (abs(city.speed) * 3.6f).toInt()
+            if (kmh < 40) continue
+            camShots++
+            val old = camBest[k]
+            val record = kmh > old
+            var coins = ((kmh - 60) / 2).coerceAtLeast(0)
+            if (record && old > 0) coins += 100
+            if (record) { camBest[k] = kmh; listener?.onSpeedCamRecord(k, kmh) }
+            camCoins += coins
+            hudCamKmh = kmh; hudCamCoins = coins; hudCamRecord = record; hudCamPrev = old
+            hudCamSeq++
+            audio?.trigger(AudioEngine.SFX_SHUTTER)
+            if (coins > 0) audio?.trigger(AudioEngine.SFX_COIN)
+        }
+    }
+
     /** Coins awarded for the finished run. */
     fun coinsEarned(): Int {
-        val base = coinsCollected * COIN_VALUE + taxiCoins + fightCoins
+        val base = coinsCollected * COIN_VALUE + taxiCoins + fightCoins + camCoins
         return when (mode) {
             GameData.MODE_STREET -> base + (if (success) intArrayOf(0, 1500, 800, 400, 150)[position.coerceIn(1, 4)] else 0) + (distance / 20f).toInt()
             // v2.1: drift points are ~10× the old scale; the coin rate per medal stays the same

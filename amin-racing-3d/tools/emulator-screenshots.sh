@@ -320,6 +320,15 @@ shot 91-city-v3-day-high
 sleep 6
 shot 92-city-v3-day-high-later
 alive city-v3 || exit 1
+# v3.3 speed cameras: the car is rolled past the avenue camera every 5 s (one of the two shots catches the flash)
+demo 16 --es demo speedcam --ei mode 8 --ei env 0 --ei tod 0 --ei weather 0 --ei car 0 --ei gfx 2 --ez autogas true --ei control 1 --ei after 2500
+shot 93-speed-camera
+sleep 2
+shot 94-speed-camera-later
+alive speedcam || exit 1
+demo 30 --es demo phone --ei app 1 --ei stage 2 --ei mode 8 --ei env 0 --ei tod 0 --ei car 0 --ei gfx 2 --ez autogas true --ei control 1 --ei after 1800
+shot 95-phone-map-speed-cameras
+alive speedcam-map || exit 1
 
 # ---------------------------------------------------------------- English UI (fresh launch)
 adb shell am force-stop "$PKG"

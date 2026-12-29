@@ -1974,6 +1974,43 @@ object Models {
     }
 
     /** Bus shelter facing +X: roof, back panel, bench and a lit advert board. */
+    /** v3.3 speed camera: kerbside pole, arm over the road along +x, a box camera watching both ways. */
+    fun speedCamera(): Mesh {
+        val b = MeshBuilder()
+        // pole + base
+        b.color(0xFF3A3F46.toInt(), 0f, 0, 0.5f)
+        b.box(0f, 0.12f, 0f, 0.42f, 0.24f, 0.42f)
+        b.color(0xFF9AA1A8.toInt(), 0f, 0, 0.7f)
+        b.cylinderY(0f, 0.2f, 0f, 0.1f, 0.08f, 5.5f, 8)
+        b.box(1.3f, 5.55f, 0f, 2.7f, 0.12f, 0.12f)
+        b.box(0.55f, 5.25f, 0f, 1.0f, 0.06f, 0.06f)
+        // camera housing (yellow body, dark hood, a lens and a red "armed" LED at each end)
+        b.color(0xFFF2C21B.toInt(), 0f, 0, 0.5f)
+        b.box(2.45f, 5.2f, 0f, 0.46f, 0.42f, 0.86f)
+        b.color(0xFF22262B.toInt(), 0f, 0, 0.7f)
+        b.box(2.45f, 5.45f, 0f, 0.56f, 0.07f, 1.0f)
+        b.box(2.45f, 5.48f, 0f, 0.1f, 0.14f, 0.1f)
+        for (e in floatArrayOf(-1f, 1f)) {
+            b.color(0xFF101215.toInt(), 0f, 0, 0.95f)
+            b.box(2.45f, 5.18f, e * 0.44f, 0.3f, 0.26f, 0.04f)
+            b.color(0xFF2F6BA8.toInt(), 0f, 0, 1f)
+            b.box(2.45f, 5.18f, e * 0.455f, 0.16f, 0.14f, 0.03f)
+            b.color(0xFFFF2A20.toInt(), 0f, 5, 0.6f)
+            b.box(2.62f, 5.34f, e * 0.45f, 0.05f, 0.05f, 0.03f)
+        }
+        // blue "speed camera" plate on the pole, readable from both directions
+        b.color(0xFF1F4FA8.toInt(), 0f, 0, 0.4f)
+        b.box(0f, 2.9f, 0f, 0.82f, 0.82f, 0.05f)
+        b.color(0xFFF4F6F8.toInt(), 0f, 0, 0.3f)
+        for (e in floatArrayOf(-1f, 1f)) {
+            b.box(0f, 2.86f, e * 0.03f, 0.48f, 0.3f, 0.012f)
+            b.box(-0.08f, 3.05f, e * 0.03f, 0.16f, 0.08f, 0.012f)
+        }
+        b.color(0xFF1F4FA8.toInt(), 0f, 0, 0.4f)
+        for (e in floatArrayOf(-1f, 1f)) b.box(0f, 2.86f, e * 0.037f, 0.16f, 0.16f, 0.008f)
+        return b.build()
+    }
+
     fun busShelter(): Mesh {
         val b = MeshBuilder()
         b.color(0xFF4B525C.toInt(), 0f, 0, 0.6f)

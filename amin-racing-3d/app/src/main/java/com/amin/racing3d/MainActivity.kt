@@ -435,6 +435,11 @@ class MainActivity : Activity(), GameHost, GameListener, RendererCallbacks, HudV
                 if (stage > 0) whenRacing(800) { glView.queueEvent { world.debugTaxi(stage) } }
                 whenRacing(i.getIntExtra("after", 3500).toLong()) { openPhone(app) }
             }
+            "speedcam" -> {
+                startRace()
+                val after = i.getIntExtra("after", 3000).toLong()
+                for (k in 0 until 8) whenRacing(after + k * 5000L) { glView.queueEvent { world.debugSpeedCam() } }
+            }
             "photo" -> {
                 startRace()
                 whenRacing(i.getIntExtra("after", 800).toLong()) { glView.queueEvent { world.debugExitCar() } }
@@ -821,6 +826,7 @@ class MainActivity : Activity(), GameHost, GameListener, RendererCallbacks, HudV
             world.flameStyle = cus[GameData.CUS_FLAME]
             world.taxiInEndless = save.prefInt("taxi_endless", 1) == 1
             world.taxiCareerRides = save.prefInt("stat_taxi_rides")
+            world.camBest = IntArray(8) { save.prefInt("cam_best_$it") }
             world.mp = mp
             world.startRace(cfg)
             renderer.resetTiming()
@@ -1281,6 +1287,10 @@ class MainActivity : Activity(), GameHost, GameListener, RendererCallbacks, HudV
     // ================================================================= GameListener (GL thread)
     override fun onNearMiss(points: Int, combo: Int, oncoming: Boolean) {
         handler.post { vibrate(18, 70) }
+    }
+
+    override fun onSpeedCamRecord(cam: Int, kmh: Int) {
+        handler.post { if (kmh > save.prefInt("cam_best_$cam")) save.putPrefInt("cam_best_$cam", kmh) }
     }
 
     override fun onTaxiFare(coins: Int, stars: Int) {

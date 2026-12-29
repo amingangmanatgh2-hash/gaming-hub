@@ -66,6 +66,13 @@ class CitySim {
         time = 0f
     }
 
+    /** debug/demo builds: put the car at (px, pz) heading [pyaw], already rolling at [v] m/s */
+    fun debugPlace(px: Float, pz: Float, pyaw: Float, v: Float) {
+        if (onFoot) return
+        x = px; z = pz; yaw = pyaw; yawRate = 0f; slip = 0f; drifting = false
+        vx = -sin(pyaw) * v; vz = -cos(pyaw) * v; speed = v
+    }
+
     // ------------------------------------------------------------------ main step
     /**
      * steer -1..1 (+ = right), throttle/brake 0..1 (already ramped by World), hand = handbrake,

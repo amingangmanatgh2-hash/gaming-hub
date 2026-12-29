@@ -137,6 +137,19 @@ fun main(args: Array<String>) {
             render(caps, 200f, 6f, 2.6f, 0xFF3060A0.toInt(), File(out, "$name-rear.png")); tiles.add(lastImage.copyOf())
             continue
         }
+        // "prop.speedCamera": any no-arg Models function returning a Mesh (street furniture), centred and framed
+        if (name.startsWith("prop.")) {
+            Models::class.java.getMethod(name.substringAfter('.')).invoke(Models)
+            var y0 = Float.MAX_VALUE; var y1 = -Float.MAX_VALUE
+            for (c in caps) for (k in 0 until c.n) { val y = c.v[k * 14 + 1]; y0 = minOf(y0, y); y1 = maxOf(y1, y) }
+            val mid = (y0 + y1) / 2 - 0.6f
+            for (c in caps) for (k in 0 until c.n) c.v[k * 14 + 1] -= mid
+            val dist = (y1 - y0) * 1.5f + 1f
+            render(caps, 35f, 10f, dist, PAINT, File(out, "$name-front.png")); tiles.add(lastImage.copyOf())
+            render(caps, 215f, 10f, dist, PAINT, File(out, "$name-rear.png")); tiles.add(lastImage.copyOf())
+            render(caps, 90f, 4f, dist, PAINT, File(out, "$name-side.png")); tiles.add(lastImage.copyOf())
+            continue
+        }
         val m = when {
             name.startsWith("IranianModels.") -> com.amin.racing3d.render.IranianModels::class.java.getMethod(name.substringAfter('.')).invoke(com.amin.racing3d.render.IranianModels)
             name.startsWith("Mythic.") -> com.amin.racing3d.render.MythicModels.build(name.substringAfter('.').toInt())

@@ -1109,6 +1109,7 @@ class GameRenderer(
     private lateinit var cShop: InstanceBatch
     private lateinit var cPlanter: InstanceBatch
     private lateinit var cShelter: InstanceBatch
+    private lateinit var cCamera: InstanceBatch
     private lateinit var cityProps: Array<InstanceBatch>
     private lateinit var cityCasters: Array<InstanceBatch>
     private var cityFillX = 1e9f
@@ -1150,10 +1151,11 @@ class GameRenderer(
         cRoofTank = InstanceBatch(Models.roofTanks(), cap(City.K_ROOFUNIT)); cSpire = InstanceBatch(Models.spire(), cap(City.K_SPIRE))
         cShop = InstanceBatch(Models.shopFront(), cap(City.K_SHOPFRONT)); cPlanter = InstanceBatch(Models.planter(), cap(City.K_PLANTER))
         cShelter = InstanceBatch(Models.busShelter(), cap(City.K_SHELTER))
+        cCamera = InstanceBatch(Models.speedCamera(), cap(City.K_CAMERA))
         cityProps = arrayOf(cBuilding, cHouse1, cHouse2, cWarehouse, cTank, cChimney, cTree, cPine, cBush, cLamp, cTLight,
-            cBench, cRock, cGas, cDealer, cParking, cGarage, cPond, cParapet, cRoofAc, cRoofTank, cSpire, cShop, cPlanter, cShelter)
+            cBench, cRock, cGas, cDealer, cParking, cGarage, cPond, cParapet, cRoofAc, cRoofTank, cSpire, cShop, cPlanter, cShelter, cCamera)
         cityCasters = arrayOf(cBuilding, cHouse1, cHouse2, cWarehouse, cTank, cChimney, cTree, cPine, cLamp, cTLight,
-            cGas, cDealer, cGarage, cBridge, cTunnel, cSpire, cShelter, cRoofTank)
+            cGas, cDealer, cGarage, cBridge, cTunnel, cSpire, cShelter, cRoofTank, cCamera)
         // bridges over the river on every inner E-W street, tunnel tube on the north ring
         val pi = Math.PI.toFloat()
         val rx0 = City.lineCoord(City.RIVER_COL) + City.lineHalf(City.RIVER_COL)
@@ -1208,7 +1210,7 @@ class GameRenderer(
         val dx = p.x - fx; val dz = p.z - fz
         val d2 = dx * dx + dz * dz
         val big = p.kind <= City.K_CHIMNEY || p.kind == City.K_GAS || p.kind == City.K_DEALER || p.kind == City.K_PARKING ||
-            p.kind == City.K_GARAGE || p.kind == City.K_ROCK || (p.kind >= City.K_ROOF && p.kind <= City.K_SHOPFRONT)
+            p.kind == City.K_GARAGE || p.kind == City.K_ROCK || (p.kind >= City.K_ROOF && p.kind <= City.K_SHOPFRONT) || p.kind == City.K_CAMERA
         if (d2 > (if (big) r2 else rs2)) return
         val yw = CityMeshes.Y_WALK
         val swap = abs(sin(p.yaw)) > 0.5f
@@ -1239,6 +1241,7 @@ class GameRenderer(
             City.K_SPIRE -> cSpire.add(p.x, p.sy, p.z, 0f, 0f, 0f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 0f, 0f, 0f, 0f)
             City.K_SHOPFRONT -> cShop.add(p.x, 0f, p.z, 0f, 0f, 0f, p.sx, 1f, p.sz, p.r, p.g, p.b, 1f, 0f, lit, 0f, 0f)
             City.K_PLANTER -> cPlanter.add(p.x, yw, p.z, p.yaw, 0f, 0f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 0f, 0f, 0f, 0f)
+            City.K_CAMERA -> cCamera.add(p.x, yw, p.z, p.yaw, 0f, 0f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 0f, 0f, 0f, 0f)
             City.K_SHELTER -> cShelter.add(p.x, yw, p.z, p.yaw, 0f, 0f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 0f, lit, 0f, 0f)
             City.K_WATER -> if (district != City.D_WATER) cPond.add(p.x, yw - 0.1f, p.z, 0f, 0f, 0f, p.sx, 1f, p.sz, 1f, 1f, 1f, 1f, 0f, 0f, 0f, 0f)
             else -> {}
