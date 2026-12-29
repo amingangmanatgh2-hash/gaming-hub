@@ -12,6 +12,7 @@
  * اجرا:  node scripts/deploy.mjs
  */
 import { execFileSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { appendFileSync, existsSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -252,7 +253,24 @@ if (!/^[0-9a-f-]{32,40}$/i.test(String(databaseId))) {
 }
 writeDeployConfig(databaseId);
 applySchema();
+function ensureWsSecret() {
+  const list = wrangler(["secret", "list", "--config", "wrangler.deploy.jsonc"], { allowFail: true });
+  if (/WS_SECRET/.test(list)) {
+    log("کلید WS_SECRET موجود است.");
+    return;
+  }
+  const generated = randomBytes(32).toString("base64url");
+  execFileSync("npx", ["wrangler", "secret", "put", "WS_SECRET", "--config", "wrangler.deploy.jsonc"], {
+    cwd: root,
+    input: generated,
+    stdio: ["pipe", "inherit", "inherit"],
+    env: process.env,
+  });
+  log("کلید WS_SECRET به‌صورت تصادفی ساخته و ثبت شد (مقدار چاپ نمی‌شود).");
+}
+
 const { url } = deployWorker();
+ensureWsSecret();
 await verify(url);
 
 log("پایان. اگر دامنهٔ اختصاصی دارید، بخش routes در wrangler.jsonc را طبق README پر کنید.");

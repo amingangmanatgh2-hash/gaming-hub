@@ -10,6 +10,8 @@ import { registerSetupRoutes } from "./routes/setup.js";
 import { registerAuthRoutes } from "./routes/auth.js";
 import { registerAdminRoutes } from "./routes/admin.js";
 import { registerManagerRoutes, registerTeacherRoutes } from "./routes/manager.js";
+import { registerCurriculumRoutes } from "./routes/curriculum.js";
+import { registerClassroomRoutes } from "./routes/classroom.js";
 
 export const router = createRouter();
 registerSetupRoutes(router);
@@ -17,6 +19,8 @@ registerAuthRoutes(router);
 registerAdminRoutes(router);
 registerManagerRoutes(router);
 registerTeacherRoutes(router);
+registerCurriculumRoutes(router);
+registerClassroomRoutes(router);
 
 let schemaPromise = null;
 
@@ -54,6 +58,7 @@ const CSRF_EXEMPT = new Set([
   "POST /api/auth/logout",
   "POST /api/auth/activate",
   "POST /api/setup",
+  "POST /api/join",
 ]);
 
 function withSecurityHeaders(response) {
@@ -75,7 +80,7 @@ export async function handleApi(request, env) {
 
   const matched = router.match(request.method, url.pathname);
   if (!matched) {
-    const otherMethod = ["GET", "POST", "PATCH", "DELETE"].some(
+    const otherMethod = ["GET", "POST", "PATCH", "PUT", "DELETE"].some(
       (m) => m !== request.method && router.match(m, url.pathname),
     );
     if (otherMethod) {
@@ -117,6 +122,8 @@ export async function handleApi(request, env) {
     }
 
     const result = await route.handler(ctx);
+    // پاسخ ۱۰۱ (ارتقای WebSocket) نباید بازنویسی شود، وگرنه اتصال قطع می‌شود.
+    if (result instanceof Response && result.status === 101) return result;
     if (result instanceof Response) return withSecurityHeaders(result);
     return withSecurityHeaders(json(result));
   } catch (err) {

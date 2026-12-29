@@ -43,6 +43,7 @@ export function createRouter() {
     get: (p, h, o) => add("GET", p, h, o),
     post: (p, h, o) => add("POST", p, h, o),
     patch: (p, h, o) => add("PATCH", p, h, o),
+    put: (p, h, o) => add("PUT", p, h, o),
     del: (p, h, o) => add("DELETE", p, h, o),
     match,
   };

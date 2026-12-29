@@ -114,6 +114,7 @@ export function registerSetupRoutes(r) {
         case "username_taken":
           throw new HttpError(409, "username_taken", "این نام کاربری قبلاً ثبت شده است.");
         default:
+          console.error("claim_setup_failed", JSON.stringify(out));
           throw new HttpError(500, "db_error", "ساخت حساب مدیر کل انجام نشد. کمی بعد دوباره تلاش کنید.");
       }
     }
