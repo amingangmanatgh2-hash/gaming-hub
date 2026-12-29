@@ -32,19 +32,26 @@ jobs:
       - name: ساخت دارایی‌ها
         working-directory: madrese
         run: npm run build
-      - name: اجرای تست‌ها
+      - name: اجرای تست‌ها (فایل‌به‌فایل، با گزارش خطای کوتاه)
         working-directory: madrese
         run: |
-          set -o pipefail
-          npm test -- --test-reporter=spec 2>&1 | tee /tmp/madrese-test.log
-
-      - name: گزارش تست‌های شکست‌خورده در annotations
-        if: failure()
-        run: |
-          sed 's/\x1b\[[0-9;]*m//g' /tmp/madrese-test.log 2>/dev/null | grep -aE "^\s*✖|^ℹ (pass|fail)|AssertionError|TypeError" | head -40 | while IFS= read -r line; do
-            echo "::error::${line}"
+          set +e
+          status=0
+          for f in tests/*.test.mjs; do
+            echo "── $f"
+            out=$(node --test --test-concurrency=1 --test-force-exit --test-reporter=spec "$f" 2>&1)
+            code=$?
+            echo "$out" | tail -40
+            if [ $code -ne 0 ]; then
+              status=1
+              echo "::error::FAILED $f"
+              echo "$out" | sed 's/\x1b\[[0-9;]*m//g' | grep -aE "^\s*✖" | head -4 | cut -c1-110 | while IFS= read -r line; do
+                echo "::error::$(echo "$line" | sed 's/^ *//')"
+              done
+            fi
+            rm -rf .wrangler/test-state
           done
-          exit 0
+          exit $status
 
   deploy:
     needs: test
