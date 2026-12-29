@@ -2954,7 +2954,8 @@ class World(private val input: InputState) {
             val old = camBest[k]
             val record = kmh > old
             var coins = ((kmh - 60) / 2).coerceAtLeast(0)
-            if (record && old > 0) coins += 100
+            // the record bonus needs a real improvement (+5 km/h), so creeping up 1 km/h a pass doesn't farm it
+            if (record && old > 0 && kmh >= old + 5) coins += 100
             if (record) { camBest[k] = kmh; listener?.onSpeedCamRecord(k, kmh) }
             camCoins += coins
             hudCamKmh = kmh; hudCamCoins = coins; hudCamRecord = record; hudCamPrev = old

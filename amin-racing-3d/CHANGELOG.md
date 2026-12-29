@@ -11,7 +11,7 @@ numbers appear only in git tags (`amin-racing-v<internal>`).
   blue camera sign.
 - Drive past one and it flashes: the screen blinks white, a shutter sound plays and the HUD shows your
   speed. From 60 km/h every pass pays coins ((km/h − 60) ÷ 2), and beating your own record at
-  that camera pays +100 more. Records are saved per camera.
+  that camera by at least 5 km/h pays +100 more. Records are saved per camera.
 - Cameras show as orange dots on the minimap and as 📸 badges on the phone map.
 - Single-player Free Roam only (not in multiplayer, taxi or City Run).
 
