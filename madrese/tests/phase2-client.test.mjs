@@ -319,7 +319,9 @@ describe("کلاینت فاز ۲ — پنل معلم", () => {
     assert.ok(heading, "پنل معلم رندر نشد");
     assert.match(heading.textContent, /معلم رابط/);
 
-    const enterBtn = [...window.document.querySelectorAll("button")].find((b) => b.textContent === "ورود به کلاس");
+    const enterBtn = await waitFor(() =>
+      [...window.document.querySelectorAll("button")].find((b) => b.textContent === "ورود به کلاس") || null,
+    );
     assert.ok(enterBtn, "دکمهٔ ورود به کلاس نیست");
     enterBtn.click();
 
@@ -355,7 +357,9 @@ describe("کلاینت فاز ۲ — پنل دانش‌آموز و کلاس زن
     assert.match(window.document.querySelector("#panel").textContent, /هفتم الف/);
     assert.match(window.document.querySelector("#panel").textContent, /تأییدشده/);
 
-    const enterBtn = [...window.document.querySelectorAll("button")].find((b) => b.textContent === "ورود به کلاس");
+    const enterBtn = await waitFor(() =>
+      [...window.document.querySelectorAll("button")].find((b) => b.textContent === "ورود به کلاس") || null,
+    );
     assert.ok(enterBtn, "دکمهٔ ورود دانش‌آموز نیست");
     enterBtn.click();
 

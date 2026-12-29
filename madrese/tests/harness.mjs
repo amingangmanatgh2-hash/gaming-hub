@@ -1,5 +1,6 @@
 /** ابزار تست: اجرای wrangler dev محلی با پایگاه‌دادهٔ تازه و کلاینت HTTP با کوکی */
 import { spawn, execFileSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { rmSync } from "node:fs";
 import { createServer } from "node:net";
 import { dirname, join } from "node:path";
@@ -30,9 +31,24 @@ export const BASE = `http://127.0.0.1:${PORT}`;
  */
 export async function startServer({ fresh = true } = {}) {
   if (fresh) rmSync(join(root, PERSIST), { recursive: true, force: true });
+  // کلید امضای توکن کلاس زنده در تست‌ها ساخته می‌شود تا تست وابسته به فایل
+  // محلی و ناوردنیِ `.dev.vars` نباشد (روی GitHub Actions چنین فایلی وجود ندارد).
+  const wsSecret = process.env.TEST_WS_SECRET || randomBytes(32).toString("base64url");
   const proc = spawn(
     "npx",
-    ["wrangler", "dev", "--ip", "127.0.0.1", "--port", String(PORT), "--local", "--persist-to", PERSIST],
+    [
+      "wrangler",
+      "dev",
+      "--ip",
+      "127.0.0.1",
+      "--port",
+      String(PORT),
+      "--local",
+      "--persist-to",
+      PERSIST,
+      "--var",
+      `WS_SECRET:${wsSecret}`,
+    ],
     {
       cwd: root,
       stdio: ["ignore", "pipe", "pipe"],
