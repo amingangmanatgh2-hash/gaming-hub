@@ -190,7 +190,17 @@ function applySchema() {
   log("اعمال طرح پایگاه‌داده (idempotent) …");
   writeFileSync(schemaFile, SCHEMA_SQL);
   try {
-    wrangler(["d1", "execute", DB_NAME, "--remote", "--yes", `--file=${schemaFile}`]);
+    // --config لازم است؛ وگرنه wrangler از شناسهٔ موقت داخل wrangler.jsonc استفاده می‌کند.
+    wrangler([
+      "d1",
+      "execute",
+      DB_NAME,
+      "--remote",
+      "--yes",
+      "--config",
+      "wrangler.deploy.jsonc",
+      `--file=${schemaFile}`,
+    ]);
   } finally {
     rmSync(schemaFile, { force: true });
   }

@@ -17,7 +17,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import { appendFileSync, writeFileSync, rmSync } from "node:fs";
+import { appendFileSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { SCHEMA_SQL } from "../src/schema.js";
@@ -52,11 +52,32 @@ function wrangler(args) {
   });
 }
 
+// ۰) شناسهٔ واقعی پایگاه‌داده را پیدا و پیکربندی استقرار را بساز
+//    (وگرنه wrangler از شناسهٔ موقت wrangler.jsonc استفاده می‌کند و خطا می‌دهد)
+function resolveDatabaseId() {
+  const raw = wrangler(["d1", "list", "--json"]);
+  const start = raw.indexOf("[");
+  const end = raw.lastIndexOf("]");
+  if (start < 0 || end <= start) fail("فهرست D1 خوانده نشد.");
+  const list = JSON.parse(raw.slice(start, end + 1));
+  const found = (Array.isArray(list) ? list : list.result || []).find((db) => db.name === DB_NAME);
+  if (!found) fail(`پایگاه‌دادهٔ ${DB_NAME} پیدا نشد؛ اول Worker را یک‌بار منتشر کنید.`);
+  const id = found.uuid || found.id;
+  if (!/^[0-9a-f-]{32,40}$/i.test(String(id))) fail("شناسهٔ پایگاه‌داده معتبر نیست.");
+  const configPath = join(root, "wrangler.jsonc");
+  const deployConfig = join(root, "wrangler.deploy.jsonc");
+  const patched = readFileSync(configPath, "utf8").replace(/"database_id":\s*"[^"]*"/, `"database_id": "${id}"`);
+  writeFileSync(deployConfig, patched);
+  return id;
+}
+
+resolveDatabaseId();
+
 // ۱) مطمئن شویم جدول‌های لازم (از جمله setup_recovery) روی پایگاه‌دادهٔ واقعی وجود دارند.
 const schemaFile = join(root, ".schema.reset.sql");
 writeFileSync(schemaFile, SCHEMA_SQL);
 try {
-  wrangler(["d1", "execute", DB_NAME, "--remote", "--yes", `--file=${schemaFile}`]);
+  wrangler(["d1", "execute", DB_NAME, "--remote", "--yes", "--config", "wrangler.deploy.jsonc", `--file=${schemaFile}`]);
 } finally {
   rmSync(schemaFile, { force: true });
 }
@@ -74,6 +95,8 @@ wrangler([
   DB_NAME,
   "--remote",
   "--yes",
+  "--config",
+  "wrangler.deploy.jsonc",
   "--command",
   `INSERT INTO setup_recovery (token_hash, created_at, expires_at) VALUES ('${tokenHash}', ${now}, ${expiresAt});`,
 ]);
@@ -87,6 +110,8 @@ try {
     DB_NAME,
     "--remote",
     "--yes",
+    "--config",
+    "wrangler.deploy.jsonc",
     "--command",
     `DELETE FROM setup_recovery WHERE used_at IS NOT NULL OR expires_at < ${now - 86400000};`,
   ]);
