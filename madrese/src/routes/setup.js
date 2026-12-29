@@ -1,16 +1,23 @@
 /**
- * راه‌اندازی اولیه: فقط یک‌بار و فقط با کد یک‌بارمصرف (Secret به نام SETUP_CODE).
- * پس از ساخت مدیر کل، setup قفل می‌شود و کد دیگر پذیرفته نیست.
+ * راه‌اندازی اولیه — بدون هیچ کد راه‌اندازی.
+ *
+ *  • اولین کسی که این فرم را پر کند مدیر کل می‌شود.
+ *  • تصمیم «چه کسی مدیر می‌شود» اتمیک است: کل ثبت‌نام داخل Durable Object
+ *    سراسری (نمونهٔ «platform») اجرا می‌شود که درخواست‌ها را سریالی می‌کند؛
+ *    ایندکس یکتای جزئی در D1 هم به‌عنوان لایهٔ دوم هرگز دو مدیر کل نمی‌پذیرد.
+ *  • پس از اولین ثبت‌نام، /setup برای همیشه بسته است (پاسخ ۴۱۰) و
+ *    «ثبت‌نام آزاد مدیر» وجود ندارد.
+ *  • تنها راه بازکردن دوباره: توکن بازیابی یک‌بارمصرف که فقط از طریق
+ *    گردش‌کار GitHub (scripts/reset-super-admin.mjs) صادر می‌شود.
  */
-import { safeEqual } from "../lib/crypto.js";
 import { HttpError, json } from "../lib/http.js";
 import {
   createSession,
   csrfCookieHeader,
-  hashPassword,
   rateLimit,
-  sessionCookieHeader,
   revokeUserSessions,
+  schoolStub,
+  sessionCookieHeader,
 } from "../lib/auth.js";
 import { audit } from "../lib/audit.js";
 import { cleanText, checkPassword, normalizeMobile, validEmail, validUsername } from "../lib/validate.js";
@@ -40,13 +47,16 @@ export async function sessionResponse(env, request, user, data, status = 200) {
   ], status);
 }
 
+const CLOSED_MESSAGE =
+  "سامانه قبلاً راه‌اندازی شده است. ثبت‌نام آزاد مدیر برای همیشه بسته شده؛ از صفحهٔ ورود استفاده کنید.";
+
 export function registerSetupRoutes(r) {
   r.get("/api/setup/status", async ({ env }) => {
     const done = await isSetupDone(env);
     return json({
       ok: true,
       setupDone: done,
-      codeConfigured: Boolean(env.SETUP_CODE && String(env.SETUP_CODE).length >= 16),
+      setupOpen: !done,
       appName: env.APP_NAME || "مدرسه",
     });
   });
@@ -54,21 +64,8 @@ export function registerSetupRoutes(r) {
   r.post("/api/setup", async (ctx) => {
     const { env, request, body, ip } = ctx;
 
-    if (await isSetupDone(env)) {
-      throw new HttpError(409, "already_setup", "سامانه قبلاً راه‌اندازی شده است. از صفحهٔ ورود استفاده کنید.");
-    }
-    if (!env.SETUP_CODE || String(env.SETUP_CODE).length < 16) {
-      throw new HttpError(503, "setup_code_missing", "کد راه‌اندازی روی سرور تنظیم نشده است (Secret با نام SETUP_CODE).");
-    }
-
-    const limit = await rateLimit(env, null, `setup:${ip}`, 8, 3600);
+    const limit = await rateLimit(env, null, `setup:${ip}`, 20, 3600);
     if (!limit.ok) throw new HttpError(429, "rate_limited", "تلاش‌های زیاد. یک ساعت دیگر امتحان کنید.");
-
-    const code = String(body.setupCode || "").trim();
-    if (!safeEqual(code, String(env.SETUP_CODE))) {
-      await audit(env, { action: "setup.bad_code", ip });
-      throw new HttpError(403, "bad_setup_code", "کد راه‌اندازی درست نیست.");
-    }
 
     const name = cleanText(body.name, 80);
     if (name.length < 2) throw new HttpError(400, "invalid_name", "نام را کامل وارد کنید.");
@@ -85,34 +82,63 @@ export function registerSetupRoutes(r) {
     const passError = checkPassword(body.password);
     if (passError) throw new HttpError(400, "weak_password", passError);
 
-    const exists = await env.DB.prepare("SELECT id FROM users WHERE username = ? LIMIT 1").bind(username).first();
-    if (exists) throw new HttpError(409, "username_taken", "این نام کاربری قبلاً ثبت شده است.");
+    const recoveryToken = body.recoveryToken ? String(body.recoveryToken).slice(0, 200) : null;
 
-    const { salt, hash, iter } = await hashPassword(env, null, String(body.password));
-    const now = Date.now();
-    const res = await env.DB.prepare(
-      `INSERT INTO users (school_id, role, name, mobile, username, email, pass_hash, pass_salt, pass_iter,
-                          status, must_set_pass, created_at, updated_at)
-       VALUES (NULL, 'super_admin', ?, ?, ?, ?, ?, ?, ?, 'active', 0, ?, ?)`,
-    )
-      .bind(name, mobile, username, email, hash, salt, iter, now, now)
-      .run();
+    // همهٔ تصمیم و نوشتن در یک Durable Object ⇒ اتمیک
+    const stub = schoolStub(env, null);
+    const res = await stub.fetch("https://school.internal/internal/claim-setup", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        name,
+        mobile,
+        username,
+        email,
+        password: String(body.password),
+        recoveryToken,
+        iter: Number(env.PBKDF2_ITERATIONS || 100000),
+      }),
+    });
+    const out = await res.json();
 
-    const userId = Number(res.meta?.last_row_id || 0);
-    await env.DB.prepare("INSERT INTO meta (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v")
-      .bind(SETUP_LOCK, "1")
-      .run();
-    await env.DB.prepare("INSERT INTO meta (k, v) VALUES ('setup_at', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v")
-      .bind(String(now))
-      .run();
+    if (!out.ok) {
+      switch (out.error) {
+        case "setup_closed":
+        case "already_setup":
+          throw new HttpError(410, "setup_closed", CLOSED_MESSAGE);
+        case "bad_recovery":
+        case "used_recovery":
+        case "expired_recovery":
+          await audit(env, { action: "setup.bad_recovery", ip });
+          throw new HttpError(403, "bad_recovery", "لینک بازیابی معتبر نیست یا منقضی شده است.");
+        case "username_taken":
+          throw new HttpError(409, "username_taken", "این نام کاربری قبلاً ثبت شده است.");
+        default:
+          throw new HttpError(500, "db_error", "ساخت حساب مدیر کل انجام نشد. کمی بعد دوباره تلاش کنید.");
+      }
+    }
 
-    const user = { id: userId, school_id: null, role: "super_admin", name, username, mobile, email };
-    await revokeUserSessions(env, userId);
-    await audit(env, { actor: user, action: "setup.completed", target: username, ip });
+    const user = {
+      id: Number(out.user.id),
+      school_id: null,
+      role: "super_admin",
+      name: out.user.name,
+      username: out.user.username,
+      mobile: out.user.mobile,
+      email: out.user.email,
+    };
+    await revokeUserSessions(env, user.id);
+    await audit(env, {
+      actor: user,
+      action: out.recovered ? "setup.recovered" : "setup.completed",
+      target: username,
+      ip,
+    });
 
     return sessionResponse(env, request, user, {
       ok: true,
-      user: { id: userId, role: "super_admin", name, username, email, mobile },
+      user: { id: user.id, role: "super_admin", name: user.name, username: user.username, email: user.email, mobile: user.mobile },
+      recovered: Boolean(out.recovered),
     });
   });
 }

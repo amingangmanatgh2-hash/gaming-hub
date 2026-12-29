@@ -20,15 +20,15 @@
       <div class="card">
         <h1>ساخت حساب مدیر کل</h1>
         <p class="small muted">
-          این صفحه فقط یک‌بار کار می‌کند و به کد راه‌اندازی نیاز دارد (Secret با نام <code dir="ltr">SETUP_CODE</code>).
-          پس از ساخت حساب، این مسیر قفل می‌شود.
+          <strong>اولین نفری که این فرم را پر کند، مدیر کل سامانه می‌شود.</strong>
+          به‌محض ثبت موفق، این مسیر برای همیشه بسته می‌شود و دیگر هیچ‌کس نمی‌تواند از این‌جا حساب مدیر بسازد.
+          اگر این حساب به دست شخص دیگری افتاد، صاحب سامانه با گردش‌کار «بازیابی مدیر کل» در GitHub می‌تواند آن را بازپس بگیرد.
         </p>
+        <div class="alert alert-warn hidden" id="recovery-note">
+          این لینک، لینک بازیابی مدیر کل است و فقط یک‌بار کار می‌کند.
+        </div>
         <div class="alert hidden" id="setup-alert"></div>
         <form id="setup-form">
-          <div class="field">
-            <label for="setupCode">کد راه‌اندازی</label>
-            <input id="setupCode" name="setupCode" type="password" dir="ltr" required autocomplete="off" />
-          </div>
           <div class="field">
             <label for="name">نام و نام خانوادگی</label>
             <input id="name" name="name" required autocomplete="name" />

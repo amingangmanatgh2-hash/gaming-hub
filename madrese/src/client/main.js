@@ -199,6 +199,29 @@ function passwordField(id, label, hint) {
 async function initSetup() {
   const form = $("#setup-form");
   const alertBox = $("#setup-alert");
+  const recoveryToken = new URLSearchParams(location.search).get("k");
+
+  if (recoveryToken) {
+    const note = $("#recovery-note");
+    if (note) note.classList.remove("hidden");
+  }
+
+  try {
+    const status = await api("/api/setup/status");
+    if (!status.setupOpen && !recoveryToken) {
+      form.replaceChildren();
+      setAlert(
+        alertBox,
+        "سامانه قبلاً راه‌اندازی شده و این مسیر برای همیشه بسته است. از صفحهٔ ورود وارد شوید.",
+        "warn",
+      );
+      alertBox.className = "alert alert-warn";
+      return;
+    }
+  } catch {
+    /* اگر وضعیت خوانده نشد، فرم بماند؛ سرور در هر حال تصمیم می‌گیرد */
+  }
+
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const data = Object.fromEntries(new FormData(form));
@@ -206,7 +229,17 @@ async function initSetup() {
     const btn = $("button[type=submit]", form);
     busy(btn, true);
     try {
-      await api("/api/setup", { method: "POST", body: data });
+      await api("/api/setup", {
+        method: "POST",
+        body: {
+          name: data.name,
+          mobile: data.mobile,
+          username: data.username,
+          email: data.email,
+          password: data.password,
+          ...(recoveryToken ? { recoveryToken } : {}),
+        },
+      });
       location.replace("/app#/admin");
     } catch (err) {
       setAlert(alertBox, err.message);

@@ -1,11 +1,12 @@
 /** ابزار تست: اجرای wrangler dev محلی با پایگاه‌دادهٔ تازه و کلاینت HTTP با کوکی */
-import { spawn } from "node:child_process";
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { spawn, execFileSync } from "node:child_process";
+import { rmSync } from "node:fs";
 import { createServer } from "node:net";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
+export const PERSIST = ".wrangler/test-state";
 
 /** یک پورت آزاد پیدا می‌کند تا اجرای هم‌زمان تست‌ها با سرور توسعه تداخل نکند */
 function freePort() {
@@ -23,24 +24,15 @@ function freePort() {
 export const PORT = await freePort();
 export const BASE = `http://127.0.0.1:${PORT}`;
 
-export function setupCode() {
-  const file = join(root, ".dev.vars");
-  if (!existsSync(file)) {
-    throw new Error("فایل .dev.vars نیست؛ آن را از .dev.vars.example بسازید.");
-  }
-  const line = readFileSync(file, "utf8")
-    .split("\n")
-    .map((l) => l.trim())
-    .find((l) => l.startsWith("SETUP_CODE="));
-  if (!line) throw new Error("SETUP_CODE در .dev.vars تنظیم نشده است.");
-  return line.slice("SETUP_CODE=".length).trim();
-}
-
-export async function startServer() {
-  rmSync(join(root, ".wrangler/test-state"), { recursive: true, force: true });
+/**
+ * سرور محلی را بالا می‌آورد.
+ * @param {{fresh?: boolean}} options  fresh=true یعنی پایگاه‌دادهٔ تست پاک شود
+ */
+export async function startServer({ fresh = true } = {}) {
+  if (fresh) rmSync(join(root, PERSIST), { recursive: true, force: true });
   const proc = spawn(
     "npx",
-    ["wrangler", "dev", "--ip", "127.0.0.1", "--port", String(PORT), "--local", "--persist-to", ".wrangler/test-state"],
+    ["wrangler", "dev", "--ip", "127.0.0.1", "--port", String(PORT), "--local", "--persist-to", PERSIST],
     {
       cwd: root,
       stdio: ["ignore", "pipe", "pipe"],
@@ -55,13 +47,12 @@ export async function startServer() {
 
   const cleanup = () => stop(proc);
   process.once("exit", cleanup);
-  process.once("SIGINT", () => {
-    cleanup();
-    process.exit(1);
-  });
 
   const deadline = Date.now() + 90_000;
   while (Date.now() < deadline) {
+    if (proc.exitCode !== null) {
+      throw new Error("wrangler dev پیش از آماده‌شدن بسته شد:\n" + log);
+    }
     try {
       const res = await fetch(`${BASE}/api/health`);
       if (res.ok) return { proc, stop: () => stop(proc), log: () => log };
@@ -83,6 +74,28 @@ export function stop(proc) {
     } catch {
       /* نادیده */
     }
+  }
+}
+
+/** اجرای SQL روی همان پایگاه‌دادهٔ محلی — فقط وقتی سرور خواب است */
+export function d1(command) {
+  return execFileSync(
+    "npx",
+    ["wrangler", "d1", "execute", "madrese-db", "--local", "--persist-to", PERSIST, "--command", command],
+    { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+  );
+}
+
+/** الانتظار تا آزاد شدن پورت پس از خاموش‌کردن سرور */
+export async function waitForShutdown(ms = 15_000) {
+  const deadline = Date.now() + ms;
+  while (Date.now() < deadline) {
+    try {
+      await fetch(`${BASE}/api/health`, { signal: AbortSignal.timeout(500) });
+    } catch {
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 250));
   }
 }
 

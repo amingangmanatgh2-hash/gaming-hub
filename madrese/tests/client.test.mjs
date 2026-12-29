@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { JSDOM, VirtualConsole } from "jsdom";
-import { ADMIN, BASE, setupCode, startServer } from "./harness.mjs";
+import { ADMIN, BASE, startServer } from "./harness.mjs";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const bundle = readFileSync(join(root, "public/assets/app.js"), "utf8");
@@ -75,14 +75,13 @@ async function tick(ms = 250) {
 }
 
 before(async () => {
-  const code = setupCode();
   server = await startServer();
 
   // مدیر کل با API ساخته می‌شود و کوکی‌ها در جار می‌مانند
   const setup = await serverFetch("/api/setup", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ ...ADMIN, setupCode: code }),
+    body: JSON.stringify({ ...ADMIN }),
   });
   assert.equal(setup.status, 200);
 });

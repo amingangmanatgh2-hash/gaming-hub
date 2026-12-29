@@ -1,3 +1,3 @@
-# فقط برای توسعهٔ محلی (npm run dev). این فایل را در Git ثبت نکنید.
-# در محیط واقعی: npx wrangler secret put SETUP_CODE
-SETUP_CODE=replace-with-a-random-32-character-setup-code
+# متغیرهای محلی برای npm run dev (این فایل را در Git ثبت نکنید).
+# راه‌اندازی اولیه دیگر به هیچ کدی نیاز ندارد: اولین ثبت‌نام در /setup مدیر کل می‌شود.
+# جای این فایل خالی است تا در فازهای بعد Secretهایی مثل WS_SECRET اینجا اضافه شوند.

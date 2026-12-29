@@ -7,7 +7,8 @@
  *  - فقط منابعی با نام «madrese» ساخته یا تغییر داده می‌شوند؛ هیچ پروژهٔ دیگری لمس نمی‌شود.
  *  - هیچ منبع پولی فعال نمی‌شود (نه R2، نه پلن پرداختی).
  *
- * پیش‌نیاز: CLOUDFLARE_API_TOKEN و CLOUDFLARE_ACCOUNT_ID در محیط.
+ * پیش‌نیاز: CF_API_TOKEN و CF_ACCOUNT_ID در محیط
+ * (نام‌های CLOUDFLARE_API_TOKEN و CLOUDFLARE_ACCOUNT_ID هم پذیرفته می‌شوند).
  * اجرا:  node scripts/deploy.mjs
  */
 import { execFileSync } from "node:child_process";
@@ -33,12 +34,19 @@ function fail(message, hint) {
   process.exit(1);
 }
 
-if (!process.env.CLOUDFLARE_API_TOKEN || !process.env.CLOUDFLARE_ACCOUNT_ID) {
+const apiToken = process.env.CF_API_TOKEN || process.env.CLOUDFLARE_API_TOKEN;
+const accountId = process.env.CF_ACCOUNT_ID || process.env.CLOUDFLARE_ACCOUNT_ID;
+
+if (!apiToken || !accountId) {
   fail(
-    "CLOUDFLARE_API_TOKEN و CLOUDFLARE_ACCOUNT_ID در محیط تنظیم نشده‌اند.",
+    "CF_API_TOKEN و CF_ACCOUNT_ID در محیط تنظیم نشده‌اند.",
     "این‌ها را به‌صورت Secret در GitHub Actions یا متغیر محیطی روی دستگاه خود قرار دهید (هرگز در فایل مخزن ننویسید).",
   );
 }
+
+// Wrangler همین دو متغیر را می‌شناسد؛ نام‌های کوتاه را به آن‌ها نگاشت می‌کنیم.
+process.env.CLOUDFLARE_API_TOKEN = apiToken;
+process.env.CLOUDFLARE_ACCOUNT_ID = accountId;
 
 function wrangler(args, { allowFail = false } = {}) {
   try {
@@ -131,28 +139,6 @@ async function verify(url) {
   log(`⚠ بررسی سلامت ${url}/api/health موفق نشد؛ بعداً دستی بررسی کنید.`);
 }
 
-function checkSetupSecret() {
-  const list = wrangler(["secret", "list", "--config", "wrangler.deploy.jsonc"], { allowFail: true });
-  const hasSetup = /SETUP_CODE/.test(list);
-  if (hasSetup) {
-    log("Secret مربوط به SETUP_CODE موجود است.");
-    return;
-  }
-  if (process.env.MADRESE_SETUP_CODE) {
-    log("ثبت SETUP_CODE از متغیر محیطی (مقدار چاپ نمی‌شود) …");
-    execFileSync("npx", ["wrangler", "secret", "put", "SETUP_CODE", "--config", "wrangler.deploy.jsonc"], {
-      cwd: root,
-      input: process.env.MADRESE_SETUP_CODE,
-      stdio: ["pipe", "inherit", "inherit"],
-      env: process.env,
-    });
-    log("SETUP_CODE ثبت شد.");
-  } else {
-    log("⚠ SETUP_CODE تنظیم نشده است: قبل از /setup دستور زیر را اجرا کنید:");
-    log("    npx wrangler secret put SETUP_CODE --config wrangler.deploy.jsonc");
-  }
-}
-
 const databaseId = ensureDatabase();
 if (!/^[0-9a-f-]{32,40}$/i.test(String(databaseId))) {
   fail("شناسهٔ پایگاه‌داده معتبر نیست.", String(databaseId));
@@ -160,8 +146,11 @@ if (!/^[0-9a-f-]{32,40}$/i.test(String(databaseId))) {
 writeDeployConfig(databaseId);
 applySchema();
 const { url } = deployWorker();
-checkSetupSecret();
 await verify(url);
 
 log("پایان. اگر دامنهٔ اختصاصی دارید، بخش routes در wrangler.jsonc را طبق README پر کنید.");
-log("گام بعد: باز کردن /setup و وارد کردن SETUP_CODE برای ساخت حساب مدیر کل.");
+if (url) {
+  log(`گام بعد: ${url}/setup را باز کنید. اولین ثبت‌نام در همان صفحه مدیر کل می‌شود و سپس مسیر برای همیشه بسته می‌شود.`);
+} else {
+  log("گام بعد: صفحهٔ /setup را باز کنید؛ اولین ثبت‌نام مدیر کل می‌شود. راه بازیابی: گردش‌کار «Madrese — بازیابی مدیر کل».");
+}

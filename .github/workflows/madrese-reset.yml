@@ -1,0 +1,74 @@
+# بازیابی حساب مدیر کل «مدرسه» از راه GitHub.
+#
+# چه زمانی لازم است؟ اگر شخص دیگری زودتر از شما در /setup ثبت‌نام کرده و
+# مدیر کل شده است. این گردش‌کار یک توکن یک‌بارمصرف ۶۰دقیقه‌ای می‌سازد و
+# نشانی آن را در «خلاصهٔ اجرا» نشان می‌دهد. با باز کردن آن نشانی و پر کردن
+# فرم، حساب مدیر قبلی حذف و حساب شما ساخته می‌شود.
+#
+# فقط کسانی می‌توانند این را اجرا کنند که دسترسی نوشتن به این مخزن دارند —
+# یعنی همان سطح دسترسی حساب Cloudflare.
+name: Madrese — بازیابی مدیر کل
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'برای تأیید، عبارت RESET را بنویسید'
+        required: true
+        type: string
+      origin:
+        description: 'نشانی Worker (مثلاً https://madrese.example.workers.dev) — اختیاری'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  reset:
+    name: صدور توکن بازیابی
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: بررسی تأیید
+        if: ${{ inputs.confirm != 'RESET' }}
+        run: |
+          echo '::error::برای اجرا باید در ورودی confirm عبارت RESET نوشته شود.'
+          exit 1
+
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: بررسی اعتبارنامه‌ها
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CF_API_TOKEN" ] || [ -z "$CF_ACCOUNT_ID" ]; then
+            echo '::error::Secretهای CF_API_TOKEN و CF_ACCOUNT_ID (یا CLOUDFLARE_API_TOKEN و CLOUDFLARE_ACCOUNT_ID) تنظیم نشده‌اند.'
+            exit 1
+          fi
+
+      - name: نصب وابستگی‌ها
+        working-directory: madrese
+        run: npm ci --no-audit --no-fund
+
+      - name: صدور توکن بازیابی
+        working-directory: madrese
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MADRESE_ORIGIN: ${{ inputs.origin }}
+        run: node scripts/reset-super-admin.mjs
+
+      - name: راهنما
+        run: |
+          {
+            echo ""
+            echo "### بعد از بازیابی"
+            echo "- نشانی یک‌بارمصرف فقط ۶۰ دقیقه معتبر است."
+            echo "- اگر از آن استفاده نکنید، هیچ حسابی حذف نمی‌شود."
+            echo "- پس از بازیابی، مسیر /setup دوباره برای همیشه بسته می‌شود."
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -4,10 +4,9 @@
  */
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { ADMIN, BASE, client, setupCode, startServer } from "./harness.mjs";
+import { ADMIN, BASE, client, startServer } from "./harness.mjs";
 
 let server;
-let code;
 const admin = client();
 let school;
 let managerActivation;
@@ -17,37 +16,30 @@ let teacherClient;
 let secondSchool;
 
 before(async () => {
-  code = setupCode();
   server = await startServer();
 });
 
 after(() => server?.stop());
 
 describe("فاز ۱ — راه‌اندازی و ورود", () => {
-  it("وضعیت اولیه: راه‌اندازی نشده و کد تنظیم شده", async () => {
+  it("وضعیت اولیه: راه‌اندازی نشده و مسیر باز است", async () => {
     const res = await client().get("/api/setup/status");
     assert.equal(res.status, 200);
     assert.equal(res.data.setupDone, false);
-    assert.equal(res.data.codeConfigured, true);
-  });
-
-  it("کد راه‌اندازی اشتباه رد می‌شود", async () => {
-    const res = await client().post("/api/setup", { ...ADMIN, setupCode: "wrong-code-value-123" });
-    assert.equal(res.status, 403);
-    assert.equal(res.data.error.code, "bad_setup_code");
+    assert.equal(res.data.setupOpen, true);
   });
 
   it("ورودی نامعتبر رد می‌شود (موبایل/ایمیل/رمز ضعیف)", async () => {
-    const badMobile = await client().post("/api/setup", { ...ADMIN, mobile: "12345", setupCode: code });
+    const badMobile = await client().post("/api/setup", { ...ADMIN, mobile: "12345" });
     assert.equal(badMobile.status, 400);
-    const badPass = await client().post("/api/setup", { ...ADMIN, password: "12345678", setupCode: code });
+    const badPass = await client().post("/api/setup", { ...ADMIN, password: "12345678" });
     assert.equal(badPass.data.error.code, "weak_password");
-    const badEmail = await client().post("/api/setup", { ...ADMIN, email: "not-an-email", setupCode: code });
+    const badEmail = await client().post("/api/setup", { ...ADMIN, email: "not-an-email" });
     assert.equal(badEmail.data.error.code, "invalid_email");
   });
 
-  it("ساخت مدیر کل با کد درست و نشست معتبر", async () => {
-    const res = await admin.post("/api/setup", { ...ADMIN, setupCode: code });
+  it("اولین ثبت‌نام بدون هیچ کدی مدیر کل می‌شود و نشست معتبر می‌گیرد", async () => {
+    const res = await admin.post("/api/setup", { ...ADMIN });
     assert.equal(res.status, 200, JSON.stringify(res.data));
     assert.equal(res.data.user.role, "super_admin");
     const cookies = res.setCookies.join("|");
@@ -56,9 +48,23 @@ describe("فاز ۱ — راه‌اندازی و ورود", () => {
     assert.doesNotMatch(JSON.stringify(res.data), /pass_hash|pass_salt/);
   });
 
-  it("راه‌اندازی دوباره مسدود است", async () => {
-    const res = await client().post("/api/setup", { ...ADMIN, username: "other", setupCode: code });
-    assert.equal(res.status, 409);
+  it("پس از اولین ثبت‌نام، setup برای همیشه بسته است (۴۱۰) و ثبت‌نام آزاد ممکن نیست", async () => {
+    const again = await client().post("/api/setup", { ...ADMIN, username: "other", email: "other@example.com" });
+    assert.equal(again.status, 410);
+    assert.equal(again.data.error.code, "setup_closed");
+
+    const stranger = await client().post("/api/setup", {
+      name: "غریبه",
+      mobile: "09120000000",
+      username: "stranger",
+      email: "stranger@example.com",
+      password: "Stranger123",
+    });
+    assert.equal(stranger.status, 410);
+
+    const status = await client().get("/api/setup/status");
+    assert.equal(status.data.setupDone, true);
+    assert.equal(status.data.setupOpen, false);
   });
 
   it("ورود با رمز درست کار می‌کند و نشست قبلی هم معتبر می‌ماند", async () => {
