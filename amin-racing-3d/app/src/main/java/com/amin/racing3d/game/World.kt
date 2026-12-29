@@ -2954,6 +2954,7 @@ class World(private val input: InputState) {
             camCoins += coins
             hudCamKmh = kmh; hudCamCoins = coins; hudCamRecord = record; hudCamPrev = old
             hudCamSeq++
+            println("AminCam: flash cam=$k kmh=$kmh coins=$coins record=$record")
             audio?.trigger(AudioEngine.SFX_SHUTTER)
             if (coins > 0) audio?.trigger(AudioEngine.SFX_COIN)
         }
