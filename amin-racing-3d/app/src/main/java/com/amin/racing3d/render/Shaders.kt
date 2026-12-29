@@ -74,7 +74,9 @@ void main() {
         vUv = vec2(aUv.x * uw / uTexScale.x, (aUv.y - 1.0) * sy / uTexScale.y);
         // facade style per building (stable hash of its position), weighted by height
         float fh = fract(sin(dot(floor(iM3.xz * 0.5), vec2(12.9898, 78.233))) * 43758.5453);
-        if (sy > 26.0) vFacade = fh < 0.4 ? 1.0 : (fh < 0.72 ? 3.0 : 0.0);
+        // v3.2: only the real high-rises are glass / office; mid-rise towers mix in apartments and brick
+        if (sy > 48.0) vFacade = fh < 0.45 ? 1.0 : (fh < 0.8 ? 3.0 : 0.0);
+        else if (sy > 26.0) vFacade = fh < 0.2 ? 1.0 : (fh < 0.42 ? 3.0 : (fh < 0.72 ? 4.0 : (fh < 0.86 ? 2.0 : 0.0)));
         else vFacade = fh < 0.3 ? 2.0 : (fh < 0.6 ? 4.0 : (fh < 0.82 ? 0.0 : 3.0));
     } else {
         vUv = aUv;

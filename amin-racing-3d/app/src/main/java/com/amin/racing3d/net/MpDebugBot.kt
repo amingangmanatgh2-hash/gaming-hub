@@ -55,7 +55,8 @@ class MpDebugBot(versionCode: Int, host: MpSession, numCars: Int) {
                     if (m.course.count == 0 && ((t >= 5.5f && t - dt < 5.5f) || (t >= 16.5f && t - dt < 16.5f))) s.sendChat(0)
                     if (m.mode == MpProto.M_DRIFT) drift += 1500
                 }
-                m.updateLocal(x, z, yaw, v, 0f, if (v == 0f) MpProto.F_BRAKE else 0, if (m.mode == MpProto.M_TAXI) (t * 3).toLong() else drift, v * dt, dt)
+                val honk = if (m.course.count == 0 && t in 15.5f..20f) MpProto.F_HORN else 0
+                m.updateLocal(x, z, yaw, v, 0f, (if (v == 0f) MpProto.F_BRAKE else 0) or honk, if (m.mode == MpProto.M_TAXI) (t * 3).toLong() else drift, v * dt, dt)
                 try { Thread.sleep(50) } catch (_: InterruptedException) { break }
             }
         }, "mp-bot").also { it.isDaemon = true; it.start() }

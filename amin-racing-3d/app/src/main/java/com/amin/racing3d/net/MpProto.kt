@@ -68,6 +68,8 @@ object MpProto {
     const val F_FINISHED = 8
     const val F_REVERSE = 16
     const val F_DISCONNECTED = 32
+    /** v3.2: the horn is pressed (other players hear it, louder the closer they are) */
+    const val F_HORN = 64
 
     // why a session ended
     const val CLOSE_HOST_LEFT = 1

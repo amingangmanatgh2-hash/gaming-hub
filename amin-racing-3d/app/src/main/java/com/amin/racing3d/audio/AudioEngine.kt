@@ -82,6 +82,8 @@ class AudioEngine {
     @Volatile var engineOn = false
     @Volatile var nitroOn = false
     @Volatile var hornOn = false
+    /** v3.2: loudness 0..1 of the nearest other player's horn (multiplayer) */
+    @Volatile var remoteHorn = 0f
     @Volatile var windLevel = 0f
     @Volatile var scrapeLevel = 0f
     @Volatile var carType = 0
@@ -155,6 +157,10 @@ class AudioEngine {
     private var hornP1 = 0.0
     private var hornP2 = 0.0
     private var hornLp = 0f
+    private var rHornVol = 0f
+    private var rHornP1 = 0.0
+    private var rHornP2 = 0.0
+    private var rHornLp = 0f
     private var scrapeHp = 0f
     private var scrapePrev = 0f
     private var scrapeVol = 0f
@@ -499,6 +505,7 @@ class AudioEngine {
         val tLoad = engineLoad
         val nitro = nitroOn && engineAudible && sfx
         val horn = hornOn && sfx
+        val rHornT = if (sfx) remoteHorn else 0f
         val wind = if (engineAudible && sfx) windLevel else 0f
         val scrape = if (engineAudible && sfx) scrapeLevel else 0f
         val prof = PROFILES[carType.coerceIn(0, PROFILES.size - 1)]
@@ -616,6 +623,15 @@ class AudioEngine {
                 val sq = (if (hornP1 < 0.5) 1f else -1f) + (if (hornP2 < 0.5) 1f else -1f)
                 hornLp += (sq - hornLp) * 0.18f
                 mix += hornLp * 0.17f * hornVol
+            }
+            // ---- other players' horn: a lower two-tone, softened with distance
+            rHornVol += (rHornT - rHornVol) * 0.006f
+            if (rHornVol > 0.001f) {
+                rHornP1 += 311.1 / RATE; if (rHornP1 > 1.0) rHornP1 -= 1.0
+                rHornP2 += 392.0 / RATE; if (rHornP2 > 1.0) rHornP2 -= 1.0
+                val rsq = (if (rHornP1 < 0.5) 1f else -1f) + (if (rHornP2 < 0.5) 1f else -1f)
+                rHornLp += (rsq - rHornLp) * (0.06f + 0.1f * rHornVol)
+                mix += rHornLp * 0.15f * rHornVol
             }
             // ---- guardrail scrape
             scrapeVol += (scrape - scrapeVol) * 0.004f

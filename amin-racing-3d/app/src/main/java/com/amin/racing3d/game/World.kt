@@ -1954,6 +1954,7 @@ class World(private val input: InputState) {
             if (city.braking) fl = fl or com.amin.racing3d.net.MpProto.F_BRAKE
             if (city.onFoot) fl = fl or com.amin.racing3d.net.MpProto.F_FOOT
             if (city.reversing) fl = fl or com.amin.racing3d.net.MpProto.F_REVERSE
+            if (hornOn) fl = fl or com.amin.racing3d.net.MpProto.F_HORN
             val ms = when (m.mode) {
                 com.amin.racing3d.net.MpProto.M_DRIFT -> driftPoints
                 com.amin.racing3d.net.MpProto.M_TAXI -> city.earned.toLong()
@@ -2802,6 +2803,17 @@ class World(private val input: InputState) {
         a.engineOn = (state != STATE_OVER || speed > 1f) && !onFoot
         a.nitroOn = nitroActive
         a.hornOn = hornOn
+        // v3.2: other players' horns, by distance
+        var rh = 0f
+        mp?.let { mm ->
+            for (r in mm.remotes) {
+                if (!r.present || !r.visible || (r.flags and com.amin.racing3d.net.MpProto.F_HORN) == 0) continue
+                val dx = r.x - city.x; val dz = r.z - city.z
+                val k = (1f - sqrt(dx * dx + dz * dz) / 150f).coerceIn(0f, 1f)
+                rh = max(rh, k * k)
+            }
+        }
+        a.remoteHorn = rh
         a.windLevel = (speed / 80f).coerceIn(0f, 1f)
         a.scrapeLevel = scraping
         a.carType = carId

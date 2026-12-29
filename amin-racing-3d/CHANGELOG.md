@@ -3,6 +3,23 @@
 Players always see version **1.0.0**. Builds are told apart by `versionCode`. Internal release
 numbers appear only in git tags (`amin-racing-v<internal>`).
 
+## Build 13 — internal 3.2.0 (`amin-racing-v3.2.0`)
+
+### 🚗 New lights
+- **LED daytime running lights** under the headlamps of the sports car, SUV, supercar, sport sedan,
+  pickup, police car, hot hatch, electric GT and drift coupe — always lit, so they glow by day too.
+- **Full-width LED tail bar** joining the tail lamps on the sports car, SUV, sport sedan, hot hatch
+  and electric GT. It is lit with the tail lights and brightens when braking.
+- Both are seated with the same ray probes as the number plates, so they follow every nose and tail.
+
+### 📯 Multiplayer: hear the other players' horns
+- When another player honks you hear it (a lower two-tone than your own), louder the closer they
+  are, up to ~150 m, and a 📯 appears on their name tag. Works online and on Wi-Fi.
+
+### 🏙️ City
+- Only real high-rises (over ~48 m) are glass or office towers now; mid-rise towers mix in
+  apartments with balconies and brick, so downtown is less uniform.
+
 ## Build 12 — internal 3.1.0 (`amin-racing-v3.1.0`)
 
 ### 🏙️ City: five kinds of buildings

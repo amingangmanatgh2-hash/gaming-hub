@@ -1531,7 +1531,8 @@ class HudView(context: Context, private val world: World, private val input: Inp
             if (x < -40f || x > w + 40f || y < 0f || y > h) continue
             val far = r.tagDist > 60f
             pSmall.textSize = (if (far) 10.5f else 12f) * d
-            val label = r.name + (if (!r.connected) t2("  (قطع)", "  (lost)") else if (far) "  " + cityDist(r.tagDist) else "")
+            val honk = (r.flags and com.amin.racing3d.net.MpProto.F_HORN) != 0
+            val label = (if (honk) "📯 " else "") + r.name + (if (!r.connected) t2("  (قطع)", "  (lost)") else if (far) "  " + cityDist(r.tagDist) else "")
             val tw = pSmall.measureText(label)
             rect.set(x - tw / 2 - 7f * d, y - 15f * d, x + tw / 2 + 7f * d, y + 4f * d)
             pFill.color = 0xB0070A14.toInt(); canvas.drawRoundRect(rect, 8f * d, 8f * d, pFill)

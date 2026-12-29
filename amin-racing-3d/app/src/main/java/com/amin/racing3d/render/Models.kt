@@ -489,8 +489,17 @@ object Models {
         b.box(0.185f, y - 0.01f, zf + d * 0.005f, 0.07f, 0.035f, 0.012f)
     }
 
+    /** light kit picked by the last [detailKit] call, applied by [finish] (it needs the lamp positions) */
+    private var pendingLights = LIGHTS_NONE
+    const val LIGHTS_NONE = 0
+    /** LED daytime running lights under the headlamps + a full-width LED tail bar between the tail lamps */
+    const val LIGHTS_MODERN = 1
+    /** daytime running lights only */
+    const val LIGHTS_DRL = 2
+
     internal fun detailKit(b: MeshBuilder, fin: Boolean = false, brake3: Boolean = false, plates: Boolean = true,
-                           plateColor: Int = PLATE_WHITE) {
+                           plateColor: Int = PLATE_WHITE, lights: Int = LIGHTS_NONE) {
+        pendingLights = lights
         val s = lastShell ?: return
         if (plates) {
             val tTop = maxOf(s.tailTop, s.sill + 0.3f)
@@ -521,6 +530,66 @@ object Models {
                 }
             }
         }
+    }
+
+    /**
+     * v3.2 lamp detail, seated with ray probes so it follows every nose and tail: a thin LED strip
+     * (always lit) just under each headlamp, and on modern cars a full-width LED bar in a black
+     * housing joining the tail lamps (lit with the tail lights, brighter when braking).
+     */
+    private fun lightKit(b: MeshBuilder, style: Int, head: FloatArray, tail: FloatArray) {
+        if (style == LIGHTS_NONE) return
+        // DRL strips
+        var i = 0
+        while (i + 2 < head.size) {
+            val hx = head[i]; val hy = head[i + 1]
+            var ys = Float.NaN
+            var dy = 0.03f
+            while (dy <= 0.16f) {
+                val z = b.rayZ(hx, hy - dy, false)
+                if (!z.isNaN() && !b.hitEmissive) { ys = hy - dy - 0.016f; break }
+                dy += 0.01f
+            }
+            if (!ys.isNaN()) {
+                val inner = if (hx < 0) 1f else -1f
+                val n = 5; val span = 0.3f
+                for (k in 0 until n) {
+                    val x = hx - inner * span * 0.35f + inner * span * (k + 0.5f) / n
+                    val z = b.rayZ(x, ys, false)
+                    if (z.isNaN()) continue
+                    b.color(0xFF0C0D10.toInt(), 0f, 0, 0.8f)
+                    b.box(x, ys, z + 0.006f, span / n + 0.004f, 0.046f, 0.05f)
+                    b.color(0xFFEAF3FF.toInt(), 0f, 5, 1f)
+                    b.box(x, ys, z - 0.012f, span / n + 0.002f, 0.024f, 0.05f)
+                }
+            }
+            i += 3
+        }
+        // full-width tail bar
+        if (style == LIGHTS_MODERN && tail.size >= 6) {
+            val y = tail[1]; val xr = kotlin.math.abs(tail[0]) - 0.04f
+            val n = 14
+            var prev = Float.NaN
+            for (k in 0 until n) {
+                val x = -xr + 2f * xr * (k + 0.5f) / n
+                val z = b.rayZ(x, y, true)
+                if (z.isNaN() || b.hitEmissive) { prev = Float.NaN; continue }
+                if (!prev.isNaN() && kotlin.math.abs(z - prev) > 0.08f) continue
+                prev = z
+                b.color(0xFF0C0D10.toInt(), 0f, 0, 0.9f)
+                b.box(x, y, z - 0.006f, 2f * xr / n + 0.004f, 0.06f, 0.04f)
+                b.color(TAIL, 0f, 2, 0.8f)
+                b.box(x, y, z + 0.012f, 2f * xr / n + 0.002f, 0.026f, 0.03f)
+            }
+        }
+    }
+
+    /** Ends every detailed car: applies the pending light kit, then uploads the mesh. */
+    private fun finish(b: MeshBuilder, l: Float, w: Float, wheelX: Float, wheelZ: FloatArray, wheelR: Float,
+                       head: FloatArray, tail: FloatArray, exh: FloatArray): VehicleModel {
+        lightKit(b, pendingLights, head, tail)
+        pendingLights = LIGHTS_NONE
+        return VehicleModel(b.build(), l, w, wheelX, wheelZ, wheelR, head, tail, exh)
     }
 
     internal fun mirrors(b: MeshBuilder, hw: Float, y: Float, z: Float) {
@@ -577,9 +646,9 @@ object Models {
         mirrors(b, hw, 0.86f, -l * 0.12f)
         autoDoors(b, false)
         archesAndUnder(b, w, l, floatArrayOf(zf, zr), r, 0.22f)
-        detailKit(b, fin = true, brake3 = true)
-        return VehicleModel(
-            b.build(), l, w, hw - 0.1f, floatArrayOf(zf, zr), r,
+        detailKit(b, fin = true, brake3 = true, lights = LIGHTS_MODERN)
+        return finish(b,
+            l, w, hw - 0.1f, floatArrayOf(zf, zr), r,
             floatArrayOf(-(hw - 0.3f), 0.63f, -l / 2, hw - 0.3f, 0.63f, -l / 2),
             floatArrayOf(-(hw - 0.33f), 0.67f, l / 2, hw - 0.33f, 0.67f, l / 2),
             floatArrayOf(-0.42f, 0.32f, l / 2 + 0.1f, 0.42f, 0.32f, l / 2 + 0.1f)
@@ -625,8 +694,8 @@ object Models {
         autoDoors(b, false)
         archesAndUnder(b, w, l, floatArrayOf(zf, zr), r, 0.23f)
         detailKit(b)
-        return VehicleModel(
-            b.build(), l, w, hw - 0.1f, floatArrayOf(zf, zr), r,
+        return finish(b,
+            l, w, hw - 0.1f, floatArrayOf(zf, zr), r,
             floatArrayOf(-0.68f, 0.57f, -l / 2, 0.68f, 0.57f, -l / 2),
             floatArrayOf(-(hw - 0.35f), 0.62f, l / 2, hw - 0.35f, 0.62f, l / 2),
             floatArrayOf(-0.55f, 0.3f, l / 2 + 0.12f, 0.55f, 0.3f, l / 2 + 0.12f)
@@ -677,9 +746,9 @@ object Models {
         mirrors(b, hw, 1.2f, -l * 0.15f)
         autoDoors(b, true)
         archesAndUnder(b, w, l, floatArrayOf(zf, zr), r, 0.4f)
-        detailKit(b, brake3 = true)
-        return VehicleModel(
-            b.build(), l, w, hw - 0.12f, floatArrayOf(zf, zr), r,
+        detailKit(b, brake3 = true, lights = LIGHTS_MODERN)
+        return finish(b,
+            l, w, hw - 0.12f, floatArrayOf(zf, zr), r,
             floatArrayOf(-(hw - 0.22f), 0.9f, -l / 2, hw - 0.22f, 0.9f, -l / 2),
             floatArrayOf(-(hw - 0.1f), 1.05f, l / 2, hw - 0.1f, 1.05f, l / 2),
             floatArrayOf(0.55f, 0.4f, l / 2 + 0.1f, 0.55f, 0.4f, l / 2 + 0.1f)
@@ -729,9 +798,9 @@ object Models {
         mirrors(b, hw - 0.12f, 0.8f, -l * 0.12f)
         autoDoors(b, false)
         archesAndUnder(b, w, l, floatArrayOf(zf, zr), r, 0.2f)
-        detailKit(b)
-        return VehicleModel(
-            b.build(), l, w, hw - 0.1f, floatArrayOf(zf, zr), r,
+        detailKit(b, lights = LIGHTS_DRL)
+        return finish(b,
+            l, w, hw - 0.1f, floatArrayOf(zf, zr), r,
             floatArrayOf(-(hw - 0.3f), 0.55f, -l / 2 + 0.15f, hw - 0.3f, 0.55f, -l / 2 + 0.15f),
             floatArrayOf(-(hw - 0.2f), 0.6f, l / 2, hw - 0.2f, 0.6f, l / 2),
             floatArrayOf(-0.12f, 0.36f, l / 2 + 0.1f, 0.12f, 0.36f, l / 2 + 0.1f)
@@ -792,8 +861,8 @@ object Models {
         autoDoors(b, false, handleColor = CHROME)
         archesAndUnder(b, w, l, floatArrayOf(zf, zr), r, 0.24f)
         detailKit(b)
-        return VehicleModel(
-            b.build(), l, w, hw - 0.1f, floatArrayOf(zf, zr), r,
+        return finish(b,
+            l, w, hw - 0.1f, floatArrayOf(zf, zr), r,
             floatArrayOf(-(hw - 0.24f), 0.6f, -l / 2, hw - 0.24f, 0.6f, -l / 2),
             floatArrayOf(-(hw - 0.3f), 0.6f, l / 2, hw - 0.3f, 0.6f, l / 2),
             floatArrayOf(-0.5f, 0.3f, l / 2 + 0.1f)
@@ -816,8 +885,8 @@ object Models {
         for (sx in floatArrayOf(-0.62f, -0.46f, 0.46f, 0.62f)) b.cylinderZ(sx, 0.31f, l / 2 + 0.04f, 0.05f, 0.12f, 10)
         autoDoors(b, true)
         archesAndUnder(b, w, l, zs, r, 0.22f)
-        detailKit(b, fin = true, brake3 = true)
-        return VehicleModel(b.build(), l, w, hw - 0.1f, zs, r,
+        detailKit(b, fin = true, brake3 = true, lights = LIGHTS_MODERN)
+        return finish(b, l, w, hw - 0.1f, zs, r,
             floatArrayOf(-(hw - 0.25f), 0.62f, -l / 2, hw - 0.25f, 0.62f, -l / 2),
             floatArrayOf(-(hw - 0.22f), 0.68f, l / 2, hw - 0.22f, 0.68f, l / 2),
             floatArrayOf(-0.54f, 0.31f, l / 2 + 0.1f, 0.54f, 0.31f, l / 2 + 0.1f))
@@ -869,8 +938,8 @@ object Models {
         mirrors(b, hw, 1.42f, zc0 + 0.32f)
         autoDoors(b, true)
         archesAndUnder(b, w, l, zs, r, 0.48f)
-        detailKit(b)
-        return VehicleModel(b.build(), l, w, hw - 0.12f, zs, r,
+        detailKit(b, lights = LIGHTS_DRL)
+        return finish(b, l, w, hw - 0.12f, zs, r,
             floatArrayOf(-(hw - 0.2f), 1.02f, -l / 2, hw - 0.2f, 1.02f, -l / 2),
             floatArrayOf(-(hw - 0.05f), 1.2f, l / 2, hw - 0.05f, 1.2f, l / 2),
             floatArrayOf(0.62f, 0.5f, l / 2 + 0.06f))
@@ -935,7 +1004,7 @@ object Models {
         autoDoors(b, false)
         archesAndUnder(b, w, l, zs, r, 0.56f)
         detailKit(b)
-        return VehicleModel(b.build(), l, w, hw - 0.1f, zs, r,
+        return finish(b, l, w, hw - 0.1f, zs, r,
             floatArrayOf(-(hw - 0.28f), 1.08f, -l / 2 + 0.1f, hw - 0.28f, 1.08f, -l / 2 + 0.1f),
             floatArrayOf(-(hw - 0.08f), 1.0f, l / 2 - 0.12f, hw - 0.08f, 1.0f, l / 2 - 0.12f),
             floatArrayOf(-0.62f, 0.56f, l / 2 + 0.02f))
@@ -980,8 +1049,8 @@ object Models {
         b.cylinderZ(0.5f, 0.3f, l / 2 + 0.03f, 0.05f, 0.14f, 8)
         autoDoors(b, true)
         archesAndUnder(b, w, l, zs, r, 0.24f)
-        detailKit(b)
-        return VehicleModel(b.build(), l, w, hw - 0.1f, zs, r,
+        detailKit(b, lights = LIGHTS_DRL)
+        return finish(b, l, w, hw - 0.1f, zs, r,
             floatArrayOf(-(hw - 0.25f), 0.62f, -l / 2, hw - 0.25f, 0.62f, -l / 2),
             floatArrayOf(-(hw - 0.22f), 0.68f, l / 2, hw - 0.22f, 0.68f, l / 2),
             floatArrayOf(-0.5f, 0.3f, l / 2 + 0.1f, 0.5f, 0.3f, l / 2 + 0.1f))
@@ -1045,7 +1114,7 @@ object Models {
         autoDoors(b, false)
         archesAndUnder(b, w, l, zs, r, 0.2f)
         detailKit(b, plates = false)
-        return VehicleModel(b.build(), l, w, hw - 0.08f, zs, r,
+        return finish(b, l, w, hw - 0.08f, zs, r,
             floatArrayOf(-(hw - 0.32f), 0.52f, -l / 2 + 0.15f, hw - 0.32f, 0.52f, -l / 2 + 0.15f),
             floatArrayOf(-(hw - 0.2f), 0.58f, l / 2, hw - 0.2f, 0.58f, l / 2),
             floatArrayOf(-0.15f, 0.34f, l / 2 + 0.1f, 0.15f, 0.34f, l / 2 + 0.1f))
@@ -1104,8 +1173,8 @@ object Models {
         mirrors(b, hw, 0.9f, -l * 0.17f)
         autoDoors(b, false)
         archesAndUnder(b, w, l, zs, r, 0.22f)
-        detailKit(b, fin = true, brake3 = true)
-        return VehicleModel(b.build(), l, w, hw - 0.1f, zs, r,
+        detailKit(b, fin = true, brake3 = true, lights = LIGHTS_MODERN)
+        return finish(b, l, w, hw - 0.1f, zs, r,
             floatArrayOf(-(hw - 0.26f), 0.66f, -l / 2, hw - 0.26f, 0.66f, -l / 2),
             floatArrayOf(-(hw - 0.17f), 0.78f, l / 2, hw - 0.17f, 0.78f, l / 2),
             floatArrayOf(-0.5f, 0.3f, l / 2 + 0.1f))
@@ -1148,8 +1217,8 @@ object Models {
         mirrors(b, hw, 0.88f, -l * 0.13f)
         autoDoors(b, true)
         archesAndUnder(b, w, l, zs, r, 0.21f)
-        detailKit(b, fin = true, brake3 = true)
-        return VehicleModel(b.build(), l, w, hw - 0.1f, zs, r,
+        detailKit(b, fin = true, brake3 = true, lights = LIGHTS_MODERN)
+        return finish(b, l, w, hw - 0.1f, zs, r,
             floatArrayOf(-(hw - 0.25f), 0.67f, -l / 2 + 0.1f, hw - 0.25f, 0.67f, -l / 2 + 0.1f),
             floatArrayOf(-(hw - 0.2f), 0.7f, l / 2, hw - 0.2f, 0.7f, l / 2),
             floatArrayOf())
@@ -1182,7 +1251,7 @@ object Models {
         autoDoors(b, true)
         archesAndUnder(b, w, l, zs, r, 0.23f)
         detailKit(b, plateColor = PLATE_TAXI)
-        return VehicleModel(b.build(), l, w, hw - 0.1f, zs, r,
+        return finish(b, l, w, hw - 0.1f, zs, r,
             floatArrayOf(-(hw - 0.25f), 0.62f, -l / 2, hw - 0.25f, 0.62f, -l / 2),
             floatArrayOf(-(hw - 0.22f), 0.68f, l / 2, hw - 0.22f, 0.68f, l / 2),
             floatArrayOf(0.5f, 0.3f, l / 2 + 0.1f))
@@ -1241,8 +1310,8 @@ object Models {
         mirrors(b, bh, 0.85f, -l * 0.1f)
         autoDoors(b, false)
         archesAndUnder(b, w + 0.12f, l, zs, r, 0.2f)
-        detailKit(b, fin = true)
-        return VehicleModel(b.build(), l, w, hw - 0.06f, zs, r,
+        detailKit(b, fin = true, lights = LIGHTS_DRL)
+        return finish(b, l, w, hw - 0.06f, zs, r,
             floatArrayOf(-(hw - 0.28f), 0.5f, -l / 2, hw - 0.28f, 0.5f, -l / 2),
             floatArrayOf(-0.62f, 0.66f, l / 2, 0.62f, 0.66f, l / 2),
             floatArrayOf(0.42f, 0.3f, l / 2 + 0.12f))
@@ -1282,7 +1351,7 @@ object Models {
         autoDoors(b, true)
         archesAndUnder(b, w, l, zs, r, 0.24f)
         detailKit(b)
-        return VehicleModel(b.build(), l, w, w / 2 - 0.1f, zs, r,
+        return finish(b, l, w, w / 2 - 0.1f, zs, r,
             floatArrayOf(-(w / 2 - 0.25f), 0.62f, -l / 2, w / 2 - 0.25f, 0.62f, -l / 2),
             floatArrayOf(-(w / 2 - 0.22f), 0.68f, l / 2, w / 2 - 0.22f, 0.68f, l / 2), floatArrayOf())
     }
@@ -1302,7 +1371,7 @@ object Models {
         }
         archesAndUnder(b, w, l, zs, r, 0.24f)
         detailKit(b, plateColor = PLATE_TAXI)
-        return VehicleModel(b.build(), l, w, w / 2 - 0.1f, zs, r,
+        return finish(b, l, w, w / 2 - 0.1f, zs, r,
             floatArrayOf(-(w / 2 - 0.25f), 0.62f, -l / 2, w / 2 - 0.25f, 0.62f, -l / 2),
             floatArrayOf(-(w / 2 - 0.22f), 0.68f, l / 2, w / 2 - 0.22f, 0.68f, l / 2), floatArrayOf())
     }
