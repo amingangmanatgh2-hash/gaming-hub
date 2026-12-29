@@ -12,7 +12,7 @@
  * اجرا:  node scripts/deploy.mjs
  */
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync, rmSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { SCHEMA_SQL } from "../src/schema.js";
@@ -225,6 +225,17 @@ async function verify(url) {
       if (res.ok) {
         const data = await res.json();
         log(`✔ سلامت تأیید شد: ${url} (setupDone=${data.setupDone})`);
+        // نشانی عمومی را به‌صورت annotation و خروجی مرحله منتشر می‌کنیم
+        console.log(`::notice title=نشانی مدرسه::${url}`);
+        if (process.env.GITHUB_OUTPUT) {
+          appendFileSync(process.env.GITHUB_OUTPUT, `url=${url}\n`);
+        }
+        if (process.env.GITHUB_STEP_SUMMARY) {
+          appendFileSync(
+            process.env.GITHUB_STEP_SUMMARY,
+            `\n- نشانی: ${url}\n- صفحهٔ راه‌اندازی: ${url}/setup (اولین ثبت‌نام مدیر کل می‌شود)\n`,
+          );
+        }
         return;
       }
     } catch {

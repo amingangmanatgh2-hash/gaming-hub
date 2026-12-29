@@ -62,15 +62,33 @@ jobs:
         working-directory: madrese
         run: npm run build
       - name: استقرار (D1 + Durable Object + Worker)
+        id: publish
         working-directory: madrese
         env:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: node scripts/deploy.mjs
+      - name: بررسی سلامت نسخهٔ منتشرشده
+        if: ${{ steps.publish.outputs.url != '' }}
+        env:
+          URL: ${{ steps.publish.outputs.url }}
+        run: |
+          set -e
+          health=$(curl -s -o /dev/null -w '%{http_code}' "$URL/api/health")
+          status=$(curl -s -o /dev/null -w '%{http_code}' "$URL/api/setup/status")
+          page=$(curl -s -o /dev/null -w '%{http_code}' "$URL/setup")
+          body=$(curl -s "$URL/api/setup/status")
+          echo "::notice title=بررسی نسخهٔ زنده::health=$health setup-status=$status setup-page=$page"
+          echo "::notice title=وضعیت راه‌اندازی::$body"
+          {
+            echo "- health: \`$health\` · setup/status: \`$status\` · صفحهٔ setup: \`$page\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: خلاصه
         run: |
           {
             echo "## مدرسه منتشر شد"
+            echo "- نشانی: ${{ steps.publish.outputs.url }}"
             echo "- Worker: \`madrese\` (workers.dev یا دامنهٔ اختصاصی)"
             echo "- پایگاه‌داده: \`madrese-db\` (D1)"
             echo "- گام بعدی: باز کردن \`/setup\`؛ اولین ثبت‌نام مدیر کل می‌شود و بعد از آن مسیر بسته است"
