@@ -34,7 +34,17 @@ jobs:
         run: npm run build
       - name: اجرای تست‌ها
         working-directory: madrese
-        run: npm test
+        run: |
+          set -o pipefail
+          npm test 2>&1 | tee /tmp/madrese-test.log
+
+      - name: گزارش تست‌های شکست‌خورده در annotations
+        if: failure()
+        run: |
+          sed 's/\x1b\[[0-9;]*m//g' /tmp/madrese-test.log 2>/dev/null | grep -aE "✖|ℹ (pass|fail)|AssertionError|TypeError|Error:" | head -40 | while IFS= read -r line; do
+            echo "::error::${line}"
+          done
+          exit 0
 
   deploy:
     needs: test
