@@ -1455,7 +1455,7 @@ class GameRenderer(
         cHouse1.draw(); cHouse2.draw(); cWarehouse.draw(); cTank.draw(); cChimney.draw()
         cTree.draw(); cPine.draw(); cBush.draw(); cLamp.draw(); cTLight.draw(); cLens.draw(); cBench.draw(); cRock.draw()
         cGas.draw(); cDealer.draw(); cParking.draw(); cGarage.draw(); cPond.draw(); cBridge.draw(); cTunnel.draw()
-        cParapet.draw(); cRoofAc.draw(); cRoofTank.draw(); cSpire.draw(); cShop.draw(); cPlanter.draw(); cShelter.draw()
+        cParapet.draw(); cRoofAc.draw(); cRoofTank.draw(); cSpire.draw(); cShop.draw(); cPlanter.draw(); cShelter.draw(); cCamera.draw()
         cityDetailB.draw()
         cityWaterB.draw()
         bindTex(texBuilding, 3, Textures.BUILDING_TILE_W, Textures.BUILDING_TILE_H)

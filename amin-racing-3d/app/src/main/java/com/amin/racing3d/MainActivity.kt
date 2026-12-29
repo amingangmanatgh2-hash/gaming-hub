@@ -438,7 +438,7 @@ class MainActivity : Activity(), GameHost, GameListener, RendererCallbacks, HudV
             "speedcam" -> {
                 startRace()
                 val after = i.getIntExtra("after", 3000).toLong()
-                for (k in 0 until 14) whenRacing(after + k * 5000L) { glView.queueEvent { world.debugSpeedCam() } }
+                for (k in 0 until 4) whenRacing(after + k * 15000L) { glView.queueEvent { world.debugSpeedCam() } }
             }
             "photo" -> {
                 startRace()

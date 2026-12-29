@@ -1799,13 +1799,14 @@ class HudView(context: Context, private val world: World, private val input: Inp
                     else t2("  رکورد ثبت شد", "  Record set")
                 else m += t2("  رکورد: ", "  Best: ") + Lang.num(world.hudCamPrev)
                 if (world.hudCamCoins > 0) m += "  +" + Lang.num(world.hudCamCoins) + " ●"
-                showMessage(m, 3200)
-                camFlashUntil = now + 260
+                val hold = world.hudCamHoldMs
+                showMessage(m, hold)
+                camFlashUntil = now + (if (hold > 3200L) 1500L else 260L)
             }
             lastCamSeq = world.hudCamSeq
         }
         if (now < camFlashUntil) {
-            pFill.color = Ui.withAlpha(0xFFFFFFFF.toInt(), ((camFlashUntil - now) * 150 / 260).toInt().coerceIn(0, 150))
+            pFill.color = Ui.withAlpha(0xFFFFFFFF.toInt(), ((camFlashUntil - now) * 150 / 260).toInt().coerceIn(0, 110))
             canvas.drawRect(0f, 0f, w, h, pFill)
             invalidate()
         }

@@ -1815,6 +1815,8 @@ class World(private val input: InputState) {
     @Volatile var hudCamCoins = 0
     @Volatile var hudCamRecord = false
     @Volatile var hudCamPrev = 0
+    /** how long the HUD keeps the camera message (debug runs on slow emulators hold it longer) */
+    @Volatile var hudCamHoldMs = 3200L
 
     /** local multiplayer match (set by the activity before startRace, null for single player) */
     @Volatile var mp: com.amin.racing3d.net.MpMatch? = null
@@ -2368,11 +2370,14 @@ class World(private val input: InputState) {
         toggleDoor()
     }
 
-    /** debug/demo builds: roll the car towards the avenue speed camera at ~120 km/h */
+    /** debug/demo builds: roll the car just short of the avenue speed camera at ~120 km/h */
     fun debugSpeedCam() {
         if (!speedCamsOn || state != STATE_RACING || city.onFoot) return
         val c = City.speedCams.getOrNull(4) ?: return
-        city.debugPlace(c[3] + City.laneOffset(City.AVENUE, 0), c[5] + 40f, 0f, 33.5f)
+        // CI emulators render a frame every few seconds: start 3 m short so the very next steps cross the line
+        city.debugPlace(c[3] + City.laneOffset(City.AVENUE, 0), c[5] + 3f, 0f, 33.5f)
+        camCool[4] = 0f
+        hudCamHoldMs = 20_000L
     }
 
     /** demo: thugs right away (street fight screenshots) */
