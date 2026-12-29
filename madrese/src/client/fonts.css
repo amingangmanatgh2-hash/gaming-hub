@@ -1,0 +1,5 @@
+/* ── وزیرمتن محلی (بدون CDN) ── */
+@font-face{font-family:"Vazirmatn";src:url("/assets/fonts/arabic-400-normal.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF,U+200C-200F}
+@font-face{font-family:"Vazirmatn";src:url("/assets/fonts/arabic-600-normal.woff2") format("woff2");font-weight:600 700;font-style:normal;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF,U+200C-200F}
+@font-face{font-family:"Vazirmatn";src:url("/assets/fonts/latin-400-normal.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap;unicode-range:U+0000-00FF,U+2000-206F,U+2190-21BB}
+@font-face{font-family:"Vazirmatn";src:url("/assets/fonts/latin-600-normal.woff2") format("woff2");font-weight:600 700;font-style:normal;font-display:swap;unicode-range:U+0000-00FF,U+2000-206F,U+2190-21BB}

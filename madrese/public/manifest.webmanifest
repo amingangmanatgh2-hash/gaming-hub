@@ -1,0 +1,17 @@
+{
+  "name": "مدرسه — آموزش آنلاین",
+  "short_name": "مدرسه",
+  "description": "سامانهٔ سادهٔ مدرسهٔ آنلاین برای موبایل و اینترنت ضعیف",
+  "lang": "fa",
+  "dir": "rtl",
+  "start_url": "/app",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4f6fa",
+  "theme_color": "#12704f",
+  "icons": [
+    { "src": "/assets/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/assets/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}

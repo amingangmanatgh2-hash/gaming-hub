@@ -1,0 +1,49 @@
+/**
+ * مدرسه — سامانهٔ آموزش آنلاین (Cloudflare Workers)
+ *
+ * این پیکربندی عمداً از Workerهای دیگر حساب جدا است تا هیچ منبعی جز
+ * منابعی که نامشان با «madrese-» شروع می‌شود ساخته یا تغییر داده نشود.
+ *
+ * database_id تا زمان اولین استقرار یک UUID موقت است؛ اسکریپت
+ * scripts/deploy.mjs آن را با شناسهٔ واقعی پایگاه‌دادهٔ «madrese-db» عوض می‌کند.
+ * برای اجرای محلی (wrangler dev) همین مقدار موقت هم کار می‌کند.
+ */
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "madrese",
+  "main": "src/index.js",
+  "compatibility_date": "2026-09-01",
+  "workers_dev": true,
+
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/api/*"]
+  },
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "madrese-db",
+      "database_id": "00000000-0000-0000-0000-000000000000"
+    }
+  ],
+
+  "durable_objects": {
+    "bindings": [{ "name": "SCHOOLS", "class_name": "SchoolDO" }]
+  },
+
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SchoolDO"] }],
+
+  "vars": {
+    "APP_NAME": "مدرسه",
+    "SESSION_DAYS": "7",
+    "ACTIVATION_TTL_HOURS": "168",
+    "PBKDF2_ITERATIONS": "100000",
+    "MAX_STUDENT_MEDIA_MB": "25",
+    "STUDENT_MEDIA_RETENTION_DAYS": "14"
+  },
+
+  "observability": { "enabled": true }
+}

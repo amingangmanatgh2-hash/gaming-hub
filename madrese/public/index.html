@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>مدرسه | سامانهٔ آموزش آنلاین</title>
+    <meta name="description" content="سامانهٔ سادهٔ مدرسهٔ آنلاین برای کلاس‌های زنده، تکالیف، حضور و غیاب و آزمون." />
+    <meta name="theme-color" content="#12704f" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/assets/icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/assets/app.css" />
+    <script src="/assets/app.js" defer></script>
+  </head>
+  <body data-page="landing">
+    <div class="topbar">
+      <span class="brand"><span class="logo" aria-hidden="true">م</span> مدرسه</span>
+      <button class="btn btn-sm btn-ghost" id="theme-btn" type="button" aria-label="تغییر حالت روشن و تاریک">🌙</button>
+      <a class="btn btn-sm" href="/login">ورود</a>
+    </div>
+
+    <main class="shell">
+      <section class="hero">
+        <h1>کلاس آنلاین مدرسه، ساده و کم‌حجم</h1>
+        <p>برای موبایل‌های ارزان و اینترنت ضعیف ساخته شده است: بدون فونت اینترنتی، بدون تبلیغ، با کار در حالت آفلاین.</p>
+        <div id="setup-slot"></div>
+        <div class="btn-row" style="justify-content: center; margin-top: 18px">
+          <a class="btn btn-primary" href="/login">ورود مدیر و معلم</a>
+          <a class="btn" href="/activate">فعال‌سازی حساب با کد</a>
+        </div>
+      </section>
+
+      <section class="grid" style="margin-top: 20px">
+        <div class="stat"><div class="num">۱</div><div class="lbl">کلاس زنده با چت و فایل</div></div>
+        <div class="stat"><div class="num">۲</div><div class="lbl">تکلیف، حضور و غیاب، آزمون</div></div>
+        <div class="stat"><div class="num">۳</div><div class="lbl">تاریخ شمسی و هفته از شنبه</div></div>
+      </section>
+
+      <section class="card" style="margin-top: 18px">
+        <h2>دانش‌آموز هستید؟</h2>
+        <p class="muted">با کد کلاس و نام خودتان وارد می‌شوید و پس از تأیید معلم، کلاس را می‌بینید. این بخش در فاز ۲ فعال می‌شود.</p>
+      </section>
+
+      <footer class="foot">مدرسه — نسخهٔ فاز ۱ · بدون درخواست به هیچ سرور بیرونی</footer>
+    </main>
+  </body>
+</html>

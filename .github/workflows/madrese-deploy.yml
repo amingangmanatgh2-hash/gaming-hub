@@ -1,0 +1,83 @@
+# انتشار «مدرسه» (madrese) روی Cloudflare.
+# فقط مسیرهای madrese/** این گردش‌کار را اجرا می‌کنند تا Workerهای دیگر حساب دست نخورند.
+# Secretهای لازم: CLOUDFLARE_API_TOKEN و CLOUDFLARE_ACCOUNT_ID
+# اختیاری: MADRESE_SETUP_CODE (کد یک‌بارمصرف راه‌اندازی؛ فقط اگر Secret هنوز ثبت نشده باشد)
+name: Deploy Madrese
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["Main"]
+    paths:
+      - "madrese/**"
+      - ".github/workflows/madrese-deploy.yml"
+
+concurrency:
+  group: madrese-deploy
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: تست محلی (D1 + Durable Object واقعی)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: نصب وابستگی‌ها
+        working-directory: madrese
+        run: npm ci --no-audit --no-fund
+      - name: آماده‌سازی متغیر محلی
+        working-directory: madrese
+        run: |
+          cp .dev.vars.example .dev.vars
+          sed -i "s/^SETUP_CODE=.*/SETUP_CODE=ci-setup-code-0123456789abcdef/" .dev.vars
+      - name: ساخت دارایی‌ها
+        working-directory: madrese
+        run: npm run build
+      - name: اجرای تست‌ها
+        working-directory: madrese
+        run: npm test
+
+  deploy:
+    needs: test
+    name: انتشار روی Cloudflare
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: بررسی اعتبارنامه‌ها
+        env:
+          API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$API_TOKEN" ] || [ -z "$ACCOUNT_ID" ]; then
+            echo '::error::CLOUDFLARE_API_TOKEN و CLOUDFLARE_ACCOUNT_ID را در GitHub Actions secrets تنظیم کنید.'
+            exit 1
+          fi
+      - name: نصب وابستگی‌ها
+        working-directory: madrese
+        run: npm ci --no-audit --no-fund
+      - name: ساخت دارایی‌های استاتیک
+        working-directory: madrese
+        run: npm run build
+      - name: استقرار (D1 + Durable Object + Worker)
+        working-directory: madrese
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MADRESE_SETUP_CODE: ${{ secrets.MADRESE_SETUP_CODE }}
+        run: node scripts/deploy.mjs
+      - name: خلاصه
+        run: |
+          {
+            echo "## مدرسه منتشر شد"
+            echo "- Worker: \`madrese\` (workers.dev یا دامنهٔ اختصاصی)"
+            echo "- پایگاه‌داده: \`madrese-db\` (D1)"
+            echo "- گام بعدی: باز کردن \`/setup\` و وارد کردن کد SETUP_CODE"
+          } >> "$GITHUB_STEP_SUMMARY"

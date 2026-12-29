@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>راه‌اندازی اولیه | مدرسه</title>
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#12704f" />
+    <link rel="icon" href="/assets/icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/assets/app.css" />
+    <script src="/assets/app.js" defer></script>
+  </head>
+  <body data-page="setup">
+    <div class="topbar">
+      <a class="brand" href="/" style="text-decoration: none; color: inherit"><span class="logo" aria-hidden="true">م</span> مدرسه</a>
+      <button class="btn btn-sm btn-ghost" id="theme-btn" type="button" aria-label="حالت روشن/تاریک">🌙</button>
+    </div>
+
+    <main class="shell" style="max-width: 520px">
+      <div class="card">
+        <h1>ساخت حساب مدیر کل</h1>
+        <p class="small muted">
+          این صفحه فقط یک‌بار کار می‌کند و به کد راه‌اندازی نیاز دارد (Secret با نام <code dir="ltr">SETUP_CODE</code>).
+          پس از ساخت حساب، این مسیر قفل می‌شود.
+        </p>
+        <div class="alert hidden" id="setup-alert"></div>
+        <form id="setup-form">
+          <div class="field">
+            <label for="setupCode">کد راه‌اندازی</label>
+            <input id="setupCode" name="setupCode" type="password" dir="ltr" required autocomplete="off" />
+          </div>
+          <div class="field">
+            <label for="name">نام و نام خانوادگی</label>
+            <input id="name" name="name" required autocomplete="name" />
+          </div>
+          <div class="field">
+            <label for="mobile">شمارهٔ موبایل</label>
+            <input id="mobile" name="mobile" dir="ltr" inputmode="tel" placeholder="09121234567" required autocomplete="tel" />
+          </div>
+          <div class="field">
+            <label for="username">نام کاربری</label>
+            <input id="username" name="username" dir="ltr" required autocapitalize="none" spellcheck="false" autocomplete="username" />
+          </div>
+          <div class="field">
+            <label for="email">ایمیل</label>
+            <input id="email" name="email" type="email" dir="ltr" required autocomplete="email" />
+          </div>
+          <div class="field">
+            <label for="password">رمز عبور <span class="muted tiny">(حداقل ۸ نویسه، شامل حرف و رقم)</span></label>
+            <input id="password" name="password" type="password" dir="ltr" required minlength="8" autocomplete="new-password" />
+          </div>
+          <div class="field">
+            <label for="password2">تکرار رمز عبور</label>
+            <input id="password2" name="password2" type="password" dir="ltr" required minlength="8" autocomplete="new-password" />
+          </div>
+          <button class="btn btn-primary" type="submit">ساخت حساب و ورود</button>
+        </form>
+      </div>
+      <footer class="foot"><a href="/">بازگشت به صفحهٔ اصلی</a></footer>
+    </main>
+  </body>
+</html>

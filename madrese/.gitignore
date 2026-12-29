@@ -1,0 +1,9 @@
+node_modules/
+.wrangler/
+.dev.vars
+wrangler.deploy.jsonc
+.schema.generated.sql
+
+# دارایی‌های ساخته‌شده (npm run build دوباره می‌سازد)
+public/assets/
+public/sw.js

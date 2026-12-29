@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>ورود | مدرسه</title>
+    <meta name="theme-color" content="#12704f" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/assets/icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/assets/app.css" />
+    <script src="/assets/app.js" defer></script>
+  </head>
+  <body data-page="login">
+    <div class="topbar">
+      <a class="brand" href="/" style="text-decoration: none; color: inherit"><span class="logo" aria-hidden="true">م</span> مدرسه</a>
+      <button class="btn btn-sm btn-ghost" id="theme-btn" type="button" aria-label="حالت روشن/تاریک">🌙</button>
+    </div>
+
+    <main class="shell" style="max-width: 460px">
+      <div class="card">
+        <h1>ورود به مدرسه</h1>
+        <p class="small muted">مدیر کل، مدیر مدرسه و معلم با نام کاربری و رمز خود وارد می‌شوند.</p>
+        <div class="alert hidden" id="login-alert"></div>
+        <form id="login-form" autocomplete="on">
+          <div class="field">
+            <label for="username">نام کاربری</label>
+            <input id="username" name="username" dir="ltr" autocapitalize="none" autocorrect="off" spellcheck="false" required autocomplete="username" />
+          </div>
+          <div class="field">
+            <label for="password">رمز عبور</label>
+            <input id="password" name="password" type="password" dir="ltr" required autocomplete="current-password" />
+          </div>
+          <button class="btn btn-primary" type="submit">ورود</button>
+        </form>
+        <p class="small muted" style="margin-block-start: 12px">
+          اولین‌بار است؟ <a href="/activate">حساب را با کد فعال‌سازی فعال کنید</a>.
+        </p>
+      </div>
+      <footer class="foot"><a href="/">بازگشت به صفحهٔ اصلی</a></footer>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,3 @@
+# فقط برای توسعهٔ محلی (npm run dev). این فایل را در Git ثبت نکنید.
+# در محیط واقعی: npx wrangler secret put SETUP_CODE
+SETUP_CODE=replace-with-a-random-32-character-setup-code

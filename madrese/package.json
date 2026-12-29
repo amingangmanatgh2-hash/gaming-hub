@@ -1,0 +1,20 @@
+{
+  "name": "madrese",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "مدرسه — سامانه آموزش آنلاین فارسی روی Cloudflare Workers",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node build.mjs && wrangler dev --ip 0.0.0.0 --port 8790",
+    "deploy": "node build.mjs && wrangler deploy",
+    "test": "node --test --test-concurrency=1 --test-force-exit tests/*.test.mjs",
+    "db:init:local": "node build.mjs && wrangler d1 execute madrese --local --file=src/schema.sql"
+  },
+  "devDependencies": {
+    "@fontsource/vazirmatn": "^5.2.5",
+    "esbuild": "^0.28.2",
+    "jsdom": "^25.0.1",
+    "wrangler": "^4.149.0"
+  }
+}

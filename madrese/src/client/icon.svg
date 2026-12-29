@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="مدرسه">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#159a6b" />
+      <stop offset="1" stop-color="#0b5138" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#g)" />
+  <path d="M256 104 96 190l40 26v130h72V262h96v84h72V216l40-26z" fill="#ffffff" opacity="0.94" />
+  <circle cx="256" cy="352" r="22" fill="#ffd166" />
+</svg>
