@@ -49,19 +49,30 @@ def main():
             QProcess.startDetached(sys.executable, sys.argv)
         window.restart_callback = controlled_restart
         QTimer.singleShot(550, lambda: (splash.finish(window), window.show()))
-        # CI-only smoke mode builds every navigation page and every game screen,
-        # then enters the real Qt event loop before exiting cleanly.
+        # CI smoke mode exercises visible layouts at compact and standard sizes,
+        # then visits every navigation page and all independently built game screens.
         if '--smoke-test' in sys.argv:
             from english_arena.games.catalog import GAMES
-            for row in range(window.nav.count()):
-                print(f'SMOKE navigation index: {row}', flush=True)
-                window.nav.setCurrentRow(row)
-                app.processEvents()
-            for game in GAMES:
-                print(f'SMOKE game screen: {game["id"]}', flush=True)
-                window.start_game(game['id'])
-                app.processEvents()
-            QTimer.singleShot(1200, app.quit)
+            def exercise_ui():
+                try:
+                    for width, height in ((900, 600), (1366, 768)):
+                        print(f'SMOKE viewport: {width}x{height}', flush=True)
+                        window.resize(width, height)
+                        app.processEvents()
+                        for row in range(window.nav.count()):
+                            print(f'SMOKE navigation index: {row}', flush=True)
+                            window.nav.setCurrentRow(row)
+                            app.processEvents()
+                        for game in GAMES:
+                            print(f'SMOKE game screen: {game["id"]}', flush=True)
+                            window.start_game(game['id'])
+                            app.processEvents()
+                    QTimer.singleShot(100, app.quit)
+                except Exception:
+                    details = traceback.format_exc()
+                    print(details, file=sys.stderr, flush=True)
+                    app.exit(1)
+            QTimer.singleShot(650, exercise_ui)
         return app.exec()
     except Exception:
         details = traceback.format_exc()

@@ -21,9 +21,12 @@ jobs:
         env: {QT_QPA_PLATFORM: offscreen}
         run: python -c "import subprocess,sys; p=subprocess.run(['dist/EnglishArena.exe','--smoke-test'],timeout=30); print('Packaged app exit code:',p.returncode); sys.exit(p.returncode)"
       - run: choco install innosetup --yes --no-progress
-      - name: Installer
-        shell: cmd
-        run: '"C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer\setup.iss'
+      - name: Compile versioned installer
+        shell: pwsh
+        run: |
+          $version = $env:GITHUB_REF_NAME -replace '^v', ''
+          & 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe' "/DAppVersion=$version" installer\setup.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Create GitHub Release and attach installer
         uses: softprops/action-gh-release@v2
         with:

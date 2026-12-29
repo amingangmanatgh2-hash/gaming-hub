@@ -4,6 +4,7 @@ from pathlib import Path
 from PySide6.QtCore import Qt, QTimer, QProcess, QObject, Signal, QRunnable, QThreadPool
 from PySide6.QtGui import QFont, QPainter, QPen, QBrush, QColor, QPainterPath
 from PySide6.QtWidgets import *
+from english_arena import __version__
 from english_arena.games.catalog import GAMES, game_by_id, questions, check_answer
 from english_arena.database.store import Store
 from english_arena.services.identity import profile_for
@@ -46,7 +47,7 @@ STYLE='''QWidget{background:#0b1020;color:#edf1ff;font-family:"Segoe UI",sans-se
 class MainWindow(QMainWindow):
  def __init__(self, store=None):
   super().__init__(); self.store=store or Store(); self.ai=AIProvider(); saved={r['key']:r['value'] for r in self.store.db.execute('SELECT key,value FROM settings')}; self.ai.provider=saved.get('ai_provider','Automatic'); self.ai.base_url=saved.get('api_url',self.ai.base_url); self.target_wpm=int(saved.get('reading_target_wpm','110')); self.active_game=None; self.rounds=[]; self.round_index=0; self.correct=0; self.started=time.monotonic(); self.allow_close=False; self.thread_pool=QThreadPool.globalInstance(); self.recorder=None; self.record_path=None; self.restart_callback=None
-  self.setWindowTitle('ENGLISH ARENA | Amin KarimPour'); self.resize(1366,768); self.setMinimumSize(1000,640); self.setStyleSheet(STYLE)
+  self.setWindowTitle(f'ENGLISH ARENA v{__version__} | Amin KarimPour'); self.resize(1366,768); self.setMinimumSize(900,600); self.setStyleSheet(STYLE)
   self.root=QWidget(); self.setCentralWidget(self.root); outer=QHBoxLayout(self.root); outer.setContentsMargins(0,0,0,0); outer.setSpacing(0)
   self.side=QFrame(objectName='sidebar'); self.side.setFixedWidth(226); sl=QVBoxLayout(self.side); sl.setContentsMargins(15,20,15,18)
   brand=QLabel('◈  ENGLISH\n     ARENA'); brand.setStyleSheet('font-size:21px;font-weight:900;color:#aa9bff;padding:10px 8px'); sl.addWidget(brand)
@@ -55,10 +56,17 @@ class MainWindow(QMainWindow):
   for title,icon in NAV:self.nav.addItem(f'{icon}   {title}')
   self.nav.currentRowChanged.connect(self.navigate); sl.addWidget(self.nav,1)
   self.online=QLabel('●  OFFLINE CONTENT READY'); self.online.setStyleSheet('color:#66d6b0;font-size:10px;padding:8px'); sl.addWidget(self.online)
-  footer=QLabel('ENGLISH ARENA  ·  v1.0');footer.setStyleSheet('color:#64708d;font-size:10px;padding:8px');sl.addWidget(footer)
-  outer.addWidget(self.side); right=QVBoxLayout(); right.setContentsMargins(24,16,24,22); top=QHBoxLayout(); self.crumb=QLabel('HOME');self.crumb.setStyleSheet('font-size:11px;color:#8a97b9;font-weight:700;letter-spacing:1px');top.addWidget(self.crumb);top.addStretch(); self.online_badge=QLabel('AI PROVIDER  ·  OFFLINE CONTENT'); self.online_badge.setStyleSheet('background:#18263a;color:#82e3c1;border-radius:12px;padding:8px 12px;font-size:10px');top.addWidget(self.online_badge);right.addLayout(top)
-  self.stack=QStackedWidget();right.addWidget(self.stack,1);outer.addLayout(right,1)
+  footer=QLabel(f'ENGLISH ARENA  ·  v{__version__}');footer.setStyleSheet('color:#64708d;font-size:10px;padding:8px');sl.addWidget(footer)
+  outer.addWidget(self.side); self.right_layout=QVBoxLayout(); self.right_layout.setContentsMargins(24,16,24,22); top=QHBoxLayout(); self.crumb=QLabel('HOME');self.crumb.setStyleSheet('font-size:11px;color:#8a97b9;font-weight:700;letter-spacing:1px');top.addWidget(self.crumb);top.addStretch(); self.online_badge=QLabel('AI PROVIDER  ·  OFFLINE CONTENT'); self.online_badge.setStyleSheet('background:#18263a;color:#82e3c1;border-radius:12px;padding:8px 12px;font-size:10px');top.addWidget(self.online_badge);self.right_layout.addLayout(top)
+  self.stack=QStackedWidget();self.right_layout.addWidget(self.stack,1);outer.addLayout(self.right_layout,1)
   self.pages={}; self.current_page_name=None; self.class_select=None; self.student_select=None; self.navigate(0); self.nav.setCurrentRow(0)
+ def resizeEvent(self,event):
+  super().resizeEvent(event)
+  width=event.size().width()
+  if hasattr(self,'side'):
+   self.side.setFixedWidth(190 if width<1120 else 226)
+   margin=14 if width<1120 else 24
+   self.right_layout.setContentsMargins(margin,12,margin,16)
  def card(self,title,subtitle=''):
   box=QFrame(objectName='card'); lay=QVBoxLayout(box);lay.setContentsMargins(20,18,20,18)
   t=QLabel(title);t.setStyleSheet('font-size:18px;font-weight:750;color:#f4f5ff');lay.addWidget(t)
@@ -258,21 +266,21 @@ class MainWindow(QMainWindow):
   self.student_select=None;self.game_class_select=None;self.difficulty=None
   if 'Game' in self.pages:self.stack.removeWidget(self.pages.pop('Game'))
   w,l=self.page(self.active_game['name'],self.active_game['desc']);self.pages['Game']=w
-  c,cl=self.card('Session setup','Choose a class and student. Scores are saved against that learner and class.');row=QHBoxLayout();self.game_class_select=QComboBox();self.game_class_select.addItem('All classes',None)
+  c,cl=self.card('Session setup','Choose a class and student. Scores are saved against that learner and class.');form=QGridLayout();form.setHorizontalSpacing(12);form.setVerticalSpacing(10);self.game_class_select=QComboBox();self.game_class_select.addItem('All classes',None)
   for klass in self.store.classes():self.game_class_select.addItem(klass['name'],klass['id'])
   if self.active_game['id']=='spin_speak' and getattr(self,'_spin_class_id',None) is not None:
    idx=self.game_class_select.findData(self._spin_class_id)
    if idx>=0:self.game_class_select.setCurrentIndex(idx)
-  row.addWidget(QLabel('Class'));row.addWidget(self.game_class_select,1);self.student_select=QComboBox();self.refresh_game_student_picker()
+  class_label=QLabel('Class');class_label.setMinimumWidth(44);form.addWidget(class_label,0,0);form.addWidget(self.game_class_select,0,1);self.student_select=QComboBox();self.refresh_game_student_picker()
   self.game_class_select.currentIndexChanged.connect(self.refresh_game_student_picker)
   if self.active_game['id']=='spin_speak' and getattr(self,'_spin_student_id',None):
    idx=self.student_select.findData(self._spin_student_id)
    if idx>=0:self.student_select.setCurrentIndex(idx)
-  self.difficulty=QComboBox();self.difficulty.addItems(['A1','A2','B1','B2']);self.difficulty.setCurrentText(self.selected_student_profile()['difficulty']);self.student_select.currentIndexChanged.connect(lambda:self.difficulty.setCurrentText(self.selected_student_profile()['difficulty']))
-  row.addWidget(QLabel('Student'));row.addWidget(self.student_select,2);row.addWidget(QLabel('Difficulty'));row.addWidget(self.difficulty,1)
+  student_label=QLabel('Student');student_label.setMinimumWidth(54);form.addWidget(student_label,0,2);form.addWidget(self.student_select,0,3);difficulty_label=QLabel('Difficulty');difficulty_label.setMinimumWidth(72);form.addWidget(difficulty_label,1,0);self.difficulty=QComboBox();self.difficulty.addItems(['A1','A2','B1','B2']);self.difficulty.setCurrentText(self.selected_student_profile()['difficulty']);self.student_select.currentIndexChanged.connect(lambda:self.difficulty.setCurrentText(self.selected_student_profile()['difficulty']));form.addWidget(self.difficulty,1,1)
+  form.setColumnStretch(1,1);form.setColumnStretch(3,2)
   if self.active_game['id']=='speed_speaking':
-   self.speak_duration=QComboBox();self.speak_duration.addItems(['15 seconds','30 seconds','45 seconds','60 seconds','Custom']);self.custom_duration=QSpinBox();self.custom_duration.setRange(5,300);self.custom_duration.setValue(30);row.addWidget(QLabel('Timer'));row.addWidget(self.speak_duration);row.addWidget(self.custom_duration)
-  cl.addLayout(row)
+   timer_label=QLabel('Speaking timer');form.addWidget(timer_label,1,2);self.speak_duration=QComboBox();self.speak_duration.addItems(['15 seconds','30 seconds','45 seconds','60 seconds','Custom']);self.custom_duration=QSpinBox();self.custom_duration.setRange(5,300);self.custom_duration.setValue(30);timer_box=QHBoxLayout();timer_box.addWidget(self.speak_duration,1);timer_box.addWidget(self.custom_duration);form.addLayout(timer_box,1,3)
+  cl.addLayout(form)
   self.profile_note=QLabel('Amin Easy Practice uses A1-level defaults; teachers can change difficulty. Scores are never adjusted.');self.profile_note.setStyleSheet('color:#9c8aff');cl.addWidget(self.profile_note);l.addWidget(c)
   self.question_card,self.question_layout=self.card('Round 1 of 5');l.addWidget(self.question_card);l.addStretch()
   self.stack.setCurrentWidget(w);self.render_round()
@@ -430,7 +438,7 @@ class MainWindow(QMainWindow):
   self.ai.provider=self.provider_select.currentText();self.ai.base_url=self.api_url.text().strip().rstrip('/');self.target_wpm=self.target_wpm_spin.value();self.store.db.executemany('INSERT OR REPLACE INTO settings(key,value) VALUES(?,?)',[('ai_provider',self.ai.provider),('api_url',self.ai.base_url),('reading_target_wpm',str(self.target_wpm))]);self.store.db.commit();self.online.setText('●  '+self.ai.status().upper());QMessageBox.information(self,'Settings','Provider settings saved locally.')
  def about_page(self):
   w,l=self.page('About English Arena','A classroom-first English learning platform created by Amin KarimPour.')
-  c,cl=self.card('ENGLISH ARENA','');big=QLabel('◈  ENGLISH ARENA');big.setStyleSheet('font-size:34px;font-weight:900;color:#ac9aff');cl.addWidget(big);cl.addWidget(QLabel('Created by Amin KarimPour'));cl.addWidget(QLabel('Offline games and local student data are available without an account. Cloud AI is optional and must be configured by the teacher.'));cl.addWidget(QLabel('Assessment results are based on actual learner responses. Amin Easy Practice changes challenge difficulty only.'));l.addWidget(c);l.addStretch();return w
+  c,cl=self.card('ENGLISH ARENA','');big=QLabel(f'◈  ENGLISH ARENA  ·  v{__version__}');big.setStyleSheet('font-size:30px;font-weight:900;color:#ac9aff');cl.addWidget(big);cl.addWidget(QLabel('Created by Amin KarimPour'));cl.addWidget(QLabel('Offline games and local student data are available without an account. Cloud AI is optional and must be configured by the teacher.'));cl.addWidget(QLabel('Assessment results are based on actual learner responses. Amin Easy Practice changes challenge difficulty only.'));l.addWidget(c);l.addStretch();return w
  def closeEvent(self,event):
   if self.allow_close:event.accept();return
   answer=QMessageBox.question(self,'Exit English Arena','Are you sure you want to exit ENGLISH ARENA?',QMessageBox.Yes|QMessageBox.No,QMessageBox.No)
