@@ -29,8 +29,12 @@ function log(message) {
 }
 
 function fail(message, hint) {
+  // ::error:: یک «annotation» در GitHub Actions می‌سازد تا پیام خطا حتی وقتی
+  // دسترسی به فایل لاگ نیست، از طریق API خوانده شود.
+  const text = `[madrese] ${message}${hint ? " — " + String(hint).replace(/\s+/g, " ").slice(0, 300) : ""}`;
   console.error(`[madrese] ✖ ${message}`);
   if (hint) console.error(`[madrese]   ${hint}`);
+  console.error(`::error::${text.slice(0, 900)}`);
   process.exit(1);
 }
 
