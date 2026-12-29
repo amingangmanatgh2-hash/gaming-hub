@@ -1,4 +1,5 @@
-import csv, tempfile, unittest, sys, os, subprocess, importlib.util
+import csv, tempfile, unittest, sys, os, subprocess, importlib.util, io, json
+from unittest.mock import patch
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]/'desktop'))
 from english_arena.database.store import Store
@@ -7,8 +8,15 @@ from english_arena.services.identity import is_amin, profile_for, normalize_name
 from english_arena.services.scoring import evaluate_reading, evaluate_open_response, align_words
 from english_arena.services.ai import AIProvider
 
+def qt_runtime_available():
+ try:
+  import PySide6.QtGui  # noqa: F401
+  return True
+ except Exception:
+  return False
+
 class StartupTests(unittest.TestCase):
- @unittest.skipUnless(importlib.util.find_spec('PySide6'),'PySide6 is not installed in this test environment')
+ @unittest.skipUnless(qt_runtime_available(),'Qt runtime libraries are not available in this test environment')
  def test_real_qt_desktop_starts_and_enters_event_loop(self):
   # Native UI smoke test (runs on Windows CI and systems with Qt platform libraries).
   with tempfile.TemporaryDirectory() as home:
@@ -91,6 +99,20 @@ class PersistenceTests(unittest.TestCase):
 class ProviderTests(unittest.TestCase):
  def test_offline_generation_is_explicit_and_local(self):
   p=AIProvider(provider='Offline Content Only');result=p.generate('reading','football','A1','Amin');self.assertEqual(result['provider'],'Offline Content');self.assertIn('football',result['text']);self.assertIn('Offline',p.status())
+ def test_worker_health_requires_https_and_ai_binding(self):
+  with self.assertRaisesRegex(RuntimeError,'HTTPS Worker address'):AIProvider().check_connection()
+  p=AIProvider('https://unit.test')
+  with patch('english_arena.services.ai.urllib.request.urlopen') as open_url:
+   open_url.return_value.__enter__.return_value=io.BytesIO(json.dumps({'ok':True,'aiBinding':True}).encode())
+   self.assertIn('Connected',p.check_connection())
+  with patch('english_arena.services.ai.urllib.request.urlopen') as open_url:
+   open_url.return_value.__enter__.return_value=io.BytesIO(json.dumps({'ok':True,'aiBinding':False}).encode())
+   with self.assertRaisesRegex(RuntimeError,'AI binding is missing'):p.check_connection()
+ def test_automatic_cloud_failure_is_disclosed_when_offline_template_used(self):
+  p=AIProvider('https://unit.test','Automatic')
+  with patch('english_arena.services.ai.urllib.request.urlopen',side_effect=OSError('connection refused')):
+   result=p.generate('reading','football','A1')
+  self.assertEqual(result['provider'],'Offline Content');self.assertIn('Cloud request failed',result['note'])
  def test_local_rubric_uses_response_not_random(self):
   p=AIProvider();self.assertLess(p.evaluate_text('','')['score'],p.evaluate_text('','one two three four five six seven eight nine ten')['score'])
 

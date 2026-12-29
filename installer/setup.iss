@@ -1,6 +1,6 @@
 #define AppName "ENGLISH ARENA"
 #ifndef AppVersion
-  #define AppVersion "1.0.9"
+  #define AppVersion "1.1.0"
 #endif
 #define AppPublisher "Amin KarimPour"
 #define AppExeName "EnglishArena.exe"

@@ -1,7 +1,7 @@
 name: Deploy English Arena AI Worker
 on:
   push:
-    branches: [main, Main]
+    branches: [main, Main, arena/5d4748aa-gaming-hub]
     paths: ['worker/english-arena/**', '.github/workflows/deploy-worker.yml']
   workflow_dispatch:
 permissions:

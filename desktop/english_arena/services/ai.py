@@ -1,6 +1,7 @@
 """Provider routing and honest offline-first educational content generation."""
 from __future__ import annotations
 import json, os, urllib.request, urllib.error, base64
+from urllib.parse import urlparse
 
 TEMPLATES={
  'reading':{'A1':'{name} likes {topic}. It is fun. {name} does it with a friend. They smile and have a good day.','A2':'{name} enjoys {topic}. It is an important part of everyday life. Friends can learn new things together and share happy moments.'},
@@ -24,8 +25,20 @@ class AIProvider:
   self.base_url=(base_url or os.getenv('ENGLISH_ARENA_API_URL','')).rstrip('/'); self.provider=provider
  def status(self):
   if self.provider=='Offline Content Only': return 'Offline Content Available'
-  if self.base_url: return 'Cloud AI configured (connectivity checked on request)'
-  return 'AI Unavailable · Offline content ready'
+  if self.base_url: return 'Cloud AI URL configured · connection not yet tested'
+  return 'AI not connected · Offline content ready'
+ def check_connection(self):
+  url=self.base_url.strip().rstrip('/')
+  parsed=urlparse(url)
+  if parsed.scheme!='https' or not parsed.netloc:raise RuntimeError('Enter the full HTTPS Worker address, for example https://your-worker.workers.dev')
+  req=urllib.request.Request(url+'/health',headers={'Accept':'application/json'})
+  try:
+   with urllib.request.urlopen(req,timeout=8) as response:data=json.load(response)
+  except urllib.error.HTTPError as e:raise RuntimeError(f'Worker returned HTTP {e.code}. Check the URL and Worker deployment.') from e
+  except Exception as e:raise RuntimeError(f'Could not reach Worker: {e}') from e
+  if not data.get('ok'):raise RuntimeError('The address responded, but it is not the English Arena AI Worker.')
+  if not data.get('aiBinding'):raise RuntimeError('Worker is online, but its Cloudflare AI binding is missing.')
+  return 'Connected: English Arena Worker and AI binding are ready.'
  def generate(self, kind='reading', topic='school', level='A2', name='Alex', instructions='', length='Short'):
   level='A1' if level not in ('A1','A2','B1','B2') else level
   if self.provider=='Local AI':raise RuntimeError('Local AI is not installed or verified. Choose Automatic or Offline Content Only.')
@@ -37,8 +50,12 @@ class AIProvider:
     with urllib.request.urlopen(req,timeout=25) as r:
      data=json.load(r); text=data.get('text','').strip()
      if text: return {'text':text,'provider':'Cloud AI'}
-   except Exception:
-    if self.provider=='Cloud AI': raise RuntimeError('Cloud AI request failed; verify Worker URL and network. No content was fabricated as cloud output.')
+   except Exception as e:
+    if self.provider=='Cloud AI':
+     if isinstance(e,urllib.error.HTTPError):detail=f'Worker returned HTTP {e.code}.'
+     else:detail=str(e) or 'Network request failed.'
+     raise RuntimeError(f'Cloud AI is unavailable: {detail} Check the Worker URL and deployment. No cloud result was invented.') from e
+    fallback_reason=str(e) or 'Network request failed.'
   template=TEMPLATES.get(kind,TEMPLATES['speaking'])
   if isinstance(template,dict): template=template.get(level,'A2')
   text=template.format(name=name,topic=topic)
@@ -46,7 +63,9 @@ class AIProvider:
    extras=['It can be a good way to spend time.','People can share ideas and learn together.','A little practice can help us improve.','Everyone can find something new to enjoy.']
    text += ''.join(' '+x for x in extras[:LENGTH_ADD.get(length,1)])
   if instructions: text += '\n\nTeacher focus: '+instructions.strip()
-  return {'text':text,'provider':'Offline Content'}
+  result={'text':text,'provider':'Offline Content'}
+  if self.provider=='Automatic' and self.base_url and 'fallback_reason' in locals():result['note']='Cloud request failed; used the built-in offline template instead.'
+  return result
  def evaluate_reading(self, passage, transcript):
   if not self.base_url:raise RuntimeError('Cloud Worker URL is not configured.')
   body=json.dumps({'passage':passage,'transcript':transcript}).encode()
